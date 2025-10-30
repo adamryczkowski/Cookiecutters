@@ -1,0 +1,85 @@
+# C/C++ build artifacts
+*.o
+*.obj
+*.lo
+*.la
+*.a
+*.so
+*.so.*
+*.dylib
+*.dll
+*.exe
+*.out
+*.app
+*.i
+*.ii
+*.s
+
+# CMake build trees
+build/
+build-*/
+cmake-build-*/
+CMakeCache.txt
+CMakeFiles/
+CMakeScripts/
+CTestTestfile.cmake
+cmake_install.cmake
+Makefile
+compile_commands.json
+Testing/
+DartConfiguration.tcl
+CPackConfig.cmake
+CPackSourceConfig.cmake
+_CPack_Packages/
+install_manifest.txt
+install_manifest_*.txt
+CMakeUserPresets.json
+
+# Ninja
+build.ninja
+.ninja_deps
+.ninja_log
+
+# Conan (generated content is inside build/, but keep common extras here)
+conan.lock
+conanbuildinfo.*
+conaninfo.txt
+graph_info.json
+
+# Coverage files
+*.gcno
+*.gcda
+*.profraw
+*.profdata
+lcov.info
+coverage/
+coverage-html/
+build/coverage/
+
+# Packages and distribution
+dist/
+*.tar.gz
+
+# Logs and runtime artifacts
+logs/
+*.log
+
+# Tooling and environments
+.env
+.env.*
+.envrc
+.venv/
+venv/
+.pytest_cache/
+.cache/
+.clangd/
+.ccls-cache/
+
+# IDEs and editors
+.vscode/
+.idea/
+*.code-workspace
+
+# OS-specific
+.DS_Store
+Thumbs.db

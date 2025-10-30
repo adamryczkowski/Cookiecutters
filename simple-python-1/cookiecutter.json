@@ -1,0 +1,7 @@
+{
+  "project_name": "my-python-project",
+  "package_name": "my_python_project",
+  "project_description": "A simple Python project generated from cookiecutter",
+  "author_name": "Your Name",
+  "python_version": "3.12"
+}

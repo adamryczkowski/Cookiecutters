@@ -1,0 +1,88 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build-test:
+    name: build-test (${{ matrix.compiler }} / ${{ matrix.build_type }})
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        compiler: [gcc, clang]
+        build_type: [Debug, Release]
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Install system packages
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y build-essential ninja-build just cppcheck clang clang-format python3-venv pipx
+
+      - name: Ensure pipx bin path
+        run: echo "$HOME/.local/bin" >> "$GITHUB_PATH"
+
+      - name: Install global CLI tools (conan, pre-commit, gcovr)
+        run: |
+          pipx install conan
+          pipx install pre-commit
+          pipx install gcovr
+
+      - name: Build
+        run: just build compiler=${{ matrix.compiler == 'clang' && 'llvm' || 'gcc' }} build_type=${{ matrix.build_type == 'Debug' && 'debug' || 'release' }}
+
+      - name: Test
+        run: just test-one compiler=${{ matrix.compiler == 'clang' && 'llvm' || 'gcc' }} build_type=${{ matrix.build_type == 'Debug' && 'debug' || 'release' }}
+
+      - name: Coverage report (Debug-only)
+        if: matrix.build_type == 'Debug'
+        run: just coverage-report compiler=${{ matrix.compiler == 'clang' && 'llvm' || 'gcc' }}
+
+      - name: Upload coverage HTML
+        if: matrix.build_type == 'Debug'
+        uses: actions/upload-artifact@v4
+        with:
+          name: coverage-${{ matrix.compiler }}-debug
+          path: build/coverage/${{ matrix.compiler == 'clang' && 'llvm' || 'gcc' }}/coverage-html
+
+  package:
+    name: package (gcc / Release)
+    runs-on: ubuntu-latest
+    needs: build-test
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Install system packages
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y build-essential ninja-build just cppcheck clang clang-format python3-venv pipx
+
+      - name: Ensure pipx bin path
+        run: echo "$HOME/.local/bin" >> "$GITHUB_PATH"
+
+      - name: Install global CLI tools (conan, pre-commit, gcovr)
+        run: |
+          pipx install conan
+          pipx install pre-commit
+          pipx install gcovr
+
+      - name: Build (gcc / Release)
+        run: just build compiler=gcc build_type=release
+
+      - name: Package
+        run: just package
+
+      - name: Upload package artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: dist-tgz
+          path: dist/*.tar.gz

@@ -1,0 +1,187 @@
+---
+fail_fast: false
+repos:
+  - repo: https://github.com/pre-commit/pre-commit-hooks
+    rev: v6.0.0
+    hooks:
+      - id: check-added-large-files
+      - id: check-case-conflict
+      - id: check-executables-have-shebangs
+      - id: check-merge-conflict
+      - id: check-shebang-scripts-are-executable
+      - id: check-symlinks
+      - id: debug-statements
+      - id: destroyed-symlinks
+      - id: detect-private-key
+      - id: end-of-file-fixer
+      - id: fix-byte-order-marker
+      - id: mixed-line-ending
+      - id: trailing-whitespace
+
+  - repo: https://github.com/syntaqx/git-hooks
+    rev: v0.0.18
+    hooks:
+      - id: forbid-binary
+
+  - repo: https://github.com/pre-commit/pygrep-hooks
+    rev: v1.10.0
+    hooks:
+      - id: text-unicode-replacement-char
+
+  - repo: https://github.com/sirwart/ripsecrets
+    rev: v0.1.11
+    hooks:
+      - id: ripsecrets
+
+  - repo: https://github.com/PyCQA/bandit
+    rev: 1.8.6
+    hooks:
+      - id: bandit
+        args:
+          - --skip
+          - B101
+          - --severity-level
+          - high
+          - --confidence-level
+          - medium
+
+  - repo: https://github.com/codespell-project/codespell
+    rev: v2.4.1
+    hooks:
+      - id: codespell
+        files: \.(md|rst|adoc)$
+        args:
+          - -L
+          - thirdparty
+          - --write-changes
+          - --ignore-words=codespell_exceptions.txt
+
+  - repo: https://github.com/crate-ci/typos
+    rev: v1.35.6
+    hooks:
+      - id: typos
+        name: typos verbose
+        verbose: true
+        files: \.(md|rst|adoc)$
+        args: [--verbose]
+      - id: typos
+        name: typos write changes
+        verbose: true
+        files: \.(md|rst|adoc)$
+        args: [--write-changes]
+
+  # Justfile hooks
+  - repo: local
+    hooks:
+      - id: format-justfiles
+        name: Format justfiles
+        entry: bash -c 'just --justfile "$1" --dump > "$1.formatted" && mv "$1.formatted" "$1"' --
+        files: ((^|/)justfile$)|(.*\.justfile$)
+        language: system
+        pass_filenames: true
+
+  # Dockerfile hooks
+  - repo: https://github.com/reteps/dockerfmt
+    rev: v0.3.7
+    hooks:
+      - id: dockerfmt
+        args:
+          - --write
+          - --newline
+          - --indent=4
+
+  # YAML
+  - repo: https://github.com/lyz-code/yamlfix
+    rev: 1.17.0
+    hooks:
+      - id: yamlfix
+        exclude: ^\.gitlab-ci\.yml$
+  - repo: https://github.com/adrienverge/yamllint
+    rev: v1.37.1
+    hooks:
+      - id: yamllint
+        exclude: ^\.gitlab-ci\.yml$
+
+  # BASH
+  - repo: https://github.com/adamryczkowski/beautysh
+    rev: v6.2.3
+    hooks:
+      - id: beautysh
+        args: [--indent-size=4, --tab, --force-function-style=fnpar]
+  - repo: https://github.com/detailyang/pre-commit-shell
+    rev: 1.0.5
+    hooks:
+      - id: shell-lint
+
+  # .gitignore
+  - repo: https://github.com/lorenzwalthert/gitignore-tidy
+    rev: 0.1.2
+    hooks:
+      - id: tidy-gitignore
+        args: [--allow-leading-whitespace]
+        exclude: ^\.gitignore$
+
+  # CMake
+  - repo: https://github.com/cheshirekow/cmake-format-precommit
+    rev: v0.6.10
+    hooks:
+      - id: cmake-format
+        name: cmake-format
+        files: (^|/)(CMakeLists\.txt|.*\.cmake)$
+        exclude: ^(build/|conan_provider\.cmake$)
+      - id: cmake-lint
+        name: cmake-lint
+        files: (^|/)(CMakeLists\.txt|.*\.cmake)$
+        exclude: ^(build/|conan_provider\.cmake$)
+
+  # C/C++
+  - repo: https://github.com/pre-commit/mirrors-clang-format
+    rev: v18.1.8
+    hooks:
+      - id: clang-format
+        args: [--Werror]
+        files: \.(c|cc|cpp|cxx|h|hpp)$
+        stages: [pre-push]
+
+  - repo: local
+    hooks:
+      - id: cppcheck
+        name: cppcheck (C/C++)
+        entry: cppcheck
+        language: system
+        args:
+          - --enable=warning,style,performance,portability
+          - --error-exitcode=1
+          - --inline-suppr
+          - --suppress=unusedStructMember
+        files: \.(c|cc|cpp|cxx|h|hpp)$
+        exclude: ^build/|^logs/
+        stages: [pre-push]
+      - id: clang-tidy
+        entry: clang-tidy
+        name: clang-tidy (uses compile_commands.json symlinked by CMake)
+        files: ^(src|include|tests)/.*\.(cc|cpp|cxx|h|hpp|hh|hxx)$
+        args: [-p=., -extra-arg=-Wno-unused-command-line-argument]
+        language: system
+        stages: [manual]
+
+  - repo: local
+    hooks:
+      - id: build-matrix-check
+        name: Verify CMake builds exist for GCC/Clang x Debug/Release
+        entry: bash -lc 'just check-built-matrix'
+        language: system
+        pass_filenames: false
+        stages: [pre-push, manual]
+      - id: iwyu
+        name: include-what-you-use (manual)
+        entry: bash -lc 'just iwyu'
+        language: system
+        pass_filenames: false
+        stages: [manual]
+      - id: coverage-threshold
+        name: coverage threshold (just coverage-check)
+        entry: bash -lc 'just coverage-check 80'
+        language: system
+        pass_filenames: false
+        stages: [pre-commit]

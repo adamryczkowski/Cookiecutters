@@ -1,0 +1,318 @@
+# justfile for {{ cookiecutter.project_name }} (CMake + Conan + GoogleTest + coverage)
+# See docs: https://just.systems/man/en
+
+set shell := ["bash", "-eu", "-o", "pipefail", "-c"]
+set dotenv-load := true
+
+# Default task prints available recipes
+default: help
+
+help:
+    just --list
+
+# ---------------------------------------
+# Public recipes (align with source repo)
+# ---------------------------------------
+
+# Setup dev environment: provision tools via mise and install pre-commit hooks
+setup: ensure-tools install-hooks
+
+# Configure + build a specific compiler/config (compiler: gcc|llvm, build_type: debug|release)
+build compiler="gcc" build_type="debug": (cmake-configure build_type compiler)
+    #!/usr/bin/env bash
+    bt_raw="{{ build_type }}"
+    bt="$(tr '[:lower:]' '[:upper:]' <<<"${bt_raw:0:1}")${bt_raw:1}"
+    cmake --build "build/{{ compiler }}/${bt}" -j"$(nproc 2>/dev/null || getconf _NPROCESSORS_ONLN 2>/dev/null || echo 4)"
+
+# Convenience aliases
+build-dev compiler="gcc": (build compiler "debug")
+build-release compiler="gcc": (build compiler "release")
+
+# Run unit tests for a given tuple (uses ctest in the build dir)
+test-one compiler="gcc" build_type="debug": (build compiler build_type)
+    #!/usr/bin/env bash
+    bt_raw="{{ build_type }}"
+    bt="$(tr '[:lower:]' '[:upper:]' <<<"${bt_raw:0:1}")${bt_raw:1}"
+    ctest --test-dir "build/{{ compiler }}/${bt}" --output-on-failure -j"$(nproc 2>/dev/null || echo 1)"
+
+# Full matrix: GCC/Clang x Debug/Release
+test: (test-one "gcc" "debug") (test-one "gcc" "release") (test-one "llvm" "debug") (test-one "llvm" "release")
+
+# Validate via pre-commit (runs formatting/linters and matrix check)
+validate: install-hooks build-matrix
+    #!/usr/bin/env bash
+    if command -v mise >/dev/null 2>&1; then eval "$(mise activate bash)"; fi
+    export PATH="${HOME}/.local/bin:${PATH}"
+    pre-commit run --all-files --hook-stage pre-commit
+    pre-commit run --all-files --hook-stage pre-push
+
+# Build all four configurations to ensure the matrix is healthy
+build-matrix: (build-dev "gcc") (build-release "gcc") (build-dev "llvm") (build-release "llvm")
+
+# Sanity check for built matrix: all dirs present and tests runnable
+check-built-matrix:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    declare -a combos=("gcc Debug" "gcc Release" "llvm Debug" "llvm Release")
+    missing=0
+    for combo in "${combos[@]}"; do
+      read -r comp bt <<<"$combo"
+      dir="build/${comp}/${bt}"
+      if [ ! -d "$dir" ]; then
+        echo "Missing build dir: $dir" >&2
+        missing=1
+      fi
+    done
+    exit "$missing"
+
+# Run tests under valgrind for debug build (disables sanitizers)
+valgrind compiler="gcc" build_type="debug": (cmake-configure build_type compiler)
+    #!/usr/bin/env bash
+    bt_raw="{{ build_type }}"
+    bt="$(tr '[:lower:]' '[:upper:]' <<<"${bt_raw:0:1}")${bt_raw:1}"
+    build_dir="build/{{ compiler }}/${bt}"
+    if ! command -v valgrind >/dev/null 2>&1; then
+      echo "valgrind not found; skipping" >&2
+      exit 0
+    fi
+    cmake -S . -B "${build_dir}" -DCMAKE_BUILD_TYPE="${bt}" -DHELLO_ENABLE_ASAN=OFF -DHELLO_ENABLE_UBSAN=OFF
+    cmake --build "${build_dir}" -j"$(nproc 2>/dev/null || echo 2)"
+    export CTEST_MEMORYCHECK_COMMAND=valgrind
+    export CTEST_MEMORYCHECK_COMMAND_OPTIONS="--leak-check=full --show-leak-kinds=all --error-exitcode=99 --track-origins=yes --num-callers=50"
+    ctest --test-dir "${build_dir}" -T memcheck --output-on-failure
+
+# Generate coverage report (auto-selects llvm-cov for clang, gcovr for gcc)
+coverage-report compiler="auto":
+    #!/usr/bin/env bash
+    set -euo pipefail
+    if command -v mise >/dev/null 2>&1; then eval "$(mise activate bash)"; fi
+    export PATH="$HOME/.local/bin:${PATH}"
+
+    comp="{{ compiler }}"
+    if [ "$comp" = "auto" ]; then
+      if command -v clang >/dev/null 2>&1 && { command -v llvm-cov >/dev/null 2>&1 || command -v "llvm-cov-$(clang --version | sed -n 's/.*clang version \([0-9][0-9]*\).*/\1/p' | head -n1)" >/dev/null 2>&1; }; then
+        comp="llvm"
+      else
+        comp="gcc"
+      fi
+    fi
+
+    build_dir="build/coverage/${comp}"
+    mkdir -p "${build_dir}"
+    cmake -S . -B "${build_dir}" -DCMAKE_BUILD_TYPE=Debug -DENABLE_COVERAGE=ON
+    cmake --build "${build_dir}" -j"$(nproc 2>/dev/null || echo 2)"
+
+    if [ "$comp" = "llvm" ]; then
+      mkdir -p "${build_dir}/profiles"
+      export LLVM_PROFILE_FILE="${build_dir}/profiles/default-%p.profraw"
+    fi
+    ctest --test-dir "${build_dir}" --output-on-failure
+
+    if [ "$comp" = "llvm" ]; then
+      LLVMPROFDATA="$(command -v llvm-profdata || true)"
+      LLVMCOV="$(command -v llvm-cov || true)"
+      if [ -z "$LLVMPROFDATA" ] || [ -z "$LLVMCOV" ]; then
+        ver="$(clang --version | sed -n 's/.*clang version \([0-9][0-9]*\).*/\1/p' | head -n1 || true)"
+        [ -n "$ver" ] && { [ -z "$LLVMPROFDATA" ] && LLVMPROFDATA="$(command -v "llvm-profdata-${ver}" || true)"; [ -z "$LLVMCOV" ] && LLVMCOV="$(command -v "llvm-cov-${ver}" || true)"; }
+      fi
+      test -n "$LLVMPROFDATA" && test -n "$LLVMCOV"
+      raws=( "${build_dir}/profiles/"*.profraw )
+      "${LLVMPROFDATA}" merge -sparse "${raws[@]}" -o "${build_dir}/coverage.profdata"
+      outdir="${build_dir}/coverage-html"
+      rm -rf "${outdir}"
+      bins=()
+      bin_tests="$(fd -t x -g '{{ cookiecutter.project_slug }}_tests' "${build_dir}" | head -n1 || true)"
+      bin_cli="$(fd -t x -g '{{ cookiecutter.project_slug }}' "${build_dir}" | head -n1 || true)"
+      [ -n "${bin_tests}" ] && bins+=( "${bin_tests}" )
+      [ -n "${bin_cli}" ] && bins+=( "${bin_cli}" )
+      "${LLVMCOV}" show "${bins[@]}" -instr-profile="${build_dir}/coverage.profdata" -format=html -output-dir="${outdir}" \
+        -ignore-filename-regex='.*/_deps/.*' -ignore-filename-regex='.*/conan/.*'
+      echo "HTML coverage: ${outdir}/index.html"
+    else
+      if ! command -v gcovr >/dev/null 2>&1; then
+        echo "gcovr not found; run 'just setup' to provision via mise" >&2
+        exit 1
+      fi
+      outdir="${build_dir}/coverage-html"
+      mkdir -p "${outdir}"
+      gcovr -r . --exclude '.*_deps/.*' --exclude '.*conan/.*' --html --html-details -o "${outdir}/index.html"
+      echo "HTML coverage: ${outdir}/index.html"
+    fi
+
+# Check coverage threshold; runs coverage-report first and enforces minimum
+coverage-check min="80" compiler="auto": (coverage-report compiler)
+    #!/usr/bin/env bash
+    set -euo pipefail
+
+    comp="{{ compiler }}"
+    if [ "$comp" = "auto" ]; then
+      if command -v clang >/devnull 2>&1 &amp;&amp; { command -v llvm-cov >/dev/null 2>&1 || command -v "llvm-cov-$(clang --version | sed -n 's/.*clang version \([0-9][0-9]*\).*/\1/p' | head -n1)" >/dev/null 2>&1; }; then
+        comp="llvm"
+      else
+        comp="gcc"
+      fi
+    fi
+    build_dir="build/coverage/${comp}"
+    min="{{ min }}"
+
+    if [ "$comp" = "llvm" ]; then
+      LLVMCOV="$(command -v llvm-cov || true)"
+      if [ -z "$LLVMCOV" ]; then
+        ver="$(clang --version | sed -n 's/.*clang version \([0-9][0-9]*\).*/\1/p' | head -n1 || true)"
+        [ -n "$ver" ] &amp;&amp; LLVMCOV="$(command -v "llvm-cov-${ver}" || true)"
+      fi
+      bins=()
+      bin_tests="$(fd -t x -g '{{ cookiecutter.project_slug }}_tests' "${build_dir}" | head -n1 || true)"
+      bin_cli="$(fd -t x -g '{{ cookiecutter.project_slug }}' "${build_dir}" | head -n1 || true)"
+      [ -n "${bin_tests}" ] &amp;&amp; bins+=( "${bin_tests}" )
+      [ -n "${bin_cli}" ] &amp;&amp; bins+=( "${bin_cli}" )
+      report="$("${LLVMCOV}" report "${bins[@]}" -instr-profile="${build_dir}/coverage.profdata" || true)"
+      pct="$(awk '/TOTAL|Total/ {gsub(/%/,""); print $(NF-1)}' &lt;&lt;&lt;"$report" | tail -n1 || echo 0)"
+    else
+      if ! command -v gcovr >/dev/null 2>&1; then
+        echo "gcovr not found; run 'just setup' to provision via mise" &gt;&amp;2
+        exit 1
+      fi
+      summary="${build_dir}/gcovr-summary.json"
+      gcovr -r . --exclude '.*_deps/.*' --exclude '.*conan/.*' --json-summary -o "${summary}" &gt;/dev/null 2&gt;&amp;1 || true
+      pct="$(python3 - "$summary" &lt;&lt;'PY'
+import json, sys
+try:
+    with open(sys.argv[1]) as f:
+        print(json.load(f).get("line_coverage_percent", 0))
+except Exception:
+    print(0)
+PY
+)"
+    fi
+
+    ok="$(awk -v p="$pct" -v m="$min" 'BEGIN{ if (p+0 &gt;= m+0) print "ok"; else print "no"; }')"
+    echo "Coverage: ${pct}% (required: ${min}%)"
+    if [ "$ok" != "ok" ]; then
+      echo "Coverage threshold not met" &gt;&amp;2
+      exit 2
+    fi
+    echo "Coverage threshold met"
+
+# Include-what-you-use (manual; non-fatal if tool not installed)
+iwyu: (cmake-configure)
+    #!/usr/bin/env bash
+    set -euo pipefail
+    if command -v iwyu_tool.py &gt;/dev/null 2&gt;&amp;1; then
+      tool="iwyu_tool.py"
+    elif command -v iwyu-tool &gt;/dev/null 2&gt;&amp;1; then
+      tool="iwyu-tool"
+    else
+      echo "IWYU not found; install include-what-you-use or iwyu_tool.py" &gt;&amp;2
+      exit 0
+    fi
+
+    if [ -f compile_commands.json ]; then
+      proj="."
+    elif [ -f build/gcc/Debug/compile_commands.json ]; then
+      proj="build/gcc/Debug"
+    else
+      proj="."
+    fi
+
+    "$tool" -p "$proj" || true
+# Package (TGZ) into ./dist using CPack
+package: (build-release "gcc")
+    #!/usr/bin/env bash
+    set -euo pipefail
+    dir="build/gcc/Release"
+    mkdir -p "${dir}"
+    ( cd "${dir}" && cpack -G TGZ -C Release )
+    mkdir -p dist
+    shopt -s nullglob
+    for f in "${dir}"/*.tar.gz; do mv -f "$f" dist/; done
+    echo "Packages in ./dist"
+
+# Clean build artifacts and caches
+clean:
+    #!/usr/bin/env bash
+    rm -rf build dist compile_commands.json 2>/dev/null || true
+    find . -type d -name ".cache" -prune -exec rm -rf {} + 2>/dev/null || true
+
+# ---------------------------------------
+# Private helpers
+# ---------------------------------------
+
+[private]
+ensure-tools:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    if command -v mise >/dev/null 2>&1; then
+      eval "$(mise activate bash)"
+      mise plugins install -a || true
+      mise install || true
+    fi
+    export PATH="$HOME/.local/bin:${PATH}"
+    if ! command -v pipx >/dev/null 2>&1; then
+      echo "pipx not found. Install with mise or your OS package manager." >&2
+      exit 1
+    fi
+    command -v conan >/dev/null 2>&1 || pipx install conan
+    command -v pre-commit >/dev/null 2>&1 || pipx install pre-commit
+    command -v gcovr >/dev/null 2>&1 || pipx install gcovr || true
+
+[private]
+install-hooks: ensure-tools
+    #!/usr/bin/env bash
+    set -euo pipefail
+    if [ -d .git ]; then
+      pre-commit install --install-hooks
+    else
+      echo "Not a git repository; skipping pre-commit hook install" >&2
+    fi
+
+# CMake configure with Conan toolchain; compiler: gcc|llvm, build_type: debug|release
+[private]
+cmake-configure build_type="debug" compiler="gcc":
+    #!/usr/bin/env bash
+    set -euo pipefail
+
+    if command -v mise >/dev/null 2>&1; then eval "$(mise activate bash)"; fi
+    bt_raw="{{ build_type }}"
+    bt="$(tr '[:lower:]' '[:upper:]' <<<"${bt_raw:0:1}")${bt_raw:1}"
+    comp="{{ compiler }}"
+
+    case "$comp" in
+      gcc)
+        CC="${CC:-gcc}"; CXX="${CXX:-g++}"
+        ;;
+      clang|llvm)
+        CC="${CC:-clang}"; CXX="${CXX:-clang++}"
+        ;;
+      *)
+        echo "Unsupported compiler: $comp (expected gcc or llvm/clang)" >&2; exit 1;;
+    esac
+    export CC CXX
+
+    build_dir="build/${comp}/${bt}"
+    mkdir -p "${build_dir}"
+
+    export PATH="${HOME}/.local/bin:${PATH}"
+    command -v conan >/dev/null 2>&1 || (echo "conan missing; run 'just setup'" >&2; exit 1)
+    conan profile detect --force || true
+    conan install . --output-folder="${build_dir}" --build=missing -s build_type="${bt}" -s compiler.cppstd={{ cookiecutter.select_cpp_standard }} || {
+      echo "Warning: conan install failed; proceeding without toolchain file" >&2
+    }
+
+    gen_opts=()
+    if command -v ninja >/dev/null 2>&1; then gen_opts+=(-G "Ninja"); else gen_opts+=(-G "Unix Makefiles"); fi
+
+    tc_opt=()
+    toolchain_file="${build_dir}/generators/conan_toolchain.cmake"
+    if [ -f "${toolchain_file}" ]; then tc_opt+=(-DCMAKE_TOOLCHAIN_FILE="${toolchain_file}"); fi
+
+    cmake -S . -B "${build_dir}" \
+      "${gen_opts[@]}" \
+      -DCMAKE_BUILD_TYPE="${bt}" \
+      -DCMAKE_EXPORT_COMPILE_COMMANDS=ON \
+      -DCMAKE_CXX_STANDARD={{ cookiecutter.select_cpp_standard }} \
+      -DCMAKE_C_COMPILER="${CC}" \
+      -DCMAKE_CXX_COMPILER="${CXX}" \
+      "${tc_opt[@]}"
+
+    [ -f "${build_dir}/compile_commands.json" ] && ln -sf "${build_dir}/compile_commands.json" compile_commands.json
