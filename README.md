@@ -9,8 +9,8 @@ Key goals:
 
 Repository root:
 - [justfile](justfile:1) — orchestration for applying and testing templates
-- [simple-python-1](simple-python-1:1) — Python project template
-- [simple-cpp23](simple-cpp23:1) — Modern C++23 project template
+- [templates/simple-python-1](templates/simple-python-1:1) — Python project template
+- [templates/simple-cpp23](templates/simple-cpp23:1) — Modern C++23 project template
 
 
 ## Available templates (as of 2025‑11‑03)
@@ -20,8 +20,8 @@ You can list templates with:
 - Cookiecutter CLI listing: cookiecutter `-l/--list-installed` (older docs) or `--list-templates` (some builds)
 
 Current local templates detected by `just list-templates`:
-- [simple-python-1](simple-python-1:1)
-- [simple-cpp23](simple-cpp23:1)
+- [templates/simple-python-1](templates/simple-python-1:1)
+- [templates/simple-cpp23](templates/simple-cpp23:1)
 
 Descriptions:
 - [simple-python-1](simple-python-1:1)
@@ -30,8 +30,8 @@ Descriptions:
     - Poetry-based packaging & virtualenv
     - Pytest with coverage
     - Pre-commit (formatting, linting, typing, security)
-    - A ready-to-use [justfile](simple-python-1/{{cookiecutter.project_name}}/justfile:1) exposing `setup`, `test`, `validate`, `package`
-  - Template variables (excerpt): `project_name`, `package_name`, `project_description`, `author_name` (see [cookiecutter.json](simple-python-1/cookiecutter.json:1))
+    - A ready-to-use [justfile](templates/simple-python-1/{{cookiecutter.project_name}}/justfile:1) exposing `setup`, `test`, `validate`, `package`
+  - Template variables (excerpt): `project_name`, `package_name`, `project_description`, `author_name` (see [cookiecutter.json](templates/simple-python-1/cookiecutter.json:1))
 
 - [simple-cpp23](simple-cpp23:1)
   - A modern C++ project scaffold (CMake + Conan + GoogleTest + mise + just + pre-commit).
@@ -39,8 +39,8 @@ Descriptions:
     - C++ standard set via template variable
     - CMake project with GoogleTest and Conan 2 integration
     - Coverage workflows for GCC/Clang (gcovr / llvm-cov)
-    - A comprehensive [justfile](simple-cpp23/{{cookiecutter.project_slug}}/justfile:1) exposing `setup`, `build`, `test`, `validate`, `coverage-report`, `package`
-  - Template variables (excerpt): `project_name`, `project_slug`, `project_description`, `author_*` (see [cookiecutter.json](simple-cpp23/cookiecutter.json:1))
+    - A comprehensive [justfile](templates/simple-cpp23/{{cookiecutter.project_slug}}/justfile:1) exposing `setup`, `build`, `test`, `validate`, `coverage-report`, `package`
+  - Template variables (excerpt): `project_name`, `project_slug`, `project_description`, `author_*` (see [cookiecutter.json](templates/simple-cpp23/cookiecutter.json:1))
 
 
 ## Installing the `just` command line tool
@@ -87,14 +87,14 @@ The repository root [justfile](justfile:1) defines the following actions.
   # Error: Cannot list installed templates. Folder does not exist: /home/adam/.cookiecutters/
   #
   # == Local templates in this repo ==
-  # simple-cpp23
-  # simple-python-1
+  # templates/simple-cpp23
+  # templates/simple-python-1
   ```
 
 - apply-the-template TEMPLATE_NAME PROJECT_NAME PROJECT_PATH
   - Applies a Cookiecutter template to a target path.
   - Required:
-    - TEMPLATE_NAME — path or identifier of the template (e.g. `simple-python-1` or `./simple-cpp23`)
+    - TEMPLATE_NAME — path or identifier of the template (e.g. `simple-python-1` or `./templates/simple-cpp23`)
     - PROJECT_NAME — value for `project_name`
     - PROJECT_PATH — final directory path you want (the action will rename/move the generated folder if needed)
   - Behavior:
@@ -122,7 +122,7 @@ The repository root [justfile](justfile:1) defines the following actions.
 
 ## Example session for apply-the-template (step-by-step)
 
-Scenario: Create a new Python project using [simple-python-1](simple-python-1:1), starting by creating your working directory.
+Scenario: Create a new Python project using [templates/simple-python-1](templates/simple-python-1:1), starting by creating your working directory.
 
 1) Make the project directory
 ```
@@ -136,7 +136,7 @@ cd ~/work/myapps
 # In the Cookiecutters repository root:
 just apply-the-template simple-python-1 MyAwesomeApp ./my_awesome_app
 ```
-- TEMPLATE_NAME: `simple-python-1` selects the local template at [simple-python-1](simple-python-1:1).
+- TEMPLATE_NAME: `simple-python-1` selects the local template at [templates/simple-python-1](templates/simple-python-1:1).
 - PROJECT_NAME: `MyAwesomeApp` is passed as `project_name`.
 - PROJECT_PATH: `./my_awesome_app` is where the generated project directory will end up. If Cookiecutter creates a slightly different directory name, the action renames it for you.
 - Cookiecutter will interactively prompt for any other variables you didn’t pass, using defaults where appropriate.
@@ -147,7 +147,7 @@ cd ./my_awesome_app
 git status
 ```
 - You now have a new Git repository already initialized by the action.
-- You’ll find a project-level [justfile](simple-python-1/{{cookiecutter.project_name}}/justfile:1) with actions like `setup`, `test`, and `validate`.
+- You’ll find a project-level [justfile](templates/simple-python-1/{{cookiecutter.project_name}}/justfile:1) with actions like `setup`, `test`, and `validate`.
 
 4) Set up and run tests
 ```

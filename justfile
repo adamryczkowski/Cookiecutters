@@ -55,7 +55,11 @@ list-templates:
     fi
     echo
     echo "== Local templates in this repo =="
-    find . -maxdepth 2 -type f -name cookiecutter.json -printf "%h\n" | sed 's|^\./||' | sort || true
+    if [ -d templates ]; then
+      find templates -type f -name cookiecutter.json -printf "%h\n" | sed 's|^\./||' | sort || true
+    else
+      find . -maxdepth 2 -type f -name cookiecutter.json -printf "%h\n" | sed 's|^\./||' | sort || true
+    fi
 
 # Apply a template to a target path with interactive prompts for unspecified variables.
 
@@ -69,6 +73,24 @@ apply-the-template template_name project_name project_path:
       echo "Usage: just apply-the-template TEMPLATE_NAME PROJECT_NAME PROJECT_PATH" >&2
       exit 2
     fi
+
+    # Resolve template path after move to ./templates:
+    # - Accept full path (directory or containing cookiecutter.json)
+    # - Or accept short name like 'simple-python-1' and map to 'templates/<name>'
+    if [ -d "$tmpl" ] || [ -f "$tmpl/cookiecutter.json" ]; then
+      :
+    elif [ -d "templates/$tmpl" ] || [ -f "templates/$tmpl/cookiecutter.json" ]; then
+      tmpl="templates/$tmpl"
+    else
+      candidates="$(find templates -mindepth 1 -maxdepth 2 -type f -name cookiecutter.json -printf '%h\n' 2>/dev/null | rg "/$tmpl$" || true)"
+      if [ -z "$candidates" ]; then
+        echo "Template '$tmpl' not found. Try one of:" >&2
+        find templates -mindepth 1 -maxdepth 2 -type f -name cookiecutter.json -printf '  - %h\n' 2>/dev/null || true
+        exit 5
+      fi
+      tmpl="$candidates"
+    fi
+
     just setup
     parent="$(dirname "$dest")"
     target_basename="$(basename "$dest")"
@@ -100,7 +122,7 @@ apply-the-template template_name project_name project_path:
     if [ ! -d "$gen_dir/.git" ]; then
       git -C "$gen_dir" init
     fi
-    echo "Created project at: $gen_dir. Run `just validate` inside the project to fix the formatting and check everything is OK."
+    echo "Created project at: $gen_dir. Run \`just validate\` inside the project to fix the formatting and check everything is OK."
 
 # Test a template end-to-end using defaults, then run just setup/test/validate, and clean up.
 
@@ -113,6 +135,21 @@ test-the-template template_name:
       echo "Usage: just test-the-template TEMPLATE_NAME" >&2
       exit 2
     fi
+
+    if [ -d "$tmpl" ] || [ -f "$tmpl/cookiecutter.json" ]; then
+      :
+    elif [ -d "templates/$tmpl" ] || [ -f "templates/$tmpl/cookiecutter.json" ]; then
+      tmpl="templates/$tmpl"
+    else
+      candidates="$(find templates -mindepth 1 -maxdepth 2 -type f -name cookiecutter.json -printf '%h\n' 2>/dev/null | rg "/$tmpl$" || true)"
+      if [ -z "$candidates" ]; then
+        echo "Template '$tmpl' not found. Try one of:" >&2
+        find templates -mindepth 1 -maxdepth 2 -type f -name cookiecutter.json -printf '  - %h\n' 2>/dev/null || true
+        exit 5
+      fi
+      tmpl="$candidates"
+    fi
+
     just setup
     tmp="$(mktemp -d)"
     cleanup() { rm -rf "$tmp"; }
