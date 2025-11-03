@@ -10,6 +10,9 @@ set(CMAKE_CXX_STANDARD {{ cookiecutter.select_cpp_standard }})
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_CXX_EXTENSIONS OFF)
 
+# Treat all compiler warnings as errors (CMake >= 3.24; respected by 4.x)
+set(CMAKE_COMPILE_WARNING_AS_ERROR ON)
+
 # Coverage support (Clang: llvm-cov/profdata; GCC: gcov/gcovr)
 option(ENABLE_COVERAGE "Enable coverage instrumentation and reports" OFF)
 if(ENABLE_COVERAGE)
