@@ -82,7 +82,7 @@ apply-the-template template_name project_name project_path:
     if [ ! -d "$gen_dir/.git" ]; then
       git -C "$gen_dir" init
     fi
-    echo "Created project at: $gen_dir"
+    echo "Created project at: $gen_dir. Run `just validate` inside the project to fix the formatting and check everything is OK."
 
 # Test a template end-to-end using defaults, then run just setup/test/validate, and clean up.
 # Usage: just test-the-template TEMPLATE_NAME
