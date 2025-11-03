@@ -5,8 +5,11 @@ repos:
     rev: v6.0.0
     hooks:
       - id: check-yaml
+        exclude: ^templates/
       - id: end-of-file-fixer
+        exclude: ^templates/
       - id: trailing-whitespace
+        exclude: ^templates/
   - repo: meta
     hooks:
       - id: check-hooks-apply
@@ -17,10 +20,12 @@ repos:
     rev: 1.17.0
     hooks:
       - id: yamlfix
+        exclude: ^templates/
   - repo: https://github.com/adrienverge/yamllint
     rev: v1.37.1
     hooks:
       - id: yamllint
+        exclude: ^templates/
         args:
           - -d
           - '{extends: default, rules: {line-length: {max: 120}, truthy: disable}}'
@@ -31,6 +36,7 @@ repos:
         entry: bash -c 'just --justfile "$1" --dump > "$1.formatted" && mv "$1.formatted"
           "$1"' --
         files: ((^|/)justfile$)|(.*\.justfile$)
+        exclude: ^templates/
         language: system
         pass_filenames: true
       - id: test-template-simple-python-1
