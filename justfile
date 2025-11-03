@@ -11,9 +11,14 @@ help:
     #!/usr/bin/env bash
     just --list
 
-# Setup: ensure cookiecutter available via pipx
-setup:
+# Setup: ensure tools (pipx, cookiecutter, pre-commit) and install pre-commit hooks
+setup: ensure-tools install-hooks
+
+[private]
+ensure-tools:
     #!/usr/bin/env bash
+    set -euo pipefail
+    export PATH="${HOME}/.local/bin:${PATH}"
     if ! command -v pipx >/dev/null 2>&1; then
       echo "pipx is not installed. Install pipx first. On Ubuntu 24.04: sudo apt update && sudo apt install -y pipx && pipx ensurepath" >&2
       exit 1
@@ -23,6 +28,18 @@ setup:
       pipx install cookiecutter
     else
       cookiecutter --version || true
+    fi
+    # Ensure pre-commit is present (align with template behavior)
+    command -v pre-commit >/dev/null 2>&1 || pipx install pre-commit
+
+[private]
+install-hooks: ensure-tools
+    #!/usr/bin/env bash
+    set -euo pipefail
+    if [ -d .git ]; then
+      pre-commit install --install-hooks
+    else
+      echo "Not a git repository; skipping pre-commit hook install" >&2
     fi
 
 # List installed and local templates
@@ -41,12 +58,13 @@ list-templates:
     find . -maxdepth 2 -type f -name cookiecutter.json -printf "%h\n" | sed 's|^\./||' | sort || true
 
 # Apply a template to a target path with interactive prompts for unspecified variables.
+
 # Usage: just apply-the-template TEMPLATE_NAME PROJECT_NAME PROJECT_PATH
 apply-the-template template_name project_name project_path:
     #!/usr/bin/env bash
     set -euo pipefail
     # Values are provided by just via interpolation:
-    tmpl="{{template_name}}"; name="{{project_name}}"; dest="{{project_path}}"
+    tmpl="{{ template_name }}"; name="{{ project_name }}"; dest="{{ project_path }}"
     if [ -z "$tmpl" ] || [ -z "$name" ] || [ -z "$dest" ]; then
       echo "Usage: just apply-the-template TEMPLATE_NAME PROJECT_NAME PROJECT_PATH" >&2
       exit 2
@@ -85,11 +103,12 @@ apply-the-template template_name project_name project_path:
     echo "Created project at: $gen_dir. Run `just validate` inside the project to fix the formatting and check everything is OK."
 
 # Test a template end-to-end using defaults, then run just setup/test/validate, and clean up.
+
 # Usage: just test-the-template TEMPLATE_NAME
 test-the-template template_name:
     #!/usr/bin/env bash
     set -euo pipefail
-    tmpl="{{template_name}}"
+    tmpl="{{ template_name }}"
     if [ -z "$tmpl" ]; then
       echo "Usage: just test-the-template TEMPLATE_NAME" >&2
       exit 2
@@ -134,41 +153,60 @@ test-the-template template_name:
 # Pre-commit validation helpers and commands
 # ------------------------------------------------------------------------------
 
-## Private: core pre-commit runner with retry to account for fixers
-_precommit_core cmd:
+# Bootstrap pre-commit availability and environments
+[private]
+_precommit_bootstrap:
     #!/usr/bin/env bash
     set -euo pipefail
+    export PATH="${HOME}/.local/bin:${PATH}"
     if ! command -v pre-commit >/dev/null 2>&1; then
-      echo "pre-commit is not installed. Install it, e.g.: pipx install pre-commit" >&2
+      echo "pre-commit is not installed. Run 'just setup' first (installs via pipx)." >&2
       exit 1
     fi
     # Ensure environments exist to avoid first-run latency during validation
     pre-commit install --install-hooks >/dev/null 2>&1 || true
 
-    # Run once; if fixers modify files and return non-zero, run again
-    if bash -lc "{{cmd}}"; then
+# Run pre-commit on all files with retry (to account for fixers)
+[private]
+_precommit_all: _precommit_bootstrap
+    #!/usr/bin/env bash
+    set -euo pipefail
+    if pre-commit run --all-files; then
       :
     else
       echo "Initial pre-commit run failed, retrying after potential fixes..." >&2
-      bash -lc "{{cmd}}"
+      pre-commit run --all-files
     fi
 
-## Validate all files with pre-commit (runs fixers and re-runs if needed)
+# Run pre-commit on a ref range with retry
+[private]
+_precommit_range base_ref head_ref: _precommit_bootstrap
+    #!/usr/bin/env bash
+    set -euo pipefail
+    if pre-commit run --from-ref "{{ base_ref }}" --to-ref "{{ head_ref }}"; then
+      :
+    else
+      echo "Initial pre-commit run (range) failed, retrying after potential fixes..." >&2
+      pre-commit run --from-ref "{{ base_ref }}" --to-ref "{{ head_ref }}"
+    fi
+
+# # Validate all files with pre-commit (runs fixers and re-runs if needed)
 validate:
     #!/usr/bin/env bash
     set -euo pipefail
-    just _precommit_core cmd='pre-commit run --all-files'
+    just _precommit_all
 
 ## Validate only changed files with pre-commit (default: origin/HEAD..HEAD)
 ## Usage:
 ##   just validate-changes                 # compare origin/HEAD..HEAD
 ##   just validate-changes base=origin/main
-##   just validate-changes base=origin/main head=HEAD
+
+# #   just validate-changes base=origin/main head=HEAD
 validate-changes base='origin/HEAD' head='HEAD':
     #!/usr/bin/env bash
     set -euo pipefail
-    base_ref="{{base}}"
-    head_ref="{{head}}"
+    base_ref="{{ base }}"
+    head_ref="{{ head }}"
 
     # Fallbacks if origin/HEAD is missing (e.g., no upstream configured)
     if ! git rev-parse --verify --quiet "$base_ref" >/dev/null; then
@@ -182,4 +220,5 @@ validate-changes base='origin/HEAD' head='HEAD':
       fi
     fi
 
-    just _precommit_core cmd="pre-commit run --from-ref $base_ref --to-ref $head_ref"
+    # Delegate to private range runner
+    just _precommit_range base_ref="$base_ref" head_ref="$head_ref"

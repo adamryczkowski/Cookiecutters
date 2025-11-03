@@ -1,0 +1,47 @@
+---
+fail_fast: false
+repos:
+  - repo: https://github.com/pre-commit/pre-commit-hooks
+    rev: v6.0.0
+    hooks:
+      - id: check-yaml
+      - id: end-of-file-fixer
+      - id: trailing-whitespace
+  - repo: meta
+    hooks:
+      - id: check-hooks-apply
+      - id: check-useless-excludes
+
+  # YAML format and lint (align with template configurations)
+  - repo: https://github.com/lyz-code/yamlfix
+    rev: 1.17.0
+    hooks:
+      - id: yamlfix
+  - repo: https://github.com/adrienverge/yamllint
+    rev: v1.37.1
+    hooks:
+      - id: yamllint
+        args:
+          - -d
+          - '{extends: default, rules: {line-length: {max: 120}, truthy: disable}}'
+  - repo: local
+    hooks:
+      - id: format-justfiles
+        name: Format justfiles
+        entry: bash -c 'just --justfile "$1" --dump > "$1.formatted" && mv "$1.formatted"
+          "$1"' --
+        files: ((^|/)justfile$)|(.*\.justfile$)
+        language: system
+        pass_filenames: true
+      - id: test-template-simple-python-1
+        name: 'Test cookiecutter template: simple-python-1'
+        language: system
+        entry: bash -lc 'just test-the-template simple-python-1'
+        pass_filenames: false
+        files: ^simple-python-1/
+      - id: test-template-simple-cpp23
+        name: 'Test cookiecutter template: simple-cpp23'
+        language: system
+        entry: bash -lc 'just test-the-template simple-cpp23'
+        pass_filenames: false
+        files: ^simple-cpp23/

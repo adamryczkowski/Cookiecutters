@@ -235,4 +235,3 @@ C++ template integration references:
 ## License
 
 See individual template licenses or headers inside generated projects.
-

@@ -17,22 +17,18 @@ repos:
       - id: fix-byte-order-marker
       - id: mixed-line-ending
       - id: trailing-whitespace
-
   - repo: https://github.com/syntaqx/git-hooks
     rev: v0.0.18
     hooks:
       - id: forbid-binary
-
   - repo: https://github.com/pre-commit/pygrep-hooks
     rev: v1.10.0
     hooks:
       - id: text-unicode-replacement-char
-
   - repo: https://github.com/sirwart/ripsecrets
     rev: v0.1.11
     hooks:
       - id: ripsecrets
-
   - repo: https://github.com/PyCQA/bandit
     rev: 1.8.6
     hooks:
@@ -44,7 +40,6 @@ repos:
           - high
           - --confidence-level
           - medium
-
   - repo: https://github.com/codespell-project/codespell
     rev: v2.4.1
     hooks:
@@ -55,7 +50,6 @@ repos:
           - thirdparty
           - --write-changes
           - --ignore-words=codespell_exceptions.txt
-
   - repo: https://github.com/crate-ci/typos
     rev: v1.35.6
     hooks:
@@ -75,7 +69,8 @@ repos:
     hooks:
       - id: format-justfiles
         name: Format justfiles
-        entry: bash -c 'just --justfile "$1" --dump > "$1.formatted" && mv "$1.formatted" "$1"' --
+        entry: bash -c 'just --justfile "$1" --dump > "$1.formatted" && mv "$1.formatted"
+          "$1"' --
         files: ((^|/)justfile$)|(.*\.justfile$)
         language: system
         pass_filenames: true
@@ -103,7 +98,7 @@ repos:
         exclude: ^\.gitlab-ci\.yml$
         args:
           - -d
-          - "{extends: default, rules: {line-length: {max: 120}, truthy: disable}}"
+          - '{extends: default, rules: {line-length: {max: 120}, truthy: disable}}'
 
   # BASH
   - repo: https://github.com/adamryczkowski/beautysh
@@ -146,7 +141,6 @@ repos:
         args: [--Werror]
         files: \.(c|cc|cpp|cxx|h|hpp)$
         stages: [pre-push]
-
   - repo: local
     hooks:
       - id: cppcheck
@@ -174,7 +168,6 @@ repos:
         args: [-p=., -extra-arg=-Wno-unused-command-line-argument]
         language: system
         stages: [manual]
-
   - repo: local
     hooks:
       - id: build-matrix-check
