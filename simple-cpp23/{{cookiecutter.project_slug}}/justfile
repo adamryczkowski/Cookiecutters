@@ -1,3 +1,4 @@
+{% raw %}
 # justfile for {{ cookiecutter.project_name }} (CMake + Conan + GoogleTest + coverage)
 # See docs: https://just.systems/man/en
 
@@ -99,7 +100,31 @@ coverage-report compiler="auto":
 
     build_dir="build/coverage/${comp}"
     mkdir -p "${build_dir}"
-    cmake -S . -B "${build_dir}" -DCMAKE_BUILD_TYPE=Debug -DENABLE_COVERAGE=ON
+
+    # Ensure Conan toolchain is generated for this build dir (Debug for coverage)
+    command -v conan >/dev/null 2>&1 || (echo "conan missing; run 'just setup'" >&2; exit 1)
+    conan profile detect --force || true
+    conan install . --output-folder="${build_dir}" --build=missing -s build_type=Debug || {
+      echo "Warning: conan install failed; proceeding without toolchain file" >&2
+    }
+
+    # Try to locate the generated toolchain file (cmake_layout places it under build/<cfg>/generators)
+    tc_opt=()
+    if [ -f "${build_dir}/build/Debug/generators/conan_toolchain.cmake" ]; then
+      toolchain_file="${build_dir}/build/Debug/generators/conan_toolchain.cmake"
+    elif [ -f "${build_dir}/generators/conan_toolchain.cmake" ]; then
+      toolchain_file="${build_dir}/generators/conan_toolchain.cmake"
+    else
+      toolchain_file="$(fd -a 'conan_toolchain.cmake' "${build_dir}" | head -n1 || true)"
+    fi
+    if [ -n "${toolchain_file:-}" ] && [ -f "${toolchain_file}" ]; then
+      tc_opt+=(-DCMAKE_TOOLCHAIN_FILE="${toolchain_file}")
+    fi
+
+    cmake -S . -B "${build_dir}" \
+      -DCMAKE_BUILD_TYPE=Debug \
+      -DENABLE_COVERAGE=ON \
+      "${tc_opt[@]}"
     cmake --build "${build_dir}" -j"$(nproc 2>/dev/null || echo 2)"
 
     if [ "$comp" = "llvm" ]; then
@@ -121,8 +146,8 @@ coverage-report compiler="auto":
       outdir="${build_dir}/coverage-html"
       rm -rf "${outdir}"
       bins=()
-      bin_tests="$(fd -t x -g '{{ cookiecutter.project_slug }}_tests' "${build_dir}" | head -n1 || true)"
-      bin_cli="$(fd -t x -g '{{ cookiecutter.project_slug }}' "${build_dir}" | head -n1 || true)"
+      bin_tests="$(fd -t x -g '{% endraw %}{{ cookiecutter.project_slug }}{% raw %}_tests' "${build_dir}" | head -n1 || true)"
+      bin_cli="$(fd -t x -g '{% endraw %}{{ cookiecutter.project_slug }}{% raw %}' "${build_dir}" | head -n1 || true)"
       [ -n "${bin_tests}" ] && bins+=( "${bin_tests}" )
       [ -n "${bin_cli}" ] && bins+=( "${bin_cli}" )
       "${LLVMCOV}" show "${bins[@]}" -instr-profile="${build_dir}/coverage.profdata" -format=html -output-dir="${outdir}" \
@@ -135,7 +160,7 @@ coverage-report compiler="auto":
       fi
       outdir="${build_dir}/coverage-html"
       mkdir -p "${outdir}"
-      gcovr -r . --exclude '.*_deps/.*' --exclude '.*conan/.*' --html --html-details -o "${outdir}/index.html"
+      gcovr --object-directory "${build_dir}" -r . --exclude '.*_deps/.*' --exclude '.*conan/.*' --html --html-details -o "${outdir}/index.html"
       echo "HTML coverage: ${outdir}/index.html"
     fi
 
@@ -146,7 +171,7 @@ coverage-check min="80" compiler="auto": (coverage-report compiler)
 
     comp="{{ compiler }}"
     if [ "$comp" = "auto" ]; then
-      if command -v clang >/devnull 2>&1 &amp;&amp; { command -v llvm-cov >/dev/null 2>&1 || command -v "llvm-cov-$(clang --version | sed -n 's/.*clang version \([0-9][0-9]*\).*/\1/p' | head -n1)" >/dev/null 2>&1; }; then
+      if command -v clang >/dev/null 2>&1 && { command -v llvm-cov >/dev/null 2>&1 || command -v "llvm-cov-$(clang --version | sed -n 's/.*clang version \([0-9][0-9]*\).*/\1/p' | head -n1)" >/dev/null 2>&1; }; then
         comp="llvm"
       else
         comp="gcc"
@@ -159,37 +184,29 @@ coverage-check min="80" compiler="auto": (coverage-report compiler)
       LLVMCOV="$(command -v llvm-cov || true)"
       if [ -z "$LLVMCOV" ]; then
         ver="$(clang --version | sed -n 's/.*clang version \([0-9][0-9]*\).*/\1/p' | head -n1 || true)"
-        [ -n "$ver" ] &amp;&amp; LLVMCOV="$(command -v "llvm-cov-${ver}" || true)"
+        [ -n "$ver" ] && LLVMCOV="$(command -v "llvm-cov-${ver}" || true)"
       fi
       bins=()
-      bin_tests="$(fd -t x -g '{{ cookiecutter.project_slug }}_tests' "${build_dir}" | head -n1 || true)"
-      bin_cli="$(fd -t x -g '{{ cookiecutter.project_slug }}' "${build_dir}" | head -n1 || true)"
-      [ -n "${bin_tests}" ] &amp;&amp; bins+=( "${bin_tests}" )
-      [ -n "${bin_cli}" ] &amp;&amp; bins+=( "${bin_cli}" )
+      bin_tests="$(fd -t x -g '{% endraw %}{{ cookiecutter.project_slug }}{% raw %}_tests' "${build_dir}" | head -n1 || true)"
+      bin_cli="$(fd -t x -g '{% endraw %}{{ cookiecutter.project_slug }}{% raw %}' "${build_dir}" | head -n1 || true)"
+      [ -n "${bin_tests}" ] && bins+=( "${bin_tests}" )
+      [ -n "${bin_cli}" ] && bins+=( "${bin_cli}" )
       report="$("${LLVMCOV}" report "${bins[@]}" -instr-profile="${build_dir}/coverage.profdata" || true)"
-      pct="$(awk '/TOTAL|Total/ {gsub(/%/,""); print $(NF-1)}' &lt;&lt;&lt;"$report" | tail -n1 || echo 0)"
+      pct="$(awk '/TOTAL|Total/ {gsub(/%/,""); print $(NF-1)}' <<<"$report" | tail -n1 || echo 0)"
     else
       if ! command -v gcovr >/dev/null 2>&1; then
-        echo "gcovr not found; run 'just setup' to provision via mise" &gt;&amp;2
+        echo "gcovr not found; run 'just setup' to provision via mise" >&2
         exit 1
       fi
       summary="${build_dir}/gcovr-summary.json"
-      gcovr -r . --exclude '.*_deps/.*' --exclude '.*conan/.*' --json-summary -o "${summary}" &gt;/dev/null 2&gt;&amp;1 || true
-      pct="$(python3 - "$summary" &lt;&lt;'PY'
-import json, sys
-try:
-    with open(sys.argv[1]) as f:
-        print(json.load(f).get("line_coverage_percent", 0))
-except Exception:
-    print(0)
-PY
-)"
+      gcovr -r . --exclude '.*_deps/.*' --exclude '.*conan/.*' --json-summary -o "${summary}" >/dev/null 2>&1 || true
+      pct="$(python3 -c 'import json,sys; p=sys.argv[1] if len(sys.argv)>1 else ""; print(json.load(open(p)).get("line_coverage_percent", 0))' "$summary" 2>/dev/null || echo 0)"
     fi
 
-    ok="$(awk -v p="$pct" -v m="$min" 'BEGIN{ if (p+0 &gt;= m+0) print "ok"; else print "no"; }')"
+    ok="$(awk -v p="$pct" -v m="$min" 'BEGIN{ if (p+0 >= m+0) print "ok"; else print "no"; }')"
     echo "Coverage: ${pct}% (required: ${min}%)"
     if [ "$ok" != "ok" ]; then
-      echo "Coverage threshold not met" &gt;&amp;2
+      echo "Coverage threshold not met" >&2
       exit 2
     fi
     echo "Coverage threshold met"
@@ -198,12 +215,12 @@ PY
 iwyu: (cmake-configure)
     #!/usr/bin/env bash
     set -euo pipefail
-    if command -v iwyu_tool.py &gt;/dev/null 2&gt;&amp;1; then
+    if command -v iwyu_tool.py >/dev/null 2>&1; then
       tool="iwyu_tool.py"
-    elif command -v iwyu-tool &gt;/dev/null 2&gt;&amp;1; then
+    elif command -v iwyu-tool >/dev/null 2>&1; then
       tool="iwyu-tool"
     else
-      echo "IWYU not found; install include-what-you-use or iwyu_tool.py" &gt;&amp;2
+      echo "IWYU not found; install include-what-you-use or iwyu_tool.py" >&2
       exit 0
     fi
 
@@ -295,7 +312,7 @@ cmake-configure build_type="debug" compiler="gcc":
     export PATH="${HOME}/.local/bin:${PATH}"
     command -v conan >/dev/null 2>&1 || (echo "conan missing; run 'just setup'" >&2; exit 1)
     conan profile detect --force || true
-    conan install . --output-folder="${build_dir}" --build=missing -s build_type="${bt}" -s compiler.cppstd={{ cookiecutter.select_cpp_standard }} || {
+    conan install . --output-folder="${build_dir}" --build=missing -s build_type="${bt}" -s compiler.cppstd={% endraw %}{{ cookiecutter.select_cpp_standard }}{% raw %} || {
       echo "Warning: conan install failed; proceeding without toolchain file" >&2
     }
 
@@ -303,16 +320,28 @@ cmake-configure build_type="debug" compiler="gcc":
     if command -v ninja >/dev/null 2>&1; then gen_opts+=(-G "Ninja"); else gen_opts+=(-G "Unix Makefiles"); fi
 
     tc_opt=()
-    toolchain_file="${build_dir}/generators/conan_toolchain.cmake"
-    if [ -f "${toolchain_file}" ]; then tc_opt+=(-DCMAKE_TOOLCHAIN_FILE="${toolchain_file}"); fi
+    # Locate Conan toolchain file produced by CMakeToolchain + cmake_layout
+    if [ -f "${build_dir}/build/${bt}/generators/conan_toolchain.cmake" ]; then
+      toolchain_file="${build_dir}/build/${bt}/generators/conan_toolchain.cmake"
+    elif [ -f "${build_dir}/generators/conan_toolchain.cmake" ]; then
+      toolchain_file="${build_dir}/generators/conan_toolchain.cmake"
+    else
+      toolchain_file="$(fd -a 'conan_toolchain.cmake' "${build_dir}" | head -n1 || true)"
+    fi
+    if [ -n "${toolchain_file:-}" ] && [ -f "${toolchain_file}" ]; then
+      tc_opt+=(-DCMAKE_TOOLCHAIN_FILE="${toolchain_file}")
+    else
+      echo "Warning: conan toolchain file not found under ${build_dir}" >&2
+    fi
 
     cmake -S . -B "${build_dir}" \
       "${gen_opts[@]}" \
       -DCMAKE_BUILD_TYPE="${bt}" \
       -DCMAKE_EXPORT_COMPILE_COMMANDS=ON \
-      -DCMAKE_CXX_STANDARD={{ cookiecutter.select_cpp_standard }} \
+      -DCMAKE_CXX_STANDARD={% endraw %}{{ cookiecutter.select_cpp_standard }}{% raw %} \
       -DCMAKE_C_COMPILER="${CC}" \
       -DCMAKE_CXX_COMPILER="${CXX}" \
       "${tc_opt[@]}"
 
     [ -f "${build_dir}/compile_commands.json" ] && ln -sf "${build_dir}/compile_commands.json" compile_commands.json
+{% endraw %}

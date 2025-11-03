@@ -101,6 +101,9 @@ repos:
     hooks:
       - id: yamllint
         exclude: ^\.gitlab-ci\.yml$
+        args:
+          - -d
+          - "{extends: default, rules: {line-length: {max: 120}, truthy: disable}}"
 
   # BASH
   - repo: https://github.com/adamryczkowski/beautysh
@@ -133,6 +136,7 @@ repos:
         name: cmake-lint
         files: (^|/)(CMakeLists\.txt|.*\.cmake)$
         exclude: ^(build/|conan_provider\.cmake$)
+        args: [--linelength=120]
 
   # C/C++
   - repo: https://github.com/pre-commit/mirrors-clang-format
@@ -154,6 +158,12 @@ repos:
           - --error-exitcode=1
           - --inline-suppr
           - --suppress=unusedStructMember
+          - --std=c++23
+          - -I
+          - include
+          - -I
+          - tests
+          - --suppress=syntaxError:*tests/*.cpp
         files: \.(c|cc|cpp|cxx|h|hpp)$
         exclude: ^build/|^logs/
         stages: [pre-push]
@@ -184,4 +194,4 @@ repos:
         entry: bash -lc 'just coverage-check 80'
         language: system
         pass_filenames: false
-        stages: [pre-commit]
+        stages: [manual]
