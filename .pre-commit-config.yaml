@@ -38,10 +38,10 @@ repos:
         language: system
         entry: bash -lc 'just test-the-template simple-python-1'
         pass_filenames: false
-        files: ^simple-python-1/
+        files: ^templates/simple-python-1/
       - id: test-template-simple-cpp23
         name: 'Test cookiecutter template: simple-cpp23'
         language: system
         entry: bash -lc 'just test-the-template simple-cpp23'
         pass_filenames: false
-        files: ^simple-cpp23/
+        files: ^templates/simple-cpp23/
