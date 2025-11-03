@@ -139,6 +139,8 @@ test-the-template template_name:
     (cd "$projdir" && git add .)
     # Commit may fail if nothing to commit; ignore non-zero exit
     (cd "$projdir" && git commit -m "Initial commit" >/dev/null 2>&1 || true)
+    # Preemptively trust mise config files to avoid interactive prompts in CI/pre-commit
+    if command -v mise >/dev/null 2>&1; then (cd "$projdir" && mise trust -a || true); fi
     (cd "$projdir" && just setup)
     (cd "$projdir" && just test)
     if (cd "$projdir" && just validate); then
