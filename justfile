@@ -129,3 +129,57 @@ test-the-template template_name:
       (cd "$projdir" && just validate)
     fi
     echo "Template '$tmpl' passed setup, test, and validate."
+
+# ------------------------------------------------------------------------------
+# Pre-commit validation helpers and commands
+# ------------------------------------------------------------------------------
+
+## Private: core pre-commit runner with retry to account for fixers
+_precommit_core cmd:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    if ! command -v pre-commit >/dev/null 2>&1; then
+      echo "pre-commit is not installed. Install it, e.g.: pipx install pre-commit" >&2
+      exit 1
+    fi
+    # Ensure environments exist to avoid first-run latency during validation
+    pre-commit install --install-hooks >/dev/null 2>&1 || true
+
+    # Run once; if fixers modify files and return non-zero, run again
+    if bash -lc "{{cmd}}"; then
+      :
+    else
+      echo "Initial pre-commit run failed, retrying after potential fixes..." >&2
+      bash -lc "{{cmd}}"
+    fi
+
+## Validate all files with pre-commit (runs fixers and re-runs if needed)
+validate:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    just _precommit_core cmd='pre-commit run --all-files'
+
+## Validate only changed files with pre-commit (default: origin/HEAD..HEAD)
+## Usage:
+##   just validate-changes                 # compare origin/HEAD..HEAD
+##   just validate-changes base=origin/main
+##   just validate-changes base=origin/main head=HEAD
+validate-changes base='origin/HEAD' head='HEAD':
+    #!/usr/bin/env bash
+    set -euo pipefail
+    base_ref="{{base}}"
+    head_ref="{{head}}"
+
+    # Fallbacks if origin/HEAD is missing (e.g., no upstream configured)
+    if ! git rev-parse --verify --quiet "$base_ref" >/dev/null; then
+      if git rev-parse --verify --quiet origin/main >/dev/null; then
+        base_ref="origin/main"
+      elif git rev-parse --verify --quiet origin/master >/dev/null; then
+        base_ref="origin/master"
+      else
+        echo "Base ref '$base_ref' not found; falling back to HEAD~1" >&2
+        base_ref="HEAD~1"
+      fi
+    fi
+
+    just _precommit_core cmd="pre-commit run --from-ref $base_ref --to-ref $head_ref"
