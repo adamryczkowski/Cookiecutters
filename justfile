@@ -173,9 +173,7 @@ test-the-template template_name:
     if [ ! -f "$projdir/.gitignore" ]; then
       printf "%s\n" "build/" "dist/" ".cache/" "compile_commands.json" > "$projdir/.gitignore"
     fi
-    (cd "$projdir" && git add .)
-    # Commit may fail if nothing to commit; ignore non-zero exit
-    (cd "$projdir" && git commit -m "Initial commit" >/dev/null 2>&1 || true)
+    # Skip 'git add/commit' in the temp project to avoid tree-building errors; not required for pre-commit validate
     # Preemptively trust mise config files to avoid interactive prompts in CI/pre-commit
     if command -v mise >/dev/null 2>&1; then (cd "$projdir" && mise trust -a || true); fi
     (cd "$projdir" && just setup)

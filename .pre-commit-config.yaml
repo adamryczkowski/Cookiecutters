@@ -51,3 +51,10 @@ repos:
         entry: bash -lc 'just test-the-template simple-cpp23'
         pass_filenames: false
         files: ^templates/simple-cpp23/
+      - id: test-complex-python-1
+        name: 'Test cookiecutter template: complex-python-1'
+        language: system
+        entry: bash -lc 'just test-the-template complex-python-1'
+        pass_filenames: false
+        files: ^templates/complex-python-1/
+        always_run: true
