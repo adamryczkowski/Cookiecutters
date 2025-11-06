@@ -10,6 +10,7 @@ default: help
 help:
     #!/usr/bin/env bash
     just --list
+    just list-templates
 
 # Setup: ensure tools (pipx, cookiecutter, pre-commit) and install pre-commit hooks
 setup: ensure-tools install-hooks
@@ -63,14 +64,14 @@ list-templates:
 
 # Apply a template to a target path with interactive prompts for unspecified variables.
 
-# Usage: just apply-the-template TEMPLATE_NAME PROJECT_NAME PROJECT_PATH
-apply-the-template template_name project_name project_path:
+# Usage: just apply-the-template TEMPLATE_NAME PROJECT_PATH
+apply-the-template template_name project_path:
     #!/usr/bin/env bash
     set -euo pipefail
     # Values are provided by just via interpolation:
-    tmpl="{{ template_name }}"; name="{{ project_name }}"; dest="{{ project_path }}"
-    if [ -z "$tmpl" ] || [ -z "$name" ] || [ -z "$dest" ]; then
-      echo "Usage: just apply-the-template TEMPLATE_NAME PROJECT_NAME PROJECT_PATH" >&2
+    tmpl="{{ template_name }}"; dest="{{ project_path }}"
+    if [ -z "$tmpl" ] || [ -z "$dest" ]; then
+      echo "Usage: just apply-the-template TEMPLATE_NAME PROJECT_PATH" >&2
       exit 2
     fi
 
@@ -94,11 +95,35 @@ apply-the-template template_name project_name project_path:
     just setup
     parent="$(dirname "$dest")"
     target_basename="$(basename "$dest")"
+    # Derive project name from destination basename (do not prompt for it)
+    name="$target_basename"
+    # Validate target path doesn't already exist to avoid overwriting
+    if [ -e "$dest" ]; then
+      echo "Target path already exists: $dest" >&2
+      exit 4
+    fi
     mkdir -p "$parent"
+    # Prepare optional defaults for author from global git config (used as prompt defaults)
+    git_name="$(git config --global user.name 2>/dev/null || true)"
+    git_email="$(git config --global user.email 2>/dev/null || true)"
+    tmpcfg=""
+    if [ -n "$git_name" ] || [ -n "$git_email" ]; then
+      tmpcfg="$(mktemp)"
+      {
+        echo "default_context:"
+        if [ -n "$git_name" ]; then printf '  author_name: "%s"\n' "$git_name"; fi
+        if [ -n "$git_email" ]; then printf '  author_email: "%s"\n' "$git_email"; fi
+      } > "$tmpcfg"
+    fi
     # Snapshot directories before generation
     before="$(find "$parent" -mindepth 1 -maxdepth 1 -type d -printf '%f\n' | sort)"
-    # Generate project; cookiecutter will prompt for other values
-    cookiecutter "$tmpl" -o "$parent" project_name="$name"
+    # Generate project; provide project_name to avoid prompt and pass author defaults if available
+    if [ -n "${tmpcfg:-}" ]; then
+      cookiecutter --config-file "$tmpcfg" "$tmpl" -o "$parent" project_name="$name"
+      rm -f "$tmpcfg"
+    else
+      cookiecutter "$tmpl" -o "$parent" project_name="$name"
+    fi
     # Compute newly created directory
     after="$(find "$parent" -mindepth 1 -maxdepth 1 -type d -printf '%f\n' | sort)"
     new_name="$(comm -13 <(printf '%s\n' "$before") <(printf '%s\n' "$after") | tail -n1 || true)"
@@ -121,6 +146,10 @@ apply-the-template template_name project_name project_path:
     # Initialize empty git repository
     if [ ! -d "$gen_dir/.git" ]; then
       git -C "$gen_dir" init
+    fi
+    # Stage .gitignore if present
+    if [ -f "$gen_dir/.gitignore" ]; then
+      git -C "$gen_dir" add .gitignore
     fi
     echo "Created project at: $gen_dir. Run \`just validate\` inside the project to fix the formatting and check everything is OK."
 

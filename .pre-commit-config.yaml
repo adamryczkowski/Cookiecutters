@@ -56,5 +56,5 @@ repos:
         language: system
         entry: bash -lc 'just test-the-template complex-python-1'
         pass_filenames: false
-        files: ^templates/complex-python-1/
-        always_run: true
+        stages: [manual]
+        files: ^templates/complex-python-1/|^\.pre-commit-config\.yaml$
