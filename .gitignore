@@ -1,0 +1,91 @@
+# Root .gitignore for Cookiecutters repository
+# Note: Rules are anchored to repo root to avoid duplicating patterns handled by template-level .gitignore files.
+
+# Editors / IDE (repo root)
+/.idea/
+/.vscode/
+/*.code-workspace
+
+# OS files
+.DS_Store
+Thumbs.db
+
+# Python artifacts (repo root)
+/__pycache__/
+/*.py[cod]
+/*$py.class
+/.pytest_cache/
+/.mypy_cache/
+/.ruff_cache/
+/.coverage*
+/htmlcov/
+
+# Virtual environments and dotenvs (repo root)
+/.venv/
+/venv/
+/.env
+/.env.*
+/.envrc
+
+# C/C++ and CMake build trees (repo root)
+/build/
+/build-*/
+/cmake-build-*/
+/CMakeCache.txt
+/CMakeFiles/
+/CMakeScripts/
+/CTestTestfile.cmake
+/cmake_install.cmake
+/Makefile
+/compile_commands.json
+/Testing/
+/DartConfiguration.tcl
+/CPackConfig.cmake
+/CPackSourceConfig.cmake
+/_CPack_Packages/
+/install_manifest.txt
+/install_manifest_*.txt
+/CMakeUserPresets.json
+
+# Ninja (repo root)
+/build.ninja
+/.ninja_deps
+/.ninja_log
+
+# Conan metadata (repo root)
+/conan.lock
+/conanbuildinfo.*
+/conaninfo.txt
+/graph_info.json
+
+# Coverage outputs (repo root)
+/*.gcno
+/*.gcda
+/*.profraw
+/*.profdata
+/lcov.info
+/coverage/
+/coverage-html/
+/build/coverage/
+
+# Logs
+/logs/
+/*.log
+
+# Misc caches
+/.cache/
+/.clangd/
+/.ccls-cache/
+
+# Archives and distributions (repo root)
+/*.tar.gz
+/dist/
+
+# Cookiecutter local output (if you render here)
+/cookiecutter-output/
+
+# Temporary/editor swap files (anywhere)
+*.swp
+*.swo
+*~
+*.tmp
