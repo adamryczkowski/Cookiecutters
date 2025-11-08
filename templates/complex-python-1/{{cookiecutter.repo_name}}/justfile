@@ -1,0 +1,68 @@
+set fallback := true
+
+# Projects in this monorepo (rendered names)
+# {{cookiecutter.project_lib_name}} {{cookiecutter.project_app_name}}
+
+[private]
+_help:
+    just --list
+
+# Install all projects (poetry install)
+install:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    for p in {{cookiecutter.project_lib_name}} {{cookiecutter.project_app_name}}; do
+      echo "==> Installing $p"
+      (cd "$p" && just install-code)
+    done
+
+# Run tests for all projects
+test:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    for p in {{cookiecutter.project_lib_name}} {{cookiecutter.project_app_name}}; do
+      echo "==> Testing $p"
+      (cd "$p" && just test)
+    done
+
+# Validate everything (install + pre-commit + test)
+validate:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    just install
+    if command -v pre-commit &>/dev/null; then
+      echo "==> Running pre-commit hooks on all files"
+      pre-commit run --all-files --show-diff-on-failure
+    else
+      echo "pre-commit not found, skipping pre-commit run"
+    fi
+
+# Clean build artifacts and virtualenvs
+clean:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    for p in {{cookiecutter.project_lib_name}} {{cookiecutter.project_app_name}}; do
+      echo "==> Cleaning $p"
+      (cd "$p" && rm -rf .venv .pytest_cache .mypy_cache .ruff_cache dist build .coverage htmlcov)
+    done
+
+# Create/update poetry.lock in each project
+poetry-lock:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    for p in {{cookiecutter.project_lib_name}} {{cookiecutter.project_app_name}}; do
+      echo "==> Locking dependencies in $p"
+      (cd "$p" && poetry lock)
+    done
+
+# Setup repository: install deps and pre-commit
+setup:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    just install
+    if command -v pre-commit &>/dev/null; then
+      echo "==> Setting up pre-commit hooks"
+      pre-commit install -t pre-commit -t commit-msg -t pre-push || true
+    else
+      echo "pre-commit not found, skipping hook installation"
+    fi

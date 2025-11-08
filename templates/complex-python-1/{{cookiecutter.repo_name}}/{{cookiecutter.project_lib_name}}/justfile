@@ -1,0 +1,14 @@
+set fallback := true
+
+import 'justfile-common-subproject.just'
+
+[private]
+help:
+    just --list
+
+# Run the sample script defined in [tool.poetry.scripts]
+run-hello:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    poetry run {{cookiecutter.project_lib_name}}-hello
+

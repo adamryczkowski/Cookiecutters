@@ -1,0 +1,16 @@
+= {{cookiecutter.repo_name}}
+
+This is a Cookiecutter-generated repository containing two Python projects managed with Poetry:
+
+- {{cookiecutter.project_lib_name}}: a sample library with a CLI script.
+- {{cookiecutter.project_app_name}}: a sample app depending on the library via a relative path.
+
+Quick start:
+
+1. Install Poetry and Just.
+2. In the repo root, run:
+
+   - just setup        # install deps and set up pre-commit (if available)
+   - just validate     # install and test all projects
+
+

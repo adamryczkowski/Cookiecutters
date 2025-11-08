@@ -45,16 +45,15 @@ repos:
         entry: bash -lc 'just test-the-template simple-python-1'
         pass_filenames: false
         files: ^templates/simple-python-1/
+      - id: test-complex-python-1
+        name: 'Test cookiecutter template: complex-python-1'
+        language: system
+        entry: bash -lc 'just test-the-template complex-python-1'
+        pass_filenames: false
+        files: ^templates/complex-python-1/
       - id: test-template-simple-cpp23
         name: 'Test cookiecutter template: simple-cpp23'
         language: system
         entry: bash -lc 'just test-the-template simple-cpp23'
         pass_filenames: false
         files: ^templates/simple-cpp23/
-      - id: test-complex-python-1
-        name: 'Test cookiecutter template: complex-python-1'
-        language: system
-        entry: bash -lc 'just test-the-template complex-python-1'
-        pass_filenames: false
-        stages: [manual]
-        files: ^templates/complex-python-1/|^\.pre-commit-config\.yaml$

@@ -1,0 +1,136 @@
+# justfile for managing the cookiecutter template in this folder
+
+# Ensure we use bash for scripts
+set shell := ["bash", "-eu", "-o", "pipefail", "-c"]
+
+# Install cookiecutter with pipx if not present
+setup-cookiecutter:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    if ! command -v cookiecutter &>/dev/null; then
+      echo "==> cookiecutter not found; ensuring pipx is available and installing cookiecutter"
+      if ! command -v pipx &>/dev/null; then
+        python3 -m pip install --user pipx
+        python3 -m pipx ensurepath || true
+        export PATH="$HOME/.local/bin:$PATH"
+      fi
+      # Ensure pipx user path is available for this shell
+      python3 -m pipx ensurepath || true
+      export PATH="$HOME/.local/bin:$PATH"
+      pipx install --include-deps cookiecutter
+    else
+      echo "==> cookiecutter already installed"
+    fi
+
+# Use the cookiecutter template in this directory to create a new project in the given destination
+# - destination: Directory where the new project will be created (cookiecutter will create a subfolder)
+use-cookiecutter-to destination: setup-cookiecutter
+    #!/usr/bin/env bash
+    set -euo pipefail
+
+    dest_dir="$1"
+    if [[ -z "${dest_dir}" ]]; then
+      echo "Error: destination argument is required" >&2
+      exit 2
+    fi
+
+    # Create destination directory if missing
+    mkdir -p "{{destination}}"
+
+    # Capture state before generation
+    mapfile -t before_dirs < <(find "${dest_dir}" -mindepth 1 -maxdepth 1 -type d -printf '%f\n' | sort)
+
+    # Path to the template root (this directory contains cookiecutter.json)
+    template_root="$(pwd)"
+
+    echo "==> Running cookiecutter to generate into: ${dest_dir}"
+    # Run interactively to allow customizing values; output into destination directory
+    cookiecutter --output-dir "{{destination}}" "${template_root}"
+
+    # Determine which directory was created
+    mapfile -t after_dirs < <(find "${dest_dir}" -mindepth 1 -maxdepth 1 -type d -printf '%f\n' | sort)
+
+    new_dirs=( )
+    # Build a set difference: after_dirs - before_dirs
+    if command -v comm &>/dev/null; then
+      mapfile -t new_dirs < <(comm -13 <(printf '%s\n' "${before_dirs[@]}" | sort -u) <(printf '%s\n' "${after_dirs[@]}" | sort -u))
+    else
+      # Fallback if comm isn't available
+      for d in "${after_dirs[@]}"; do
+        found=0
+        for b in "${before_dirs[@]}"; do
+          if [[ "$d" == "$b" ]]; then found=1; break; fi
+        done
+        if [[ $found -eq 0 ]]; then new_dirs+=("$d"); fi
+      done
+    fi
+
+    if [[ ${#new_dirs[@]} -eq 0 ]]; then
+      echo "Error: Could not detect newly created project directory in ${dest_dir}" >&2
+      exit 3
+    elif [[ ${#new_dirs[@]} -gt 1 ]]; then
+      echo "Warning: Multiple new directories detected: ${new_dirs[*]}" >&2
+      # Prefer the most recently modified directory
+      newest_dir=$(ls -1dt "${dest_dir}"/*/ | head -n1)
+      proj_dir="${newest_dir%/}"
+    else
+      proj_dir="${dest_dir}/${new_dirs[0]}"
+    fi
+
+    echo "==> New project directory: ${proj_dir}"
+
+    # Initialize git if not already a repo
+    if [[ ! -d "${proj_dir}/.git" ]]; then
+      echo "==> Initializing git repository"
+      (cd "${proj_dir}" && git init -q)
+    fi
+
+    # Ensure a .gitignore exists; if missing, create a sensible default
+    if [[ ! -f "${proj_dir}/.gitignore" ]]; then
+      echo "==> Creating .gitignore"
+      cat > "${proj_dir}/.gitignore" <<'EOF'
+# Byte-compiled / optimized / DLL files
+__pycache__/
+*.py[cod]
+*$py.class
+
+# Virtual environments
+.venv/
+venv/
+.env/
+
+# Distribution / packaging
+build/
+dist/
+.eggs/
+*.egg-info/
+
+# Testing
+.pytest_cache/
+.coverage*
+htmlcov/
+
+# Tools caches
+.mypy_cache/
+.ruff_cache/
+
+# Editors/OS
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+EOF
+    fi
+
+    # Initial commit if nothing committed yet
+    if (cd "${proj_dir}" && git rev-parse --quiet --verify HEAD >/dev/null 2>&1); then
+      echo "==> Git repository already has commits"
+    else
+      echo "==> Creating initial commit"
+      (cd "${proj_dir}" && git add . && git commit -m "Initial commit from cookiecutter template" -q || true)
+    fi
+
+    echo "==> Running 'just validate' inside the generated project"
+    (cd "${proj_dir}" && just validate)
+
+    echo "==> Done. Project ready at: ${proj_dir}"

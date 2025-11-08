@@ -1,0 +1,4 @@
+= {{cookiecutter.project_app_name}}
+
+Sample Python application that depends on the sibling library.
+
