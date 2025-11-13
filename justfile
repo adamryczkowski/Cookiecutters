@@ -119,11 +119,11 @@ apply-the-template template_name project_path:
     before="$(find "$parent" -mindepth 1 -maxdepth 1 -type d -printf '%f\n' | sort)"
     # Generate project; provide project_name to avoid prompt and pass author defaults if available
     if [ -n "${tmpcfg:-}" ]; then
-      cookiecutter --config-file "$tmpcfg" "$tmpl" -o "$parent" project_name="$name"
-      rm -f "$tmpcfg"
-    else
-      cookiecutter "$tmpl" -o "$parent" project_name="$name"
-    fi
+          cookiecutter --config-file "$tmpcfg" "$tmpl" -o "$parent" project_name="$name" repo_name="$target_basename"
+          rm -f "$tmpcfg"
+        else
+          cookiecutter "$tmpl" -o "$parent" project_name="$name" repo_name="$target_basename"
+        fi
     # Compute newly created directory
     after="$(find "$parent" -mindepth 1 -maxdepth 1 -type d -printf '%f\n' | sort)"
     new_name="$(comm -13 <(printf '%s\n' "$before") <(printf '%s\n' "$after") | tail -n1 || true)"
@@ -147,11 +147,31 @@ apply-the-template template_name project_path:
     if [ ! -d "$gen_dir/.git" ]; then
       git -C "$gen_dir" init
     fi
-    # Stage .gitignore if present
-    if [ -f "$gen_dir/.gitignore" ]; then
-      git -C "$gen_dir" add .gitignore
+    # Stage all files so validation/pre-commit can see them
+    git -C "$gen_dir" add -A
+    echo "Created project at: $gen_dir."
+    # Optionally run setup and validate to make the project ready to use
+    if [ -t 0 ]; then
+      read -r -p "Run 'just setup' and 'just validate' inside '$gen_dir' now? [y/N] " _ans || _ans=""
+      case "${_ans}" in
+        [Yy]*)
+          (cd "$gen_dir" && just setup)
+          # Retry validate once if it fails due to auto-fixes
+          if (cd "$gen_dir" && just validate); then
+            :
+          else
+            echo "Initial validate failed, retrying after fixer changes..." >&2
+            (cd "$gen_dir" && just validate)
+          fi
+          ;;
+        *)
+          echo "Skip. You can run: (cd \"$gen_dir\" && just setup && just validate)"
+          ;;
+      esac
+    else
+      echo "Non-interactive shell detected; skipping automatic setup/validate. Run inside the project:"
+      echo "  (cd \"$gen_dir\" && just setup && just validate)"
     fi
-    echo "Created project at: $gen_dir. Run \`just validate\` inside the project to fix the formatting and check everything is OK."
 
 # Test a template end-to-end using defaults, then run just setup/test/validate, and clean up.
 
@@ -202,7 +222,8 @@ test-the-template template_name:
     if [ ! -f "$projdir/.gitignore" ]; then
       printf "%s\n" "build/" "dist/" ".cache/" "compile_commands.json" > "$projdir/.gitignore"
     fi
-    # Skip 'git add/commit' in the temp project to avoid tree-building errors; not required for pre-commit validate
+    # Stage all files so validate/pre-commit can operate on a complete tree
+    (cd "$projdir" && git add -A)
     # Preemptively trust mise config files to avoid interactive prompts in CI/pre-commit
     if command -v mise >/dev/null 2>&1; then (cd "$projdir" && mise trust -a || true); fi
     (cd "$projdir" && just setup)

@@ -312,7 +312,7 @@ cmake-configure build_type="debug" compiler="gcc":
     export PATH="${HOME}/.local/bin:${PATH}"
     command -v conan >/dev/null 2>&1 || (echo "conan missing; run 'just setup'" >&2; exit 1)
     conan profile detect --force || true
-    conan install . --output-folder="${build_dir}" --build=missing -s build_type="${bt}" -s compiler.cppstd={% endraw %}{{ cookiecutter.select_cpp_standard }}{% raw %} || {
+    conan install . --output-folder="${build_dir}" --build=missing -s build_type="${bt}" -s compiler.cppstd=23 || {
       echo "Warning: conan install failed; proceeding without toolchain file" >&2
     }
 
@@ -338,7 +338,7 @@ cmake-configure build_type="debug" compiler="gcc":
       "${gen_opts[@]}" \
       -DCMAKE_BUILD_TYPE="${bt}" \
       -DCMAKE_EXPORT_COMPILE_COMMANDS=ON \
-      -DCMAKE_CXX_STANDARD={% endraw %}{{ cookiecutter.select_cpp_standard }}{% raw %} \
+      -DCMAKE_CXX_STANDARD=23 \
       -DCMAKE_C_COMPILER="${CC}" \
       -DCMAKE_CXX_COMPILER="${CXX}" \
       "${tc_opt[@]}"

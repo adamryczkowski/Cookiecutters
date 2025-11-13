@@ -3,20 +3,5 @@
   "project_slug": "{{ cookiecutter.project_name|lower|replace(' ', '-')|replace('_', '-') }}",
   "project_description": "A modern C++ project scaffold (CMake + Conan + GoogleTest + mise + just + pre-commit).",
   "author_name": "Your Name",
-  "author_email": "you@example.com",
-  "license": [
-    "MIT",
-    "Apache-2.0",
-    "BSD-3-Clause",
-    "Proprietary"
-  ],
-  "select_license": "MIT",
-  "use_conan": "yes",
-  "use_mise": "yes",
-  "cpp_standard": [
-    "23",
-    "20",
-    "17"
-  ],
-  "select_cpp_standard": "23"
+  "author_email": "you@example.com"
 }

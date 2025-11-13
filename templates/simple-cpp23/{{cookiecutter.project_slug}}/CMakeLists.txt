@@ -6,7 +6,7 @@ project(
   LANGUAGES CXX)
 
 # C++ standard
-set(CMAKE_CXX_STANDARD {{ cookiecutter.select_cpp_standard }})
+set(CMAKE_CXX_STANDARD 23)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_CXX_EXTENSIONS OFF)
 
@@ -28,11 +28,11 @@ endif()
 # Library and headers
 add_library(my_lib STATIC src/my_lib.cpp)
 target_include_directories(my_lib PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
-target_compile_features(my_lib PUBLIC cxx_std_{{ cookiecutter.select_cpp_standard }})
+target_compile_features(my_lib PUBLIC cxx_std_23)
 
 # Minimal CLI that uses the library (kept simple for template consumers)
 add_executable({{ cookiecutter.project_slug }} src/main.cpp)
-target_compile_features({{ cookiecutter.project_slug }} PRIVATE cxx_std_{{ cookiecutter.select_cpp_standard }})
+target_compile_features({{ cookiecutter.project_slug }} PRIVATE cxx_std_23)
 target_link_libraries({{ cookiecutter.project_slug }} PRIVATE my_lib)
 
 # Install CLI

@@ -169,4 +169,4 @@ Artifacts are moved to `./dist`.
 
 ## License
 
-{{ cookiecutter.select_license }} (see project root).
+MIT (see project root).
