@@ -50,3 +50,10 @@ repos:
         language: system
         pass_filenames: false
         always_run: true
+      - id: valgrind-pytests
+        name: valgrind memcheck for pytest (manual)
+        entry: bash scripts/valgrind-pytests.sh
+        language: system
+        pass_filenames: false
+        stages: [manual]
+        always_run: true

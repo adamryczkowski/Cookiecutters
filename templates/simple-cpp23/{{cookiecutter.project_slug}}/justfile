@@ -76,7 +76,7 @@ valgrind compiler="gcc" build_type="debug": (cmake-configure build_type compiler
       echo "valgrind not found; skipping" >&2
       exit 0
     fi
-    cmake -S . -B "${build_dir}" -DCMAKE_BUILD_TYPE="${bt}" -DHELLO_ENABLE_ASAN=OFF -DHELLO_ENABLE_UBSAN=OFF
+    cmake -S . -B "${build_dir}" -DCMAKE_BUILD_TYPE="${bt}" -DENABLE_ASAN=OFF -DENABLE_UBSAN=OFF -DENABLE_TSAN=OFF -DENABLE_MSAN=OFF
     cmake --build "${build_dir}" -j"$(nproc 2>/dev/null || echo 2)"
     export CTEST_MEMORYCHECK_COMMAND=valgrind
     export CTEST_MEMORYCHECK_COMMAND_OPTIONS="--leak-check=full --show-leak-kinds=all --error-exitcode=99 --track-origins=yes --num-callers=50"
@@ -291,8 +291,11 @@ cmake-configure build_type="debug" compiler="gcc":
 
     if command -v mise >/dev/null 2>&1; then eval "$(mise activate bash)"; fi
     bt_raw="{{ build_type }}"
-    bt="$(tr '[:lower:]' '[:upper:]' <<<"${bt_raw:0:1}")${bt_raw:1}"
     comp="{{ compiler }}"
+    # Normalize support for both positional and named arguments
+    case "$bt_raw" in build_type=*) bt_raw="${bt_raw#build_type=}";; esac
+    case "$comp" in compiler=*) comp="${comp#compiler=}";; esac
+    bt="$(tr '[:lower:]' '[:upper:]' <<<"${bt_raw:0:1}")${bt_raw:1}"
 
     case "$comp" in
       gcc)
@@ -344,4 +347,69 @@ cmake-configure build_type="debug" compiler="gcc":
       "${tc_opt[@]}"
 
     [ -f "${build_dir}/compile_commands.json" ] && ln -sf "${build_dir}/compile_commands.json" compile_commands.json
+
+# ---------------------------------------
+# Sanitizer runs
+# ---------------------------------------
+
+# Run AddressSanitizer + UndefinedBehaviorSanitizer
+# Auto-detect viable compiler: prefer clang if ASan runtime is present, otherwise fallback to gcc
+asan-ubsan build_type="debug":
+    #!/usr/bin/env bash
+    set -euo pipefail
+    bt_raw="{{ build_type }}"
+    bt="$(tr '[:lower:]' '[:upper:]' <<<"${bt_raw:0:1}")${bt_raw:1}"
+
+    comp="llvm"
+    if ! command -v clang >/dev/null 2>&1; then
+      comp="gcc"
+    else
+      resdir="$(clang --print-resource-dir 2>/dev/null || true)"
+      if [ -z "${resdir:-}" ] || ! find "${resdir}/lib" -type f -name 'libclang_rt.asan*' -print -quit >/dev/null 2>&1; then
+        comp="gcc"
+      fi
+    fi
+
+    # Ensure Conan toolchain and base configure exist for selected compiler/build_type (use named args; cmake-configure normalizes both styles)
+    just cmake-configure build_type="$bt_raw" compiler="$comp"
+
+    build_dir="build/${comp}/${bt}"
+    cmake -S . -B "${build_dir}" -DCMAKE_BUILD_TYPE="${bt}" -DENABLE_ASAN=ON -DENABLE_UBSAN=ON -DENABLE_TSAN=OFF -DENABLE_MSAN=OFF
+    cmake --build "${build_dir}" -j"$(nproc 2>/dev/null || echo 2)"
+
+    # Symbolization and diagnostics
+    export ASAN_SYMBOLIZER_PATH="$(command -v llvm-symbolizer || { v="$(clang --version | sed -n 's/.*clang version \([0-9][0-9]*\).*/\1/p' | head -n1 || true)"; command -v "llvm-symbolizer-${v}" || true; })"
+    export UBSAN_OPTIONS="print_stacktrace=1"
+    ctest --test-dir "${build_dir}" --output-on-failure -j"$(nproc 2>/dev/null || echo 1)"
+
+# Run ThreadSanitizer (mutually exclusive with ASan/MSan)
+tsan compiler="llvm" build_type="debug": (cmake-configure build_type compiler)
+    #!/usr/bin/env bash
+    bt_raw="{{ build_type }}"
+    bt="$(tr '[:lower:]' '[:upper:]' <<<"${bt_raw:0:1}")${bt_raw:1}"
+    build_dir="build/{{ compiler }}/${bt}"
+    cmake -S . -B "${build_dir}" -DCMAKE_BUILD_TYPE="${bt}" -DENABLE_ASAN=OFF -DENABLE_UBSAN=OFF -DENABLE_TSAN=ON -DENABLE_MSAN=OFF
+    cmake --build "${build_dir}" -j"$(nproc 2>/dev/null || echo 2)"
+    export TSAN_OPTIONS="halt_on_error=1"
+    ctest --test-dir "${build_dir}" --output-on-failure -j"$(nproc 2>/dev/null || echo 1)"
+
+# Run MemorySanitizer (requires all deps instrumented; advisory/manual)
+msan compiler="llvm" build_type="debug": (cmake-configure build_type compiler)
+    #!/usr/bin/env bash
+    bt_raw="{{ build_type }}"
+    bt="$(tr '[:lower:]' '[:upper:]' <<<"${bt_raw:0:1}")${bt_raw:1}"
+    build_dir="build/{{ compiler }}/${bt}"
+    if ! command -v clang >/dev/null 2>&1; then
+      echo "MSan requires Clang; skipping" >&2
+      exit 0
+    fi
+    cmake -S . -B "${build_dir}" -DCMAKE_BUILD_TYPE="${bt}" -DENABLE_ASAN=OFF -DENABLE_UBSAN=OFF -DENABLE_TSAN=OFF -DENABLE_MSAN=ON
+    cmake --build "${build_dir}" -j"$(nproc 2>/dev/null || echo 2)"
+    export MSAN_SYMBOLIZER_PATH="$(command -v llvm-symbolizer || { v="$(clang --version | sed -n 's/.*clang version \([0-9][0-9]*\).*/\1/p' | head -n1 || true)"; command -v "llvm-symbolizer-${v}" || true; })"
+    echo "Note: MSan may fail with uninstrumented dependencies (e.g., prebuilt gtest via Conan)."
+    ctest --test-dir "${build_dir}" --output-on-failure -j"$(nproc 2>/dev/null || echo 1)" || {
+      echo "MSan run encountered failures; see note above." >&2
+      exit 1
+    }
+
 {% endraw %}

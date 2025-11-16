@@ -167,6 +167,34 @@ just package
 
 Artifacts are moved to `./dist`.
 
+## Sanitizers
+
+This template includes ready-to-use dynamic analysis via compiler sanitizers and Valgrind:
+
+- AddressSanitizer + UndefinedBehaviorSanitizer (ASan + UBSan): fast checks for memory errors and undefined behavior.
+- ThreadSanitizer (TSan): detects data races in multithreaded code.
+- MemorySanitizer (MSan): detects uses of uninitialized memory. Requires all code and dependencies to be instrumented; use manually.
+- Valgrind memcheck: comprehensive memory checking without compiler instrumentation.
+
+Run with just:
+
+```bash
+# AddressSanitizer + UndefinedBehaviorSanitizer
+just asan-ubsan
+
+# ThreadSanitizer (mutually exclusive with ASan/MSan)
+just tsan
+
+# MemorySanitizer (requires instrumented dependencies; may fail with prebuilt gtest)
+just msan
+
+# Valgrind memcheck (sanitizers disabled)
+just valgrind
+```
+
+Pre-commit policy:
+- A pre-push hook runs the sanitizer suite via `just asan-ubsan`.
+- `tsan`, `msan`, and `valgrind` hooks are available as manual pre-commit hooks and can be invoked explicitly.
 ## License
 
 MIT (see project root).

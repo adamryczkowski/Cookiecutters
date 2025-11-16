@@ -188,3 +188,31 @@ repos:
         language: system
         pass_filenames: false
         stages: [manual]
+
+  # Sanitizer test hooks
+  - repo: local
+    hooks:
+      - id: asan-ubsan
+        name: asan+ubsan tests (just asan-ubsan)
+        entry: bash -lc 'just asan-ubsan'
+        language: system
+        pass_filenames: false
+        stages: [pre-push]
+      - id: tsan
+        name: tsan tests (just tsan)
+        entry: bash -lc 'just tsan'
+        language: system
+        pass_filenames: false
+        stages: [manual]
+      - id: msan
+        name: msan tests (just msan; requires instrumented deps)
+        entry: bash -lc 'just msan'
+        language: system
+        pass_filenames: false
+        stages: [manual]
+      - id: valgrind
+        name: valgrind memcheck (just valgrind)
+        entry: bash -lc 'just valgrind'
+        language: system
+        pass_filenames: false
+        stages: [manual]

@@ -25,6 +25,58 @@ if(ENABLE_COVERAGE)
   endif()
 endif()
 
+# Sanitizer options (global toggles)
+option(ENABLE_ASAN "Enable AddressSanitizer" OFF)
+option(ENABLE_UBSAN "Enable UndefinedBehaviorSanitizer" OFF)
+option(ENABLE_TSAN "Enable ThreadSanitizer" OFF)
+option(ENABLE_MSAN "Enable MemorySanitizer" OFF)
+
+# Validate combinations and compiler constraints
+if(ENABLE_MSAN AND NOT CMAKE_CXX_COMPILER_ID MATCHES "Clang")
+  message(FATAL_ERROR "MemorySanitizer requires Clang/LLVM.")
+endif()
+
+# TSan/MSan are mutually exclusive with ASan; MSan and TSan also conflict
+if((ENABLE_TSAN AND (ENABLE_ASAN OR ENABLE_MSAN)) OR (ENABLE_MSAN AND ENABLE_ASAN))
+  message(FATAL_ERROR "Invalid sanitizer combination: TSan/MSan are mutually exclusive with ASan; enable only one set.")
+endif()
+
+# Compose sanitizer flags
+set(_san_flags "")
+set(_link_flags "")
+
+if(ENABLE_ASAN)
+  list(APPEND _san_flags -fsanitize=address -fno-omit-frame-pointer)
+  list(APPEND _link_flags -fsanitize=address)
+  # On GCC, LeakSanitizer may need explicit flag
+  if(CMAKE_CXX_COMPILER_ID STREQUAL "GNU")
+    list(APPEND _san_flags -fsanitize=leak)
+    list(APPEND _link_flags -fsanitize=leak)
+  endif()
+endif()
+
+if(ENABLE_UBSAN)
+  list(APPEND _san_flags -fsanitize=undefined -fno-omit-frame-pointer)
+  list(APPEND _link_flags -fsanitize=undefined)
+endif()
+
+if(ENABLE_TSAN)
+  list(APPEND _san_flags -fsanitize=thread -fno-omit-frame-pointer)
+  list(APPEND _link_flags -fsanitize=thread)
+endif()
+
+if(ENABLE_MSAN)
+  list(APPEND _san_flags -fsanitize=memory -fsanitize-memory-track-origins=1 -fno-omit-frame-pointer)
+  list(APPEND _link_flags -fsanitize=memory)
+endif()
+
+if(_san_flags)
+  add_compile_options(${_san_flags})
+endif()
+if(_link_flags)
+  add_link_options(${_link_flags})
+endif()
+
 # Library and headers
 add_library(my_lib STATIC src/my_lib.cpp)
 target_include_directories(my_lib PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
