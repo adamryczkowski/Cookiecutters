@@ -111,35 +111,11 @@ clean:
     set -euo pipefail
     rm -rf build/ dist/ .pytest_cache/ .coverage* htmlcov/ .ruff_cache/ .mypy_cache/
     find . -name "__pycache__" -type d -prune -exec rm -rf {} +
-# ------------------------------------------------------------------------------
-# Memory debugging helpers (Valgrind, debug allocators)
-# ------------------------------------------------------------------------------
 
-# Run pytest under Valgrind Memcheck using CPython suppressions.
-# Requires: valgrind installed; internet on first run to fetch suppressions.
-# See CPython docs (README.valgrind) and valgrind manual for details.
-valgrind: install-deps
+# Build wheel, install into a clean venv, and smoke-test import & version
+# Fails if any step fails. See ./scripts/test-package.sh for details.
+test-package:
     #!/usr/bin/env bash
     set -euo pipefail
-    ./scripts/valgrind-pytests.sh
-
-# Run tests with Python debug memory hooks (PYTHONMALLOC=debug).
-# This is NOT a sanitizer but adds allocator checks useful for catching issues.
-debug-malloc-test: install-deps
-    #!/usr/bin/env bash
-    set -euo pipefail
-    PYTHONMALLOC=debug poetry run pytest -q
-
-# Inform about AddressSanitizer/ThreadSanitizer feasibility for Python.
-# These require a CPython built with the appropriate sanitizer; not the default.
-asan-tsan-info:
-    #!/usr/bin/env bash
-    set -euo pipefail
-    printf '%s\n' \
-      'AddressSanitizer/ThreadSanitizer for Python require a CPython build with sanitizer flags.' \
-      'This template targets system Python/Poetry venvs and does not rebuild CPython.' \
-      'Use `just valgrind` or `just debug-malloc-test` for memory diagnostics here.' \
-      'References:' \
-      '- CPython Misc/README.valgrind' \
-      '- CPython Misc/SpecialBuilds.txt'
+    bash ./scripts/test-package.sh
 {% endraw %}

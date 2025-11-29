@@ -259,6 +259,8 @@ clean:
 ensure-tools:
     #!/usr/bin/env bash
     set -euo pipefail
+    # Avoid unbound PROMPT_COMMAND under 'set -u' in some environments
+    PROMPT_COMMAND="${PROMPT_COMMAND-}"
     if command -v mise >/dev/null 2>&1; then
       eval "$(mise activate bash)"
       mise plugins install -a || true
@@ -288,6 +290,7 @@ install-hooks: ensure-tools
 cmake-configure build_type="debug" compiler="gcc":
     #!/usr/bin/env bash
     set -euo pipefail
+    PROMPT_COMMAND="${PROMPT_COMMAND-}"
 
     if command -v mise >/dev/null 2>&1; then eval "$(mise activate bash)"; fi
     bt_raw="{{ build_type }}"

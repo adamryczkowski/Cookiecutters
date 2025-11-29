@@ -234,7 +234,20 @@ test-the-template template_name:
       echo "Initial validate failed, retrying after fixer changes..." >&2
       (cd "$projdir" && just validate)
     fi
-    echo "Template '$tmpl' passed setup, test, and validate."
+
+    # Enforce package/test-package contract:
+    # If the template exposes 'just package', then it must also expose and pass 'just test-package'.
+    recipes="$(cd "$projdir" && just --summary | tr -d '\r' || true)"
+    if printf '%s\n' "$recipes" | rg -x 'package' >/dev/null; then
+      if ! printf '%s\n' "$recipes" | rg -x 'test-package' >/dev/null; then
+        echo "Template exposes 'just package' but is missing required 'just test-package'." >&2
+        exit 7
+      fi
+      echo "Running 'just test-package' because 'package' is present..."
+      (cd "$projdir" && just test-package)
+    fi
+
+    echo "Template '$tmpl' passed setup, test, validate, and package/test-package checks."
 
 # ------------------------------------------------------------------------------
 # Pre-commit validation helpers and commands
