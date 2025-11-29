@@ -93,7 +93,7 @@ validate: install-deps
     poetry run pre-commit run --files "${files[@]}"
 
 # Update pre-commit hooks to the latest versions
-upgrade-precommit:
+update-pre-commit:
     #!/usr/bin/env bash
     set -euo pipefail
     poetry run pre-commit autoupdate

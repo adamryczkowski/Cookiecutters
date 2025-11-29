@@ -47,6 +47,18 @@ validate: install-hooks build-matrix
     pre-commit run --all-files --hook-stage pre-commit
     pre-commit run --all-files --hook-stage pre-push
 
+# Update pre-commit hooks to the latest versions for this project
+update-pre-commit:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    export PATH="${HOME}/.local/bin:${PATH}"
+    if command -v pre-commit >/dev/null 2>&1; then
+      pre-commit autoupdate
+    else
+      echo "pre-commit not found; run 'just setup' first" >&2
+      exit 1
+    fi
+
 # Build all four configurations to ensure the matrix is healthy
 build-matrix: (build-dev "gcc") (build-release "gcc") (build-dev "llvm") (build-release "llvm")
 

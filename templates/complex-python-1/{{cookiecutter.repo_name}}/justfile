@@ -46,6 +46,17 @@ clean:
       (cd "$p" && rm -rf .venv .pytest_cache .mypy_cache .ruff_cache dist build .coverage htmlcov)
     done
 
+# Update pre-commit hooks to the latest versions for this monorepo
+update-pre-commit:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    if command -v pre-commit &>/dev/null; then
+      pre-commit autoupdate
+    else
+      echo "pre-commit not found, run 'just setup' first" >&2
+      exit 1
+    fi
+
 # Create/update poetry.lock in each project
 poetry-lock:
     #!/usr/bin/env bash

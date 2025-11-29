@@ -150,27 +150,28 @@ apply-the-template template_name project_path:
     # Stage all files so validation/pre-commit can see them
     git -C "$gen_dir" add -A
     echo "Created project at: $gen_dir."
-    # Optionally run setup and validate to make the project ready to use
+    # Prompt first, then always run update-pre-commit and validate to make the project ready.
     if [ -t 0 ]; then
-      read -r -p "Run 'just setup' and 'just validate' inside '$gen_dir' now? [y/N] " _ans || _ans=""
-      case "${_ans}" in
-        [Yy]*)
-          (cd "$gen_dir" && just setup)
-          # Retry validate once if it fails due to auto-fixes
-          if (cd "$gen_dir" && just validate); then
-            :
-          else
-            echo "Initial validate failed, retrying after fixer changes..." >&2
-            (cd "$gen_dir" && just validate)
-          fi
-          ;;
-        *)
-          echo "Skip. You can run: (cd \"$gen_dir\" && just setup && just validate)"
-          ;;
-      esac
+      # Ask both questions first to avoid waiting between prompts
+      read -r -p "Run 'just update-pre-commit' inside '$gen_dir' now? [y/N] " _ans_update || _ans_update=""
+      read -r -p "Run 'just validate' inside '$gen_dir' now? [y/N] " _ans_validate || _ans_validate=""
+
+      # Act only after both answers are collected
+      (cd "$gen_dir" && just setup)
+
+      # Keep hooks fresh irrespective of the answers
+      (cd "$gen_dir" && just update-pre-commit || true)
+
+      # Always run validate, retry once if fixers changed files
+      if (cd "$gen_dir" && just validate); then
+        :
+      else
+        echo "Initial validate failed, retrying after fixer changes..." >&2
+        (cd "$gen_dir" && just validate)
+      fi
     else
-      echo "Non-interactive shell detected; skipping automatic setup/validate. Run inside the project:"
-      echo "  (cd \"$gen_dir\" && just setup && just validate)"
+      echo "Non-interactive shell detected; run inside the project:"
+      echo "  (cd \"$gen_dir\" && just setup && just update-pre-commit && just validate)"
     fi
 
 # Test a template end-to-end using defaults, then run just setup/test/validate, and clean up.
@@ -295,6 +296,13 @@ validate:
     #!/usr/bin/env bash
     set -euo pipefail
     just _precommit_all
+
+# Update pre-commit hook revisions to latest for this repository
+update-pre-commit:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    export PATH="${HOME}/.local/bin:${PATH}"
+    pre-commit autoupdate
 
 ## Validate only changed files with pre-commit (default: origin/HEAD..HEAD)
 ## Usage:

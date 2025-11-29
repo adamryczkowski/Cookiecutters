@@ -39,6 +39,12 @@ repos:
         exclude: ^templates/
         language: system
         pass_filenames: true
+      - id: ensure-template-just
+        name: Ensure required just recipes in templates
+        language: system
+        entry: python3 scripts/ensure_template_just.py
+        pass_filenames: false
+        files: ^templates/
       - id: test-template-simple-python-1
         name: 'Test cookiecutter template: simple-python-1'
         language: system

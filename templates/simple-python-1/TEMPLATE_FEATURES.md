@@ -38,7 +38,7 @@ This document enumerates all improvements this template brings over a single Pyt
   - [justfile](templates/simple-python-1/{{cookiecutter.project_name}}/justfile) commands wrap common flows:
     - install-poetry, install-deps, install-hooks, setup.
     - test (coverage), validate (pre-commit on all files including untracked), typecheck (pyright).
-    - package (wheel), clean (artefacts), upgrade-precommit.
+    - package (wheel), clean (artefacts), update-pre-commit.
     - memory diagnostics: valgrind, debug-malloc-test; sanitizer guidance.
   - Strict bash flags for safety in task recipes.
 - Testing and coverage
