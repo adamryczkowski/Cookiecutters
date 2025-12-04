@@ -74,7 +74,7 @@ just coverage-report
 just validate
 ```
 
-6) Package (TGZ via CPack into ./dist)
+6) Package (.deb via CPack into ./dist)
 
 ```bash
 just package

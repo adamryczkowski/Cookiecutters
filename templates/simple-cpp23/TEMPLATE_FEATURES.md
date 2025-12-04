@@ -50,8 +50,8 @@ Project structure, examples, and DX
 - Developer-facing [README.md](templates/simple-cpp23/{{cookiecutter.project_slug}}/README.md:1) provides quick start, matrix, coverage, and packaging instructions.
 
 Packaging and distribution
-- CPack configuration embedded in [CMakeLists.txt](templates/simple-cpp23/{{cookiecutter.project_slug}}/CMakeLists.txt:49) packages binaries into TGZ with metadata sourced from Cookiecutter variables.
-- [package](templates/simple-cpp23/{{cookiecutter.project_slug}}/justfile:237) recipe builds Release and moves artifacts to ./dist for consumption.
+- CPack configuration embedded in [CMakeLists.txt](templates/simple-cpp23/{{cookiecutter.project_slug}}/CMakeLists.txt:101) packages binaries into DEB with metadata sourced from Cookiecutter variables.
+- [package](templates/simple-cpp23/{{cookiecutter.project_slug}}/justfile:248) recipe builds Release and moves .deb artifacts to ./dist for consumption.
 
 Feature manifest
 
