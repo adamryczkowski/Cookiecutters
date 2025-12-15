@@ -37,3 +37,7 @@ Thumbs.db
 # Valgrind artifacts and tools cache
 .valgrind/
 .tools/
+
+# Spack environment artifacts (optional to commit spack.lock; ignore env internals)
+.spack-env/
+.spack-activate.sh

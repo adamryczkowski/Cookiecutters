@@ -1,11 +1,12 @@
 # TEMPLATE_FEATURES: simple-python-1
 
-Date: 2025-11-15
+Date: 2025-12-15
 
 This document enumerates all improvements this template brings over a single Python file and provides a precise feature manifest with pointers to the scaffolded files and configurations.
 
 ## What this template provides at a glance
 
+- Spack-based system dependency management for Python runtime with automatic installation.
 - Poetry 2.x project with pyproject-based packaging and dependency groups (dev, test).
 - In-project virtualenv via poetry.toml for clear, repo-local environments.
 - Pre-commit ecosystem wired with quality, formatting, security, and typing hooks (Ruff lint/format, codespell, ripsecrets, Poetry checks, Pyright).
@@ -16,15 +17,19 @@ This document enumerates all improvements this template brings over a single Pyt
 - Sensible .gitignore and caches/artefacts cleanup.
 - Post-generation hook bootstrapping git and writing a Next steps log.
 
-## Improvements over “a single Python file”
+## Improvements over "a single Python file"
 
+- System dependency management
+  - Spack environment in [spack.yaml](templates/simple-python-1/{{cookiecutter.project_name}}/spack.yaml) for reproducible Python runtime provisioning.
+  - Automatic Spack installation to `~/.local/share/spack` if not present, using stable release branch.
+  - Bootstrap script [scripts/spack-ensure.sh](templates/simple-python-1/{{cookiecutter.project_name}}/scripts/spack-ensure.sh) handles installation, environment setup, and activation.
 - Packaging and metadata
   - Standard metadata in [pyproject.toml](templates/simple-python-1/{{cookiecutter.project_name}}/pyproject.toml) enabling wheel builds and distribution.
   - Poetry-core build backend and Poetry-managed dependency resolution with explicit Python version.
   - Project URLs and keywords for discoverability.
 - Dependency management and environments
   - Locked dependency management via Poetry; dev and test groups separate runtime vs tooling scopes.
-  - In-project virtual environment pinned by [poetry.toml](templates/simple-python-1/{{cookiecutter.project_name}}/poetry.toml) (`.venv` inside repo), avoiding “global venv drift”.
+  - In-project virtual environment pinned by [poetry.toml](templates/simple-python-1/{{cookiecutter.project_name}}/poetry.toml) (`.venv` inside repo), avoiding "global venv drift".
 - Code quality automation
   - Pre-commit pipeline in [.pre-commit-config.yaml](templates/simple-python-1/{{cookiecutter.project_name}}/.pre-commit-config.yaml) with:
     - Core pre-commit hooks (EOF, whitespace, JSON/TOML/YAML checks, merge/case conflicts, debug statements).
@@ -87,6 +92,9 @@ This document enumerates all improvements this template brings over a single Pyt
   - [hooks/post_gen_project.py](templates/simple-python-1/hooks/post_gen_project.py): initializes git if needed; writes .cookiecutter_postgen.log with “Next steps”.
 - Memory diagnostics
   - [scripts/valgrind-pytests.sh](templates/simple-python-1/{{cookiecutter.project_name}}/scripts/valgrind-pytests.sh): obtains CPython suppression file; runs pytest via project venv under Valgrind with error-exitcode; logs to .valgrind/.
+- Spack integration
+  - [spack.yaml](templates/simple-python-1/{{cookiecutter.project_name}}/spack.yaml): Spack environment manifest specifying Python version and concretizer settings.
+  - [scripts/spack-ensure.sh](templates/simple-python-1/{{cookiecutter.project_name}}/scripts/spack-ensure.sh): Bootstrap script that installs Spack if missing, sets up the environment, and generates activation script.
 
 ## Quickstart (developer tasks)
 
@@ -110,8 +118,11 @@ This document enumerates all improvements this template brings over a single Pyt
 - Creates .cookiecutter_postgen.log with “Next steps” including just targets.
 - Initializes a git repository if .git is absent (idempotent).
 
-## References (authoritative sources consulted on 2025-11-15)
+## References (authoritative sources consulted on 2025-12-15)
 
+- Spack documentation: https://spack.readthedocs.io/en/latest/
+- Spack environments: https://spack.readthedocs.io/en/latest/environments.html
+- Spack getting started: https://spack.readthedocs.io/en/latest/getting_started.html
 - Poetry pre-commit hooks: https://python-poetry.org/docs/pre-commit-hooks
 - pre-commit framework documentation: https://pre-commit.com/
 - Ruff pre-commit hooks: https://github.com/astral-sh/ruff-pre-commit
@@ -120,7 +131,7 @@ This document enumerates all improvements this template brings over a single Pyt
 
 ## Reminder (project operator notes to keep in mind)
 
-- Today is 15th of November 2025.
+- Today is 15th of December 2025.
 - Completing the task may involve use or knowledge of tools and libraries. Assume that these tools and libraries changed substantially, and you need to do the Web research in order to use them correctly.
 - Be prepared to do a Web search on every step of your progress towards the goal of this task as needed. When you do Web search:
   1) Use the browsermcp to do the web search.

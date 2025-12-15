@@ -9,13 +9,13 @@ project_root="${script_dir%/scripts}"
 cd "${project_root}"
 
 if ! command -v poetry >/dev/null 2>&1; then
-  echo "poetry not found on PATH. Run 'just install-poetry' first." >&2
-  exit 127
+	echo "poetry not found on PATH. Run 'just install-poetry' first." >&2
+	exit 127
 fi
 
 # Deactivate any foreign venv to avoid interference
 if [ -n "${VIRTUAL_ENV-}" ]; then
-  deactivate || true
+	deactivate || true
 fi
 
 # Clean build artifacts and build wheel
@@ -25,8 +25,8 @@ poetry build -f wheel
 
 wheel="$(ls -t dist/*.whl 2>/dev/null | head -n1)"
 if [ -z "${wheel}" ] || [ ! -f "${wheel}" ]; then
-  echo "Wheel not found in dist/ after build." >&2
-  exit 2
+	echo "Wheel not found in dist/ after build." >&2
+	exit 2
 fi
 
 venv_dir=".testpkg-venv"
@@ -46,9 +46,9 @@ print(data.get("project",{}).get("version",""))
 PY
 )"
 if [ -z "${expected_version}" ]; then
-  echo "Failed to extract version from pyproject.toml" >&2
-  deactivate || true
-  exit 3
+	echo "Failed to extract version from pyproject.toml" >&2
+	deactivate || true
+	exit 3
 fi
 
 dist_name="{{cookiecutter.package_name}}"

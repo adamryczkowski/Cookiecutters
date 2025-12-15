@@ -95,6 +95,61 @@ apply-the-template template_name project_path:
     fi
 
     just setup
+
+    # Template-specific pre-generation hooks
+    # For simple-python-1: ask for Python version first, then offer Python environment selection
+    use_spack_arg=""
+    python_version_arg=""
+    if [[ "$tmpl" == *"simple-python-1"* ]]; then
+      echo ""
+      echo "=== Python Version Selection ==="
+      echo "Supported Python versions: 3.12, 3.13, 3.14 (minimum: 3.12)"
+      echo ""
+      read -r -p "Enter Python version [3.12]: " python_version
+      python_version="${python_version:-3.12}"
+
+      # Validate Python version (must be >= 3.12)
+      major="${python_version%%.*}"
+      minor="${python_version#*.}"
+      minor="${minor%%.*}"
+      if [[ "$major" -lt 3 ]] || { [[ "$major" -eq 3 ]] && [[ "$minor" -lt 12 ]]; }; then
+        echo "Error: Python version must be >= 3.12. Got: $python_version" >&2
+        exit 6
+      fi
+
+      python_version_arg="python_version=$python_version"
+
+      echo ""
+      echo "=== Python Environment Selection ==="
+      python_result=$(./scripts/discover-python.sh "$python_version" interactive)
+
+      # Parse the result (format: path:source)
+      python_path="${python_result%:*}"
+      python_source="${python_result##*:}"
+
+      # Determine use_spack based on source
+      if [[ "$python_source" == "spack" ]] || [[ "$python_source" == "spack-install" ]]; then
+        use_spack_arg="use_spack=true"
+        if [[ "$python_source" == "spack-install" ]]; then
+          echo ""
+          echo "You selected to use Spack for Python $python_version. The generated project will"
+          echo "automatically install Python via Spack when you run 'just setup'."
+          echo ""
+        else
+          echo ""
+          echo "Selected Python: $python_path (Spack)"
+          echo "The project will use Spack for dependency management."
+          echo ""
+        fi
+      else
+        use_spack_arg="use_spack=false"
+        echo ""
+        echo "Selected Python: $python_path (${python_source})"
+        echo "The project will use system Python without Spack."
+        echo ""
+      fi
+    fi
+
     parent="$(dirname "$dest")"
     target_basename="$(basename "$dest")"
     # Derive project name from destination basename (do not prompt for it)
@@ -119,12 +174,20 @@ apply-the-template template_name project_path:
     fi
     # Snapshot directories before generation
     before="$(find "$parent" -mindepth 1 -maxdepth 1 -type d -printf '%f\n' | sort)"
+    # Build extra args array for template-specific options
+    extra_args=()
+    if [ -n "$use_spack_arg" ]; then
+      extra_args+=("$use_spack_arg")
+    fi
+    if [ -n "$python_version_arg" ]; then
+      extra_args+=("$python_version_arg")
+    fi
     # Generate project; provide project_name to avoid prompt and pass author defaults if available
     if [ -n "${tmpcfg:-}" ]; then
-          cookiecutter --config-file "$tmpcfg" "$tmpl" -o "$parent" project_name="$name" repo_name="$target_basename"
+          cookiecutter --config-file "$tmpcfg" "$tmpl" -o "$parent" project_name="$name" repo_name="$target_basename" "${extra_args[@]}"
           rm -f "$tmpcfg"
         else
-          cookiecutter "$tmpl" -o "$parent" project_name="$name" repo_name="$target_basename"
+          cookiecutter "$tmpl" -o "$parent" project_name="$name" repo_name="$target_basename" "${extra_args[@]}"
         fi
     # Compute newly created directory
     after="$(find "$parent" -mindepth 1 -maxdepth 1 -type d -printf '%f\n' | sort)"

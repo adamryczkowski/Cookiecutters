@@ -49,6 +49,14 @@ install-poetry:
 install-deps: install-poetry
     #!/usr/bin/env bash
     set -euo pipefail
+    # If Spack is available and spack.yaml exists, ensure env and activate it for this recipe
+    if command -v spack >/dev/null 2>&1 && [ -f "spack.yaml" ]; then
+      bash ./scripts/spack-ensure.sh
+      if [ -f ".spack-activate.sh" ]; then
+        # shellcheck disable=SC1091
+        source ./.spack-activate.sh
+      fi
+    fi
     # Deactivate any foreign venv to avoid confusion with Poetry's .venv
     if [ -n "${VIRTUAL_ENV-}" ]; then
       deactivate || true

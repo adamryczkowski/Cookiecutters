@@ -4,7 +4,8 @@
 
 ## Features
 
-- Poetry-based dependency management and packaging
+- Spack-based system dependency management (Python runtime)
+- Poetry-based Python dependency management and packaging
 - Pre-commit hooks (formatting, linting, security, type-checking, tests)
 - Justfile with common developer tasks
 - Pytest with coverage
@@ -12,10 +13,15 @@
 
 ## Requirements
 
+- Git (for Spack installation if not present)
+- just (command runner)
+
+The following are managed automatically by Spack (installed on first `just setup`):
 - Python {{cookiecutter.python_version}}+
+
+The following are installed via pipx/pip:
 - Poetry 2.x
 - pre-commit
-- just
 
 ## Quickstart
 
@@ -49,6 +55,23 @@ Clean build and temp artifacts:
 just clean
 ```
 
+## Spack Integration
+
+This project uses [Spack](https://spack.io/) to manage system-level dependencies (like the Python interpreter). Spack is automatically installed to `~/.local/share/spack` if not already available.
+
+To manually activate the Spack environment:
+
+```bash
+source .spack-activate.sh
+```
+
+To update Spack packages:
+
+```bash
+spack -e . concretize --fresh-roots --force
+spack -e . install
+```
+
 ## Project layout
 
 ```
@@ -61,8 +84,11 @@ just clean
 │  └─ test-mock.py
 ├─ docs/
 │  └─ README.md
+├─ scripts/
+│  └─ spack-ensure.sh
 ├─ .pre-commit-config.yaml
 ├─ .gitignore
 ├─ justfile
 ├─ pyproject.toml
+├─ spack.yaml
 └─ README.md
