@@ -39,19 +39,13 @@ test-one compiler="gcc" build_type="debug": (build compiler build_type)
 # Full matrix: GCC/Clang x Debug/Release
 test: (test-one "gcc" "debug") (test-one "gcc" "release") (test-one "llvm" "debug") (test-one "llvm" "release")
 
-# Validate via pre-commit + full build matrix (single pre-commit pass with retry)
-validate: install-hooks
+# Validate via pre-commit (runs formatting/linters and matrix check)
+validate: install-hooks build-matrix
     #!/usr/bin/env bash
     if command -v mise >/dev/null 2>&1; then eval "$(mise activate bash)"; fi
     export PATH="${HOME}/.local/bin:${PATH}"
-    if pre-commit run --all-files; then
-      :
-    else
-      echo "Initial pre-commit run failed, retrying after potential fixes..." >&2
-      pre-commit run --all-files
-    fi
-    echo "Building matrix (GCC/Clang x Debug/Release)..."
-    just build-matrix
+    pre-commit run --all-files --hook-stage pre-commit
+    pre-commit run --all-files --hook-stage pre-push
 
 # Update pre-commit hooks to the latest versions for this project
 update-pre-commit:
@@ -64,14 +58,6 @@ update-pre-commit:
       echo "pre-commit not found; run 'just setup' first" >&2
       exit 1
     fi
-
-# Optional: run pre-push stage locally (opt-in)
-validate-pre-push: install-hooks
-    #!/usr/bin/env bash
-    if command -v mise >/dev/null 2>&1; then eval "$(mise activate bash)"; fi
-    export PATH="${HOME}/.local/bin:${PATH}"
-    pre-commit run --all-files --hook-stage pre-push
-
 
 # Build all four configurations to ensure the matrix is healthy
 build-matrix: (build-dev "gcc") (build-release "gcc") (build-dev "llvm") (build-release "llvm")
@@ -351,9 +337,7 @@ cmake-configure build_type="debug" compiler="gcc":
 
     export PATH="${HOME}/.local/bin:${PATH}"
     command -v conan >/dev/null 2>&1 || (echo "conan missing; run 'just setup'" >&2; exit 1)
-    if [ ! -f "${HOME}/.conan2/profiles/default" ]; then
-      conan profile detect || true
-    fi
+    conan profile detect --force || true
     conan install . --output-folder="${build_dir}" --build=missing -s build_type="${bt}" -s compiler.cppstd=23 || {
       echo "Warning: conan install failed; proceeding without toolchain file" >&2
     }

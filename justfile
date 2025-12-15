@@ -154,27 +154,24 @@ apply-the-template template_name project_path:
     if [ -t 0 ]; then
       # Ask both questions first to avoid waiting between prompts
       read -r -p "Run 'just update-pre-commit' inside '$gen_dir' now? [y/N] " _ans_update || _ans_update=""
-      read -r -p "Run 'just validate' inside '$gen_dir' now? [Y/n] " _ans_validate || _ans_validate=""
+      read -r -p "Run 'just validate' inside '$gen_dir' now? [y/N] " _ans_validate || _ans_validate=""
 
       # Act only after both answers are collected
-      # Trust mise configs now to avoid prompts during setup
-      if command -v mise >/dev/null 2>&1; then (cd "$gen_dir" && mise trust -a || true); fi
       (cd "$gen_dir" && just setup)
 
-      # Conditionally refresh hooks
-      case "${_ans_update:-N}" in [Yy]*)
-        (cd "$gen_dir" && just update-pre-commit || true)
-        ;;
-      esac
+      # Keep hooks fresh irrespective of the answers
+      (cd "$gen_dir" && just update-pre-commit || true)
 
-      # Conditionally run validate (default: Yes). Project 'validate' already retries once internally.
-      case "${_ans_validate:-Y}" in [Yy]*)
+      # Always run validate, retry once if fixers changed files
+      if (cd "$gen_dir" && just validate); then
+        :
+      else
+        echo "Initial validate failed, retrying after fixer changes..." >&2
         (cd "$gen_dir" && just validate)
-        ;;
-      esac
+      fi
     else
       echo "Non-interactive shell detected; run inside the project:"
-      echo "  (cd \"$gen_dir\" && mise trust -a && just setup && just update-pre-commit && just validate)"
+      echo "  (cd \"$gen_dir\" && just setup && just update-pre-commit && just validate)"
     fi
 
 # Test a template end-to-end using defaults, then run just setup/test/validate, and clean up.

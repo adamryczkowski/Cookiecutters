@@ -68,7 +68,7 @@ just test-one compiler=gcc build_type=debug
 just coverage-report
 ```
 
-5) Validate (pre-commit hooks + build matrix)
+5) Validate (pre-commit hooks + matrix sanity)
 
 ```bash
 just validate

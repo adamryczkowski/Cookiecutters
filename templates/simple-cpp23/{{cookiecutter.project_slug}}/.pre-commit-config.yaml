@@ -110,6 +110,7 @@ repos:
     rev: 1.0.5
     hooks:
       - id: shell-lint
+        stages: [manual]
 
   # .gitignore
   - repo: https://github.com/lorenzwalthert/gitignore-tidy

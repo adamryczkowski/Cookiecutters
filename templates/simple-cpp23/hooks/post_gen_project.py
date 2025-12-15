@@ -31,12 +31,23 @@ def main() -> None:
         else:
             lines.append(f"git init: FAILED: {out}")
 
-    # Trust mise config files in this project to avoid interactive prompts later
-    if which("mise") is not None:
-        code_trust, out_trust = run(["mise", "trust", "-a"])
-        lines.append(f"mise trust -a: {'OK' if code_trust == 0 else 'FAILED'}")
-        if code_trust != 0 and out_trust:
-            lines.append(out_trust)
+    # Try to update pre-commit hooks automatically.
+    # Prefer 'just update-pre-commit' if available in this project, otherwise fallback to plain pre-commit.
+    ran_update = False
+    if which("just") is not None:
+        code_sum, out_sum = run(["just", "--summary"])
+        names = set(out_sum.split()) if code_sum == 0 else set()
+        if "update-pre-commit" in names:
+            code_up, out_up = run(["just", "update-pre-commit"])
+            lines.append(f"auto: just update-pre-commit: {'OK' if code_up == 0 else 'FAILED'}")
+            if code_up != 0 and out_up:
+                lines.append(out_up)
+            ran_update = (code_up == 0)
+    if not ran_update:
+        code_pc, out_pc = run(["pre-commit", "autoupdate"])
+        lines.append(f"auto: pre-commit autoupdate fallback: {'OK' if code_pc == 0 else 'FAILED'}")
+        if code_pc != 0 and out_pc:
+            lines.append(out_pc)
 
     # Ensure shell scripts are executable (shebang checkers expect +x)
     scripts_dir = root / "scripts"
@@ -53,7 +64,7 @@ def main() -> None:
     lines.append("  1) just setup      # provision tools and pre-commit hooks")
     lines.append("  2) just build      # configure and build")
     lines.append("  3) just test       # run test matrix")
-    lines.append("  4) just validate   # run pre-commit hooks and build matrix")
+    lines.append("  4) just validate   # run pre-commit hooks on all files")
 
     try:
         log.write_text("\n".join(lines) + "\n", encoding="utf-8")
