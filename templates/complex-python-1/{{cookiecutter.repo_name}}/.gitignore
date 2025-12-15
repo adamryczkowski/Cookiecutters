@@ -1,0 +1,27 @@
+**/*.db
+**/*.duckdb
+**/.*
+**/__pycache__
+!**/*.example
+.env
+.env.*
+config.yaml.jinja
+!.gitlab-ci.yml
+
+# Virtual environemnt
+venv/
+
+# Local files
+ab_data/
+ab/
+**/*.json
+
+# Terraform files
+**/tf.env
+remote_state.tf
+**/init.sh
+**/planfile
+**/terraform*
+
+# Config-like file
+!app/cras_summary.json
