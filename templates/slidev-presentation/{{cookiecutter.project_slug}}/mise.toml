@@ -1,0 +1,6 @@
+# Mise tool versions for {{ cookiecutter.project_name }}
+# Docs: https://mise.jdx.dev/
+
+[tools]
+node = "lts"
+pnpm = "latest"

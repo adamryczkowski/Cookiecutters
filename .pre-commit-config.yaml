@@ -75,3 +75,10 @@ repos:
         entry: bash -lc 'env -u GIT_INDEX_FILE just test-the-template nanobind-cpp23-poetry'
         pass_filenames: false
         files: ^templates/nanobind-cpp23-poetry/
+      - id: test-template-slidev-presentation
+        name: 'Test cookiecutter template: slidev-presentation'
+        language: system
+        entry: bash -lc 'env -u GIT_INDEX_FILE just test-the-template slidev-presentation'
+        pass_filenames: false
+        always_run: true
+        files: ^templates/slidev-presentation/

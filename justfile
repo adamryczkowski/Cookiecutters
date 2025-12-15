@@ -155,21 +155,21 @@ apply-the-template template_name project_path:
     # Prompt first, then always run update-pre-commit and validate to make the project ready.
     if [ -t 0 ]; then
       # Ask both questions first to avoid waiting between prompts
-      read -r -p "Run 'just update-pre-commit' inside '$gen_dir' now? [y/N] " _ans_update || _ans_update=""
-      read -r -p "Run 'just validate' inside '$gen_dir' now? [y/N] " _ans_validate || _ans_validate=""
+      read -r -p "Run 'just update-pre-commit' inside '$gen_dir' now? [Y/n] " _ans_update || _ans_update="y"
+      read -r -p "Run 'just validate' inside '$gen_dir' now? [Y/n] " _ans_validate || _ans_validate="y"
 
       # Act only after both answers are collected
-      (cd "$gen_dir" && just setup)
+      (cd "$gen_dir" && env -u PROMPT_COMMAND just setup)
 
       # Keep hooks fresh irrespective of the answers
       (cd "$gen_dir" && just update-pre-commit || true)
 
       # Always run validate, retry once if fixers changed files
-      if (cd "$gen_dir" && just validate); then
+      if (cd "$gen_dir" && env -u PROMPT_COMMAND just validate); then
         :
       else
         echo "Initial validate failed, retrying after fixer changes..." >&2
-        (cd "$gen_dir" && just validate)
+        (cd "$gen_dir" && env -u PROMPT_COMMAND just validate)
       fi
     else
       echo "Non-interactive shell detected; run inside the project:"
@@ -231,13 +231,13 @@ test-the-template template_name:
     (cd "$projdir" && git add -A)
     # Preemptively trust mise config files to avoid interactive prompts in CI/pre-commit
     if command -v mise >/dev/null 2>&1; then (cd "$projdir" && mise trust -a || true); fi
-    (cd "$projdir" && just setup)
+    (cd "$projdir" && env -u PROMPT_COMMAND just setup)
     (cd "$projdir" && just test)
-    if (cd "$projdir" && just validate); then
+    if (cd "$projdir" && env -u PROMPT_COMMAND just validate); then
       :
     else
       echo "Initial validate failed, retrying after fixer changes..." >&2
-      (cd "$projdir" && just validate)
+      (cd "$projdir" && env -u PROMPT_COMMAND just validate)
     fi
 
     # Enforce package/test-package contract:

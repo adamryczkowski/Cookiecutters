@@ -1,0 +1,5 @@
+# Ignore lockfile and typical build/cache dirs for Prettier checks
+pnpm-lock.yaml
+node_modules/
+dist/
+.cache/

@@ -1,0 +1,147 @@
+{% raw %}
+# Strict shell for all recipes
+set shell := ["bash", "-euo", "pipefail", "-c"]
+
+# Default help
+[private]
+help:
+    just --list
+
+# Setup development environment
+# - Activates and installs tools via mise if available (node, pnpm)
+# - Ensures Node deps (pnpm)
+# - Ensures pre-commit is available and hooks installed (if config exists)
+setup:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    echo "== Slidev presentation scaffold =="
+    echo "Project: ${PWD##*/}"
+    echo
+
+    # Require mise and provision tools (Node.js and pnpm)
+    if ! command -v mise >/dev/null 2>&1; then
+      echo "mise is required to provision Node and pnpm. Please install mise and re-run." >&2
+      exit 1
+    fi
+    # Guard against PROMPT_COMMAND being unset under 'set -u' when evaluating activation code
+    set +u
+    eval "$(mise activate bash)"
+    set -u
+    mise trust -a || true
+    mise plugins install -a || true
+    mise install
+
+    # Verify Node and pnpm are available (installed via mise)
+    if ! command -v node >/dev/null 2>&1; then
+      echo "Node.js is not available after 'mise install'. Check mise.toml (node) and retry." >&2
+      exit 1
+    fi
+    if ! command -v pnpm >/dev/null 2>&1; then
+      echo "pnpm is not available after 'mise install'. Check mise.toml (pnpm) and retry." >&2
+      exit 1
+    fi
+
+    # Install Node dependencies
+    pnpm install --frozen-lockfile=false --silent
+
+    # Ensure pre-commit is available
+    if ! command -v pre-commit >/dev/null 2>&1; then
+      if command -v pipx >/dev/null 2>&1; then
+        pipx install pre-commit || true
+      else
+        python3 -m pip install --user pre-commit || true
+        export PATH="$HOME/.local/bin:${PATH}"
+      fi
+    fi
+
+    # Install pre-commit hooks if config exists
+    if [ -f .pre-commit-config.yaml ]; then
+      pre-commit install --install-hooks || true
+    fi
+
+    echo "Recommended steps:"
+    echo "  1) Start dev server:"
+    echo "       pnpm dev"
+    echo "  2) Build/export:"
+    echo "       pnpm build | pnpm export"
+    echo
+    echo "Setup complete."
+
+# Basic smoke tests only (no network). Ensures key files are present.
+test:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    missing=0
+    for f in slides.md package.json; do
+      if [ ! -f "$f" ]; then
+        echo "Missing required file: $f" >&2
+        missing=1
+      fi
+    done
+    if [ "$missing" -ne 0 ]; then
+      echo "Smoke test failed." >&2
+      exit 1
+    fi
+    echo "Smoke test passed."
+
+# Validate: run pre-commit on all files (node-based checks via pnpm)
+validate:
+    #!/usr/bin/env bash
+    set -euo pipefail
+
+    # Require mise and activate (ensure node/pnpm)
+    if ! command -v mise >/dev/null 2>&1; then
+      echo "mise is required to provision Node and pnpm. Please install mise and re-run." >&2
+      exit 1
+    fi
+    # Guard against PROMPT_COMMAND being unset under 'set -u' when evaluating activation code
+    set +u
+    eval "$(mise activate bash)"
+    set -u
+    mise trust -a || true
+    mise plugins install -a || true
+    mise install
+
+    # Assert Node and pnpm present
+    if ! command -v node >/dev/null 2>&1; then
+      echo "Node.js missing; cannot run node-based validation hooks." >&2
+      exit 1
+    fi
+    if ! command -v pnpm >/dev/null 2>&1; then
+      echo "pnpm missing; cannot run node-based validation hooks." >&2
+      exit 1
+    fi
+
+    # Ensure Node deps for local hooks (prettier/markdownlint)
+    if [ ! -d node_modules ]; then
+      pnpm install --frozen-lockfile=false --silent
+    fi
+
+    # Ensure pre-commit is available
+    if ! command -v pre-commit >/dev/null 2>&1; then
+      if command -v pipx >/dev/null 2>&1; then
+        pipx install pre-commit || true
+      else
+        python3 -m pip install --user pre-commit || true
+        export PATH="$HOME/.local/bin:${PATH}"
+      fi
+    fi
+
+    if [ -f .pre-commit-config.yaml ]; then
+      pre-commit run --all-files
+    else
+      echo "No .pre-commit-config.yaml found; nothing to validate." >&2
+      exit 1
+    fi
+    echo "Validate complete."
+
+# Update pre-commit hook revisions to latest (no-op if not configured)
+update-pre-commit:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    if command -v pre-commit >/dev/null 2>&1 && [ -f .pre-commit-config.yaml ]; then
+      pre-commit autoupdate
+    else
+      echo "pre-commit not configured; nothing to update."
+    fi
+{% endraw %}

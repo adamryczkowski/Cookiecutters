@@ -1,0 +1,7 @@
+{
+  "project_name": "slidev-demo",
+  "project_slug": "{{ cookiecutter.project_name|lower|replace(' ', '-')|replace('_', '-') }}",
+  "project_description": "A Slidev presentation-as-code template showcasing features and best practices.",
+  "author_name": "Your Name",
+  "author_email": "you@example.com"
+}
