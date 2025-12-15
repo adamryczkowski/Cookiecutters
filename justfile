@@ -68,6 +68,8 @@ list-templates:
 apply-the-template template_name project_path:
     #!/usr/bin/env bash
     set -euo pipefail
+    # Ensure inner git operations (in generated projects) don't write into this repo's temporary index
+    unset GIT_INDEX_FILE || true
     # Values are provided by just via interpolation:
     tmpl="{{ template_name }}"; dest="{{ project_path }}"
     if [ -z "$tmpl" ] || [ -z "$dest" ]; then
@@ -180,6 +182,8 @@ apply-the-template template_name project_path:
 test-the-template template_name:
     #!/usr/bin/env bash
     set -euo pipefail
+    # Ensure inner git operations (in generated projects) don't write into this repo's temporary index
+    unset GIT_INDEX_FILE || true
     tmpl="{{ template_name }}"
     if [ -z "$tmpl" ]; then
       echo "Usage: just test-the-template TEMPLATE_NAME" >&2

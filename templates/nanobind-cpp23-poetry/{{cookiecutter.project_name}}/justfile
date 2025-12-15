@@ -1,0 +1,161 @@
+{% raw %}
+# See: https://just.systems/man/en
+set shell := ["bash", "-cu"]
+
+# Default target: list available recipes
+default:
+    just --list
+
+# Ensure dev tools are available via pipx (conan, pre-commit, gcovr).
+# Idempotent and safe to run multiple times.
+ensure-tools:
+    pipx install conan --include-deps || true
+    pipx install pre-commit || true
+    pipx install gcovr || true
+
+# Install pinned tools via mise, then Python deps via poetry, then install pre-commit hooks
+setup: ensure-tools
+    mise install
+    poetry install
+    pre-commit install
+
+# Install pre-commit hooks (idempotent)
+install-hooks: ensure-tools
+    #!/usr/bin/env bash
+    set -euo pipefail
+    export PATH="${HOME}/.local/bin:${PATH}"
+    if [ -d .git ]; then
+      pre-commit install --install-hooks
+    else
+      echo "Not a git repository; skipping pre-commit hook install" >&2
+    fi
+
+# Validate via pre-commit (fast hooks only)
+validate: install-hooks
+    #!/usr/bin/env bash
+    if command -v mise >/dev/null 2>&1; then eval "$(mise activate bash)"; fi
+    export PATH="${HOME}/.local/bin:${PATH}"
+    pre-commit run --all-files --hook-stage pre-commit
+
+# Update pre-commit hooks to the latest versions
+update-pre-commit:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    export PATH="${HOME}/.local/bin:${PATH}"
+    if command -v pre-commit >/dev/null 2>&1; then
+      pre-commit autoupdate
+    else
+      echo "pre-commit not found; run 'just setup' first" >&2
+      exit 1
+    fi
+
+# -----------------------------
+# C++ core library workflows
+# -----------------------------
+
+# Configure C++ build with Conan 2 toolchain (Debug)
+# Generates Conan files into build/conan and CMake build into build/debug
+cpp-configure-debug:
+    conan install . --output-folder=build/conan --build=missing -s build_type=Debug
+    rm -rf build/debug
+    mise exec -- cmake -S cpp -B build/debug -G "Unix Makefiles" -DCMAKE_BUILD_TYPE=Debug -DCMAKE_TOOLCHAIN_FILE="$(pwd)/build/conan/build/Debug/generators/conan_toolchain.cmake"
+
+# Build C++ debug
+cpp-build-debug: cpp-configure-debug
+    mise exec -- cmake --build build/debug -j
+
+# Run C++ tests (Debug)
+cpp-test: cpp-build-debug
+    mise exec -- ctest --test-dir build/debug --output-on-failure
+
+# Configure/Build/Run in Release as separate steps
+cpp-configure-release:
+    conan install . --output-folder=build/conan --build=missing -s build_type=Release
+    rm -rf build/release
+    mise exec -- cmake -S cpp -B build/release -G "Unix Makefiles" -DCMAKE_BUILD_TYPE=Release -DCMAKE_TOOLCHAIN_FILE="$(pwd)/build/conan/build/Release/generators/conan_toolchain.cmake"
+
+cpp-build-release: cpp-configure-release
+    mise exec -- cmake --build build/release -j
+
+cpp-test-release: cpp-build-release
+    mise exec -- ctest --test-dir build/release --output-on-failure
+
+# Enable ASan+UBSan build (Clang recommended)
+cpp-configure-asan:
+    conan install . --output-folder=build/conan --build=missing -s build_type=Debug
+    rm -rf build/asan
+    mise exec -- cmake -S cpp -B build/asan -G "Unix Makefiles" -DCMAKE_BUILD_TYPE=Debug -DCMAKE_TOOLCHAIN_FILE="$(pwd)/build/conan/build/Debug/generators/conan_toolchain.cmake" -DENABLE_ASAN=ON -DENABLE_UBSAN=ON
+
+cpp-build-asan: cpp-configure-asan
+    mise exec -- cmake --build build/asan -j
+
+cpp-test-asan: cpp-build-asan
+    mise exec -- ctest --test-dir build/asan --output-on-failure
+
+# Coverage (compiler-dependent; see plan for details)
+# - C++ via gcovr after running pytest against the nanobind extension
+# - Python via coverage.py
+coverage-cpp:
+    mise exec -- bash scripts/coverage-gcovr.sh
+
+coverage-py:
+    # Ensure the extension is installed in editable mode before running coverage
+    mise exec -- poetry run pip install --no-build-isolation -Ceditable.rebuild=true -e .
+    mise exec -- poetry run pytest --cov={% endraw %}{{ cookiecutter.package_name }}{% raw %} --cov-report=term-missing --cov-report=html:coverage-py -q
+
+# Convenience target to produce both reports
+coverage-all: coverage-cpp coverage-py
+    @echo "C++ coverage HTML: coverage/index.html"
+    @echo "Python coverage HTML: coverage-py/index.html"
+
+# Back-compat alias
+coverage-report: coverage-all
+
+# -----------------------------
+# Python bindings & QA
+# -----------------------------
+
+# Fast dev install of the extension with editable auto-rebuild on import
+build-bindings:
+    mise exec -- poetry run pip install --disable-pip-version-check --no-input "scikit-build-core>=0.10" "nanobind>=1.4"
+    mise exec -- poetry run pip install --no-build-isolation -Ceditable.rebuild=true -e .
+# Run Python tests
+test-py: build-bindings
+    poetry run pytest -q
+
+
+# Unified test entry to satisfy repository test harness
+test: test-py cpp-test
+    @echo "All tests completed"
+
+# Lint and type-check Python
+lint-py:
+    poetry run ruff check .
+    poetry run pyright
+
+# Format Python
+format-py:
+    poetry run ruff format .
+
+# -----------------------------
+# CLion helper flows
+# -----------------------------
+
+# Rebuild editable extension for CLion Debug workflow (wrapperless)
+clion-build-editable:
+    mise exec -- poetry run pip install --no-build-isolation -Ceditable.rebuild=true -e .
+
+# Run python under poetry for CLion Debug (default: run pytest quietly)
+clion-run:
+    poetry run python -m pytest tests/python -q
+
+# -----------------------------
+# Hygiene
+# -----------------------------
+
+clean:
+    rm -rf build dist .pytest_cache .ruff_cache .mypy_cache .pytype .coverage cov_html coverage coverage-py
+
+dist:
+    poetry run python -m build
+{% endraw %}

@@ -45,21 +45,33 @@ repos:
         entry: python3 scripts/ensure_template_just.py
         pass_filenames: false
         files: ^templates/
+      - id: ensure-template-files
+        name: Ensure required files exist in templates
+        language: system
+        entry: python3 scripts/ensure_template_files.py
+        pass_filenames: false
+        files: ^templates/
       - id: test-template-simple-python-1
         name: 'Test cookiecutter template: simple-python-1'
         language: system
-        entry: bash -lc 'just test-the-template simple-python-1'
+        entry: bash -lc 'env -u GIT_INDEX_FILE just test-the-template simple-python-1'
         pass_filenames: false
         files: ^templates/simple-python-1/
       - id: test-complex-python-1
         name: 'Test cookiecutter template: complex-python-1'
         language: system
-        entry: bash -lc 'just test-the-template complex-python-1'
+        entry: bash -lc 'env -u GIT_INDEX_FILE just test-the-template complex-python-1'
         pass_filenames: false
         files: ^templates/complex-python-1/
       - id: test-template-simple-cpp23
         name: 'Test cookiecutter template: simple-cpp23'
         language: system
-        entry: bash -lc 'just test-the-template simple-cpp23'
+        entry: bash -lc 'env -u GIT_INDEX_FILE just test-the-template simple-cpp23'
         pass_filenames: false
         files: ^templates/simple-cpp23/
+      - id: test-template-nanobind-cpp23-poetry
+        name: 'Test cookiecutter template: nanobind-cpp23-poetry'
+        language: system
+        entry: bash -lc 'env -u GIT_INDEX_FILE just test-the-template nanobind-cpp23-poetry'
+        pass_filenames: false
+        files: ^templates/nanobind-cpp23-poetry/

@@ -1,0 +1,121 @@
+# =========================
+# Python general
+# =========================
+__pycache__/
+*.py[cod]
+*$py.class
+
+# Virtual environments / env files
+.venv/
+venv/
+.env/
+.env.*
+.envrc
+
+# Packaging / distribution
+build/
+dist/
+.eggs/
+*.egg-info/
+pip-wheel-metadata/
+
+# Testing artifacts
+.pytest_cache/
+.coverage*
+htmlcov/
+.tox/
+.nox/
+
+# Type checkers / linters
+.mypy_cache/
+.ruff_cache/
+.pytype/
+
+# =========================
+# CMake / Ninja / Make
+# =========================
+# Common CMake build trees
+build-*/
+cmake-build-*/
+CMakeCache.txt
+CMakeFiles/
+CMakeScripts/
+CTestTestfile.cmake
+cmake_install.cmake
+Makefile
+compile_commands.json
+Testing/
+DartConfiguration.tcl
+CPackConfig.cmake
+CPackSourceConfig.cmake
+_CPack_Packages/
+install_manifest.txt
+install_manifest_*.txt
+CMakeUserPresets.json
+
+# Ninja files
+build.ninja
+.ninja_deps
+.ninja_log
+
+# =========================
+# Conan (v2) artifacts
+# =========================
+conan.lock
+conanbuildinfo.*
+conaninfo.txt
+graph_info.json
+build/conan/
+
+# =========================
+# Coverage / sanitizer outputs
+# =========================
+*.gcno
+*.gcda
+*.profraw
+*.profdata
+lcov.info
+coverage/
+coverage-html/
+build/coverage/
+
+# =========================
+# IDE / Editor / OS
+# =========================
+.vscode/
+.idea/
+*.code-workspace
+.DS_Store
+Thumbs.db
+
+# Language servers / caches
+.cache/
+.clangd/
+.ccls-cache/
+
+# =========================
+# Logs and temporary files
+# =========================
+logs/
+*.log
+*.tmp
+*.swp
+*.swo
+*~
+
+# =========================
+# Tools / misc
+# =========================
+.valgrind/
+.tools/
+
+# =========================
+# Wheels / archives (usually in dist/)
+# =========================
+*.whl
+*.tar.gz
+
+# =========================
+# Jupyter / notebooks
+# =========================
+.ipynb_checkpoints/
