@@ -80,5 +80,10 @@ repos:
         language: system
         entry: bash -lc 'env -u GIT_INDEX_FILE just test-the-template slidev-presentation'
         pass_filenames: false
-        always_run: true
         files: ^templates/slidev-presentation/
+      - id: test-template-asciidoc-framework
+        name: 'Test cookiecutter template: asciidoc-framework'
+        language: system
+        entry: bash -lc 'env -u GIT_INDEX_FILE just test-the-template asciidoc-framework'
+        pass_filenames: false
+        files: ^templates/asciidoc-framework/

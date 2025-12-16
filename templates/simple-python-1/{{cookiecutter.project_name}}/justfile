@@ -112,7 +112,19 @@ validate: install-deps
     #!/usr/bin/env bash
     set -euo pipefail
     # Include untracked files in fresh repos to avoid "Skipped" when there are no tracked files yet.
-    mapfile -t files < <(fd -t f -H -E .git -E .venv -E dist -E build -E .mypy_cache -E .ruff_cache -E __pycache__ -E .pytest_cache -E htmlcov)
+    # Use find instead of fd for portability (fd may not be installed)
+    mapfile -t files < <(find . -type f \
+      -not -path './.git/*' \
+      -not -path './.venv/*' \
+      -not -path './dist/*' \
+      -not -path './build/*' \
+      -not -path './.mypy_cache/*' \
+      -not -path './.ruff_cache/*' \
+      -not -path './__pycache__/*' \
+      -not -path './.pytest_cache/*' \
+      -not -path './htmlcov/*' \
+      -not -path './.spack-env/*' \
+      | sed 's|^\./||')
     if [ "{% raw %}${#files[@]}{% endraw %}" -eq 0 ]; then
       echo "No files to validate."
       exit 0
