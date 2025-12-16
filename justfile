@@ -47,9 +47,20 @@ install-hooks: ensure-tools
 list-templates:
     #!/usr/bin/env bash
     echo "== Installed templates (cookiecutter) =="
-    if cookiecutter --help | rg -q -- "--list-installed"; then
+    if ! command -v cookiecutter >/dev/null 2>&1; then
+      echo "(cookiecutter not installed - run 'just setup' first)"
+    elif ! command -v rg >/dev/null 2>&1; then
+      # Fallback: try grep if rg is not available
+      if cookiecutter --help 2>/dev/null | grep -q -- "--list-installed"; then
+        cookiecutter --list-installed || true
+      elif cookiecutter --help 2>/dev/null | grep -q -- "--list-templates"; then
+        cookiecutter --list-templates || true
+      else
+        echo "(Your cookiecutter does not support listing installed templates.)"
+      fi
+    elif cookiecutter --help 2>/dev/null | rg -q -- "--list-installed"; then
       cookiecutter --list-installed || true
-    elif cookiecutter --help | rg -q -- "--list-templates"; then
+    elif cookiecutter --help 2>/dev/null | rg -q -- "--list-templates"; then
       cookiecutter --list-templates || true
     else
       echo "(Your cookiecutter does not support listing installed templates.)"
