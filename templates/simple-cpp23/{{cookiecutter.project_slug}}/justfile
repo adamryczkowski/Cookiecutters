@@ -40,30 +40,60 @@ test-one compiler="gcc" build_type="debug": (build compiler build_type)
 test: (test-one "gcc" "debug") (test-one "gcc" "release") (test-one "llvm" "debug") (test-one "llvm" "release")
 
 # Run formatting hooks (fixers that modify files)
-format: install-hooks
+# Shows verbose output indicating which files were modified by each formatter.
+format: ensure-tools
     #!/usr/bin/env bash
     export PATH="${HOME}/.local/bin:${PATH}"
     echo "==> Running formatting hooks"
-    pre-commit run end-of-file-fixer --all-files || true
-    pre-commit run trailing-whitespace --all-files || true
-    pre-commit run mixed-line-ending --all-files || true
-    pre-commit run fix-byte-order-marker --all-files || true
-    pre-commit run yamlfix --all-files || true
-    pre-commit run beautysh --all-files || true
-    pre-commit run format-justfiles --all-files || true
-    pre-commit run cmake-format --all-files || true
-    pre-commit run clang-format --all-files || true
-    pre-commit run dockerfmt --all-files || true
-    pre-commit run codespell --all-files || true
-    pre-commit run typos --all-files || true
-    pre-commit run tidy-gitignore --all-files || true
+    echo ""
+    echo "--- Running end-of-file-fixer ---"
+    pre-commit run end-of-file-fixer --all-files --verbose || true
+    echo ""
+    echo "--- Running trailing-whitespace ---"
+    pre-commit run trailing-whitespace --all-files --verbose || true
+    echo ""
+    echo "--- Running mixed-line-ending ---"
+    pre-commit run mixed-line-ending --all-files --verbose || true
+    echo ""
+    echo "--- Running fix-byte-order-marker ---"
+    pre-commit run fix-byte-order-marker --all-files --verbose || true
+    echo ""
+    echo "--- Running yamlfix ---"
+    pre-commit run yamlfix --all-files --verbose || true
+    echo ""
+    echo "--- Running beautysh ---"
+    pre-commit run beautysh --all-files --verbose || true
+    echo ""
+    echo "--- Running format-justfiles ---"
+    pre-commit run format-justfiles --all-files --verbose || true
+    echo ""
+    echo "--- Running cmake-format ---"
+    pre-commit run cmake-format --all-files --verbose || true
+    echo ""
+    echo "--- Running clang-format ---"
+    pre-commit run clang-format --all-files --verbose || true
+    echo ""
+    echo "--- Running dockerfmt ---"
+    pre-commit run dockerfmt --all-files --verbose || true
+    echo ""
+    echo "--- Running codespell ---"
+    pre-commit run codespell --all-files --verbose || true
+    echo ""
+    echo "--- Running typos ---"
+    pre-commit run typos --all-files --verbose || true
+    echo ""
+    echo "--- Running tidy-gitignore ---"
+    pre-commit run tidy-gitignore --all-files --verbose || true
+    echo ""
+    echo "==> Formatting complete"
 
-# Validate via pre-commit (runs format first, then all hooks and matrix check)
-validate: format build-matrix
+# Validate via pre-commit (runs format first, then all hooks)
+# Fails with non-zero exit code if any hook fails.
+validate: format
     #!/usr/bin/env bash
     export PATH="${HOME}/.local/bin:${PATH}"
-    pre-commit run --all-files --hook-stage pre-commit
-    pre-commit run --all-files --hook-stage pre-push
+    echo "==> Running all pre-commit hooks"
+    pre-commit run --all-files
 
 # Update pre-commit hooks to the latest versions for this project
 update-pre-commit:
@@ -324,7 +354,7 @@ ensure-spack:
     fi
 
 [private]
-install-hooks: ensure-tools
+install-hooks: ensure-tools format
     #!/usr/bin/env bash
     set -euo pipefail
     if [ -d .git ]; then

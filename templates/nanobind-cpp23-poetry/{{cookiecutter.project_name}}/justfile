@@ -100,7 +100,7 @@ install-deps: install-poetry ensure-spack
 
 # Install pre-commit hooks into .git/hooks (ensures hooks are fetched)
 [private]
-install-hooks: install-deps
+install-hooks: install-deps format
     #!/usr/bin/env bash
     set -euo pipefail
     if [ -d .git ]; then
@@ -116,10 +116,9 @@ setup: ensure-tools install-deps install-hooks
     echo "Setup complete."
 
 # Run formatting hooks (fixers that modify files)
-# This runs the essential formatters that may modify files.
-# After the first pass, changes are staged and formatters run again to verify.
-# Any failure on the second pass is FATAL (indicates a formatter bug or unfixable issue).
-format: install-hooks
+# This runs all formatters from pre-commit config with verbose output
+# showing which files were modified by each formatter.
+format: install-deps
     #!/usr/bin/env bash
     set -euo pipefail
     # Source Spack activation if available
@@ -128,29 +127,36 @@ format: install-hooks
       source ./.spack-activate.sh
     fi
     export PATH="${HOME}/.local/bin:${PATH}"
-    echo "==> Formatting files..."
-    # First pass: run formatters silently, they may exit 1 if they modify files
-    pre-commit run end-of-file-fixer --all-files >/dev/null 2>&1 || true
-    pre-commit run yamlfix --all-files >/dev/null 2>&1 || true
-    pre-commit run beautysh --all-files >/dev/null 2>&1 || true
-    pre-commit run format-justfiles --all-files >/dev/null 2>&1 || true
-    pre-commit run cmake-format --all-files >/dev/null 2>&1 || true
-    # Stage any files modified by formatters
-    if [ -d .git ]; then
-      git add -u 2>/dev/null || true
-    fi
-    # Second pass: formatters must pass (no modifications expected)
-    # Errors here are FATAL and will be shown
-    pre-commit run end-of-file-fixer --all-files
-    pre-commit run yamlfix --all-files
-    pre-commit run beautysh --all-files
-    pre-commit run format-justfiles --all-files
-    pre-commit run cmake-format --all-files
+    echo "==> Running formatting hooks"
+    echo ""
+    echo "--- Running end-of-file-fixer ---"
+    pre-commit run end-of-file-fixer --all-files --verbose || true
+    echo ""
+    echo "--- Running trailing-whitespace ---"
+    pre-commit run trailing-whitespace --all-files --verbose || true
+    echo ""
+    echo "--- Running mixed-line-ending ---"
+    pre-commit run mixed-line-ending --all-files --verbose || true
+    echo ""
+    echo "--- Running yamlfix ---"
+    pre-commit run yamlfix --all-files --verbose || true
+    echo ""
+    echo "--- Running beautysh ---"
+    pre-commit run beautysh --all-files --verbose || true
+    echo ""
+    echo "--- Running format-justfiles ---"
+    pre-commit run format-justfiles --all-files --verbose || true
+    echo ""
+    echo "--- Running cmake-format ---"
+    pre-commit run cmake-format --all-files --verbose || true
+    echo ""
+    echo "--- Running ruff-format ---"
+    pre-commit run ruff-format --all-files --verbose || true
+    echo ""
     echo "==> Formatting complete"
 
-# Validate via pre-commit (runs format first, then all hooks exactly once)
-# The format step ensures files are formatted, so pre-commit runs on clean files.
-# Any error here is FATAL.
+# Validate via pre-commit (runs format first, then all hooks)
+# Fails with non-zero exit code if any hook fails.
 validate: format
     #!/usr/bin/env bash
     set -euo pipefail
@@ -160,8 +166,8 @@ validate: format
       source ./.spack-activate.sh
     fi
     export PATH="${HOME}/.local/bin:${PATH}"
-    echo "==> Running pre-commit validation (all hooks)"
-    poetry run pre-commit run --all-files --hook-stage pre-commit
+    echo "==> Running all pre-commit hooks"
+    poetry run pre-commit run --all-files
 
 # Update pre-commit hooks to the latest versions
 update-pre-commit:

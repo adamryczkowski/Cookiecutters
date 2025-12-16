@@ -4,5 +4,5 @@
   "project_description": "A Slidev presentation-as-code template showcasing features and best practices.",
   "author_name": "Your Name",
   "author_email": "you@example.com",
-  "_node_version": "22"
+  "_node_version": "24"
 }

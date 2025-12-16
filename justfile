@@ -444,13 +444,13 @@ apply-the-template template_name project_path:
     elif [[ "$tmpl" == *"slidev-presentation"* ]]; then
       echo ""
       echo "=== Node.js Version Selection ==="
-      echo "Supported Node.js versions: 20, 22, 24 (minimum: 18, recommended: 22 LTS)"
+      echo "Supported Node.js versions: 20, 22, 24 (minimum: 18, recommended: 24 LTS)"
       echo "  - v24 = Active LTS (Krypton)"
       echo "  - v22 = Maintenance LTS (Jod)"
       echo "  - v20 = Maintenance LTS (Iron)"
       echo ""
-      read -r -p "Enter Node.js major version [22]: " node_version
-      node_version="${node_version:-22}"
+      read -r -p "Enter Node.js major version [24]: " node_version
+      node_version="${node_version:-24}"
 
       # Validate Node.js version (must be >= 18)
       if [[ "$node_version" -lt 18 ]]; then

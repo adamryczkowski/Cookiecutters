@@ -28,23 +28,32 @@ format:
     set -euo pipefail
     if command -v pre-commit >/dev/null 2>&1 && [ -f ".pre-commit-config.yaml" ]; then
       echo "==> Running formatting hooks"
-      pre-commit run end-of-file-fixer --all-files || true
-      pre-commit run trailing-whitespace --all-files || true
-      pre-commit run mixed-line-ending --all-files || true
+      echo ""
+      echo "--- Running end-of-file-fixer ---"
+      pre-commit run end-of-file-fixer --all-files --verbose || true
+      echo ""
+      echo "--- Running trailing-whitespace ---"
+      pre-commit run trailing-whitespace --all-files --verbose || true
+      echo ""
+      echo "--- Running mixed-line-ending ---"
+      pre-commit run mixed-line-ending --all-files --verbose || true
+      echo ""
+      echo "==> Formatting complete"
     else
       echo "pre-commit not available or no .pre-commit-config.yaml; skipping format" >&2
     fi
 
 # Validate project:
-# - Run format first
-# - Run pre-commit on all files (if installed & config present)
+# - Run format first to ensure files are formatted
+# - Run all pre-commit hooks on all files
 # - Build HTML and PDF to ensure both outputs compile
+# Note: Fails with non-zero exit code if any hook fails
 validate: format
     #!/usr/bin/env bash
     set -euo pipefail
     if command -v pre-commit >/dev/null 2>&1 && [ -f ".pre-commit-config.yaml" ]; then
-      pre-commit run --all-files --hook-stage pre-commit
-      pre-commit run --all-files --hook-stage pre-push || true
+      echo "==> Running all pre-commit hooks"
+      pre-commit run --all-files
     else
       echo "pre-commit not available or no .pre-commit-config.yaml; skipping hook runs" >&2
     fi
@@ -179,7 +188,7 @@ bundle-install:
     bundle install
 
 [private]
-install-hooks:
+install-hooks: format
     #!/usr/bin/env bash
     set -euo pipefail
     if [ -d .git ] && command -v pre-commit >/dev/null 2>&1 && [ -f ".pre-commit-config.yaml" ]; then

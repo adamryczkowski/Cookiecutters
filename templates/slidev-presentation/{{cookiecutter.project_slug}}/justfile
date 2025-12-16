@@ -74,7 +74,7 @@ install-deps:
     pnpm install --frozen-lockfile=false --silent
 
 # Install pre-commit hooks
-install-hooks:
+install-hooks: format
     #!/usr/bin/env bash
     set -euo pipefail
 
@@ -111,7 +111,8 @@ test:
     echo "Smoke test passed."
 
 # Run formatting hooks (fixers that modify files)
-format: install-hooks
+# Shows verbose output indicating which files were modified by each formatter.
+format: install-deps
     #!/usr/bin/env bash
     set -euo pipefail
 
@@ -125,14 +126,30 @@ format: install-hooks
       pnpm install --frozen-lockfile=false --silent
     fi
 
+    # Ensure pre-commit is available
+    if ! command -v pre-commit >/dev/null 2>&1; then
+      export PATH="$HOME/.local/bin:${PATH}"
+    fi
+
     if [ -f .pre-commit-config.yaml ]; then
       echo "==> Running formatting hooks"
-      pre-commit run end-of-file-fixer --all-files || true
-      pre-commit run trailing-whitespace --all-files || true
-      pre-commit run mixed-line-ending --all-files || true
-      pre-commit run prettier --all-files || true
+      echo ""
+      echo "--- Running end-of-file-fixer ---"
+      pre-commit run end-of-file-fixer --all-files --verbose || true
+      echo ""
+      echo "--- Running trailing-whitespace ---"
+      pre-commit run trailing-whitespace --all-files --verbose || true
+      echo ""
+      echo "--- Running mixed-line-ending ---"
+      pre-commit run mixed-line-ending --all-files --verbose || true
+      echo ""
+      echo "--- Running prettier ---"
+      pre-commit run prettier-check --all-files --verbose || true
+      echo ""
+      echo "==> Formatting complete"
+    else
+      echo "No .pre-commit-config.yaml found; skipping format." >&2
     fi
-    echo "Format complete."
 
 # Validate: run pre-commit on all files (runs format first)
 validate: format

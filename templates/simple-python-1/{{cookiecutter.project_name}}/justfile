@@ -83,7 +83,7 @@ install-deps: install-poetry
     poetry install --with dev,test
 
 # Install pre-commit hooks into .git/hooks (ensures hooks are fetched)
-install-hooks: install-deps
+install-hooks: install-deps format
     #!/usr/bin/env bash
     set -euo pipefail
     poetry run pre-commit install --install-hooks
@@ -108,59 +108,42 @@ typecheck:
     poetry run pyright
 
 # Run formatting hooks (fixers that modify files)
+# Shows verbose output indicating which files were modified by each formatter.
 format: install-deps
     #!/usr/bin/env bash
     set -euo pipefail
-    # Include untracked files in fresh repos to avoid "Skipped" when there are no tracked files yet.
-    # Use find instead of fd for portability (fd may not be installed)
-    mapfile -t files < <(find . -type f \
-      -not -path './.git/*' \
-      -not -path './.venv/*' \
-      -not -path './dist/*' \
-      -not -path './build/*' \
-      -not -path './.mypy_cache/*' \
-      -not -path './.ruff_cache/*' \
-      -not -path './__pycache__/*' \
-      -not -path './.pytest_cache/*' \
-      -not -path './htmlcov/*' \
-      -not -path './.spack-env/*' \
-      | sed 's|^\./||')
-    if [ "{% raw %}${#files[@]}{% endraw %}" -eq 0 ]; then
-      echo "No files to format."
-      exit 0
-    fi
-    # Run only formatting/fixer hooks
-    poetry run pre-commit run end-of-file-fixer --files "{% raw %}${files[@]}{% endraw %}" || true
-    poetry run pre-commit run trailing-whitespace --files "{% raw %}${files[@]}{% endraw %}" || true
-    poetry run pre-commit run mixed-line-ending --files "{% raw %}${files[@]}{% endraw %}" || true
-    poetry run pre-commit run ruff --files "{% raw %}${files[@]}{% endraw %}" || true
-    poetry run pre-commit run ruff-format --files "{% raw %}${files[@]}{% endraw %}" || true
-    poetry run pre-commit run yamlfix --files "{% raw %}${files[@]}{% endraw %}" || true
-    poetry run pre-commit run beautysh --files "{% raw %}${files[@]}{% endraw %}" || true
+    echo "==> Running formatting hooks"
+    echo ""
+    echo "--- Running end-of-file-fixer ---"
+    poetry run pre-commit run end-of-file-fixer --all-files --verbose || true
+    echo ""
+    echo "--- Running trailing-whitespace ---"
+    poetry run pre-commit run trailing-whitespace --all-files --verbose || true
+    echo ""
+    echo "--- Running mixed-line-ending ---"
+    poetry run pre-commit run mixed-line-ending --all-files --verbose || true
+    echo ""
+    echo "--- Running ruff (lint with fix) ---"
+    poetry run pre-commit run ruff --all-files --verbose || true
+    echo ""
+    echo "--- Running ruff-format ---"
+    poetry run pre-commit run ruff-format --all-files --verbose || true
+    echo ""
+    echo "--- Running yamlfix ---"
+    poetry run pre-commit run yamlfix --all-files --verbose || true
+    echo ""
+    echo "--- Running beautysh ---"
+    poetry run pre-commit run beautysh --all-files --verbose || true
+    echo ""
+    echo "==> Formatting complete"
 
 # Run all pre-commit hooks on all files (runs format first)
+# Fails with non-zero exit code if any hook fails.
 validate: format
     #!/usr/bin/env bash
     set -euo pipefail
-    # Include untracked files in fresh repos to avoid "Skipped" when there are no tracked files yet.
-    # Use find instead of fd for portability (fd may not be installed)
-    mapfile -t files < <(find . -type f \
-      -not -path './.git/*' \
-      -not -path './.venv/*' \
-      -not -path './dist/*' \
-      -not -path './build/*' \
-      -not -path './.mypy_cache/*' \
-      -not -path './.ruff_cache/*' \
-      -not -path './__pycache__/*' \
-      -not -path './.pytest_cache/*' \
-      -not -path './htmlcov/*' \
-      -not -path './.spack-env/*' \
-      | sed 's|^\./||')
-    if [ "{% raw %}${#files[@]}{% endraw %}" -eq 0 ]; then
-      echo "No files to validate."
-      exit 0
-    fi
-    poetry run pre-commit run --files "{% raw %}${files[@]}{% endraw %}"
+    echo "==> Running all pre-commit hooks"
+    poetry run pre-commit run --all-files
 
 # Update pre-commit hooks to the latest versions
 update-pre-commit:

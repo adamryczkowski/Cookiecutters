@@ -26,23 +26,48 @@ test:
     done
 
 # Run formatting hooks (fixers that modify files)
+# Shows verbose output indicating which files were modified by each formatter.
 format:
     #!/usr/bin/env bash
     set -euo pipefail
     just install
     if command -v pre-commit &>/dev/null; then
       echo "==> Running formatting hooks"
-      pre-commit run end-of-file-fixer --all-files || true
-      pre-commit run trailing-whitespace --all-files || true
-      pre-commit run mixed-line-ending --all-files || true
-      pre-commit run fix-byte-order-marker --all-files || true
-      pre-commit run ruff --all-files || true
-      pre-commit run ruff-format --all-files || true
-      pre-commit run yamlfix --all-files || true
-      pre-commit run beautysh --all-files || true
-      pre-commit run format-justfiles --all-files || true
-      pre-commit run codespell --all-files || true
-      pre-commit run typos --all-files || true
+      echo ""
+      echo "--- Running end-of-file-fixer ---"
+      pre-commit run end-of-file-fixer --all-files --verbose || true
+      echo ""
+      echo "--- Running trailing-whitespace ---"
+      pre-commit run trailing-whitespace --all-files --verbose || true
+      echo ""
+      echo "--- Running mixed-line-ending ---"
+      pre-commit run mixed-line-ending --all-files --verbose || true
+      echo ""
+      echo "--- Running fix-byte-order-marker ---"
+      pre-commit run fix-byte-order-marker --all-files --verbose || true
+      echo ""
+      echo "--- Running ruff (lint with fix) ---"
+      pre-commit run ruff --all-files --verbose || true
+      echo ""
+      echo "--- Running ruff-format ---"
+      pre-commit run ruff-format --all-files --verbose || true
+      echo ""
+      echo "--- Running yamlfix ---"
+      pre-commit run yamlfix --all-files --verbose || true
+      echo ""
+      echo "--- Running beautysh ---"
+      pre-commit run beautysh --all-files --verbose || true
+      echo ""
+      echo "--- Running format-justfiles ---"
+      pre-commit run format-justfiles --all-files --verbose || true
+      echo ""
+      echo "--- Running codespell ---"
+      pre-commit run codespell --all-files --verbose || true
+      echo ""
+      echo "--- Running typos ---"
+      pre-commit run typos --all-files --verbose || true
+      echo ""
+      echo "==> Formatting complete"
     else
       echo "pre-commit not found, skipping format"
     fi
@@ -87,11 +112,10 @@ poetry-lock:
       (cd "$p" && poetry lock)
     done
 
-# Setup repository: install deps and pre-commit
-setup:
+# Setup repository: install deps, format, and pre-commit hooks
+setup: format
     #!/usr/bin/env bash
     set -euo pipefail
-    just install
     if command -v pre-commit &>/dev/null; then
       echo "==> Setting up pre-commit hooks"
       pre-commit install -t pre-commit -t commit-msg -t pre-push || true
