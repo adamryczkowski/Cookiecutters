@@ -1,6 +1,6 @@
 # Standalone-friendly CMake: works both as a subdirectory (skbuild) and when opened directly in CLion
 if(CMAKE_SOURCE_DIR STREQUAL CMAKE_CURRENT_SOURCE_DIR)
-  cmake_minimum_required(VERSION 4.2)
+  cmake_minimum_required(VERSION {{ cookiecutter._cmake_version }})
   project({{ cookiecutter.package_name }}-cpp LANGUAGES CXX)
   set(STANDALONE TRUE)
 endif()

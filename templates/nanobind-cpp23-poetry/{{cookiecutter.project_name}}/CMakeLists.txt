@@ -1,4 +1,4 @@
-cmake_minimum_required(VERSION 4.2)
+cmake_minimum_required(VERSION {{ cookiecutter._cmake_version }})
 
 project({{ cookiecutter.package_name }} LANGUAGES CXX)
 
@@ -17,7 +17,7 @@ if(NOT SKBUILD)
 endif()
 
 # Python and nanobind
-find_package(Python {{ cookiecutter.python_version }} REQUIRED
+find_package(Python {{ cookiecutter._python_version }} REQUIRED
   COMPONENTS Interpreter Development.Module
   OPTIONAL_COMPONENTS Development.SABIModule
 )

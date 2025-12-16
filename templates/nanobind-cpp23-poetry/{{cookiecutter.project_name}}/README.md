@@ -1,6 +1,6 @@
 # {{ cookiecutter.project_name }}
 
-Nanobind-based C++23 extension packaged for Python with scikit-build-core and managed via Poetry. Includes a standalone C++ library (_mylib_) with GoogleTest (via Conan 2), a nanobind module, pinned toolchain via mise, and a developer-friendly justfile.
+Nanobind-based C++23 extension packaged for Python with scikit-build-core and managed via Poetry. Includes a standalone C++ library (_mylib_) with GoogleTest (via Conan 2), a nanobind module, toolchain provisioned via Spack (Python, GCC, LLVM, CMake, Ninja), and a developer-friendly justfile.
 
 Key files:
 - pyproject and packaging: [pyproject.toml](pyproject.toml:1)
@@ -8,13 +8,13 @@ Key files:
 - Core C++ library: [cpp/CMakeLists.txt](cpp/CMakeLists.txt:1), [cpp/include/mylib/mylib.hpp](cpp/include/mylib/mylib.hpp:1), [cpp/src/mylib.cpp](cpp/src/mylib.cpp:1)
 - C++ tests (GTest): [cpp/tests/CMakeLists.txt](cpp/tests/CMakeLists.txt:1), [cpp/tests/test_mylib.cpp](cpp/tests/test_mylib.cpp:1)
 - Python package and bindings: [src/{{ cookiecutter.package_name }}/__init__.py](src/{{ cookiecutter.package_name }}/__init__.py:1), [bindings/module.cpp](bindings/module.cpp:1), [tests/python/test_api.py](tests/python/test_api.py:1)
-- Tooling: [.mise.toml](.mise.toml:1), [.pre-commit-config.yaml](.pre-commit-config.yaml:1), [justfile](justfile:1)
+- Tooling: [spack.yaml](spack.yaml:1), [.pre-commit-config.yaml](.pre-commit-config.yaml:1), [justfile](justfile:1)
+- Spack bootstrap: [scripts/spack-ensure.sh](scripts/spack-ensure.sh:1)
 - Coverage helper: [scripts/coverage-gcovr.sh](scripts/coverage-gcovr.sh:1)
 
 ## Quickstart
 
-1) Provision tools and dev environment
-- mise install
+1) Provision tools and dev environment (Spack + Poetry + pre-commit)
 - just setup
 
 2) Build editable Python extension (auto-rebuild on import)
@@ -38,6 +38,7 @@ Key files:
 
 ## Notes
 
+- Spack: This project uses Spack to provision Python, GCC, LLVM (Clang), CMake, and Ninja. On first run, `just setup` will install Spack to `~/.local/share/spack` if not already present. The Spack environment is defined in [spack.yaml](spack.yaml:1).
 - Stable ABI: wheels are configured for CPython 3.12 ABI by default in [pyproject.toml](pyproject.toml:31) and [CMakeLists.txt](CMakeLists.txt:40). You can disable Stable ABI by removing STABLE_ABI in [CMakeLists.txt](CMakeLists.txt:44) and adjusting `wheel.py-api` in [pyproject.toml](pyproject.toml:39).
 - Conan 2: C++ tests use GoogleTest from Conan via [conanfile.txt](conanfile.txt:1). just recipes generate and consume the Conan toolchain.
 - CLion integration:
@@ -62,6 +63,7 @@ Key files:
 
 ## Troubleshooting
 
+- First-time Spack installation: The first `just setup` may take a while as Spack installs Python, compilers, and build tools. Subsequent runs are fast.
 - First-time header squiggles in editors (nanobind/gtest) are normal before the first configure/build:
   - nanobind is fetched by CMake in [CMakeLists.txt](CMakeLists.txt:25).
   - gtest is provided by Conan after just cpp-configure-* runs.

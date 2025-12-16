@@ -102,52 +102,292 @@ apply-the-template template_name project_path:
 
     if [[ "$tmpl" == *"simple-cpp23"* ]]; then
       echo ""
-      echo "=== C++ Compiler Selection ==="
+      echo "=== GCC Compiler Selection ==="
       echo "This template requires BOTH GCC and LLVM/Clang for matrix builds (gcc/llvm × Debug/Release)."
-      echo "Minimum versions for C++23: GCC 14+, LLVM/Clang 18+"
-      echo "Latest stable versions: GCC 15.2, LLVM 21.1"
+      echo "Minimum version for C++23: GCC 14+"
       echo ""
 
-      # Ask for GCC version
-      read -r -p "Enter GCC version [default: 15, minimum: 14]: " gcc_version
-      gcc_version="${gcc_version:-15}"
+      # Use discover-compiler.sh for GCC
+      gcc_result=$(./scripts/discover-compiler.sh gcc 14 interactive)
+      gcc_path="${gcc_result%:*}"
+      gcc_source="${gcc_result##*:}"
 
-      # Validate GCC version (must meet minimum for C++23)
-      if [[ "$gcc_version" -lt 14 ]]; then
-        echo "Error: GCC version must be >= 14 for C++23 support. Got: $gcc_version" >&2
-        exit 6
+      # Extract version from path or use default for spack-install
+      if [[ "$gcc_source" == "spack-install" ]]; then
+        gcc_version="15"  # Latest stable version
+        echo ""
+        echo "GCC will be installed via Spack (version $gcc_version)."
+      elif [[ -n "$gcc_path" ]] && [[ -x "$gcc_path" ]]; then
+        gcc_version=$("$gcc_path" --version 2>&1 | head -1 | grep -oP '\d+\.\d+\.\d+' | head -1 | cut -d. -f1)
+        echo ""
+        echo "Selected GCC: $gcc_path (version $gcc_version, source: $gcc_source)"
+      else
+        gcc_version="15"
+        echo ""
+        echo "GCC will be installed via Spack (version $gcc_version)."
       fi
 
-      # Ask for LLVM version
-      read -r -p "Enter LLVM/Clang version [default: 21, minimum: 18]: " llvm_version
-      llvm_version="${llvm_version:-21}"
+      echo ""
+      echo "=== LLVM/Clang Compiler Selection ==="
+      echo "Minimum version for C++23: LLVM/Clang 18+"
+      echo ""
 
-      # Validate LLVM version (must meet minimum for C++23)
-      if [[ "$llvm_version" -lt 18 ]]; then
-        echo "Error: LLVM/Clang version must be >= 18 for C++23 support. Got: $llvm_version" >&2
-        exit 6
+      # Use discover-compiler.sh for LLVM
+      llvm_result=$(./scripts/discover-compiler.sh llvm 18 interactive)
+      llvm_path="${llvm_result%:*}"
+      llvm_source="${llvm_result##*:}"
+
+      # Extract version from path or use default for spack-install
+      if [[ "$llvm_source" == "spack-install" ]]; then
+        llvm_version="21"  # Latest stable version
+        echo ""
+        echo "LLVM/Clang will be installed via Spack (version $llvm_version)."
+      elif [[ -n "$llvm_path" ]] && [[ -x "$llvm_path" ]]; then
+        llvm_version=$("$llvm_path" --version 2>&1 | head -1 | grep -oP 'version \K\d+' | head -1)
+        if [[ -z "$llvm_version" ]]; then
+          llvm_version=$("$llvm_path" --version 2>&1 | head -1 | grep -oP '\d+\.\d+' | head -1 | cut -d. -f1)
+        fi
+        echo ""
+        echo "Selected LLVM/Clang: $llvm_path (version $llvm_version, source: $llvm_source)"
+      else
+        llvm_version="21"
+        echo ""
+        echo "LLVM/Clang will be installed via Spack (version $llvm_version)."
       fi
 
       echo ""
-      echo "=== Build Tools Selection ==="
-      echo "Latest stable versions: CMake 4.2, Ninja 1.13"
+      echo "=== CMake Selection ==="
       echo ""
-      read -r -p "Enter CMake version [default: 4.2]: " cmake_version
-      cmake_version="${cmake_version:-4.2}"
 
-      read -r -p "Enter Ninja version [default: 1.13]: " ninja_version
-      ninja_version="${ninja_version:-1.13}"
+      # Use discover-build-tools.sh for CMake
+      cmake_result=$(./scripts/discover-build-tools.sh cmake 3.28 interactive)
+      cmake_path="${cmake_result%:*}"
+      cmake_source="${cmake_result##*:}"
+
+      # Extract version from path or use default for spack-install
+      if [[ "$cmake_source" == "spack-install" ]]; then
+        cmake_version="4.2"  # Latest stable version
+        echo ""
+        echo "CMake will be installed via Spack (version $cmake_version)."
+      elif [[ -n "$cmake_path" ]] && [[ -x "$cmake_path" ]]; then
+        cmake_version=$("$cmake_path" --version 2>&1 | head -1 | grep -oP 'version \K[\d.]+' | head -1)
+        if [[ -z "$cmake_version" ]]; then
+          cmake_version=$("$cmake_path" --version 2>&1 | head -1 | grep -oP '[\d]+\.[\d]+' | head -1)
+        fi
+        echo ""
+        echo "Selected CMake: $cmake_path (version $cmake_version, source: $cmake_source)"
+      else
+        cmake_version="4.2"
+        echo ""
+        echo "CMake will be installed via Spack (version $cmake_version)."
+      fi
 
       echo ""
-      echo "=== Toolchain Environment Selection ==="
-      echo "The template will use Spack to install both compilers and build tools."
+      echo "=== Ninja Selection ==="
+      echo ""
+
+      # Use discover-build-tools.sh for Ninja
+      ninja_result=$(./scripts/discover-build-tools.sh ninja 1.11 interactive)
+      ninja_path="${ninja_result%:*}"
+      ninja_source="${ninja_result##*:}"
+
+      # Extract version from path or use default for spack-install
+      if [[ "$ninja_source" == "spack-install" ]]; then
+        ninja_version="1.13"  # Latest stable version
+        echo ""
+        echo "Ninja will be installed via Spack (version $ninja_version)."
+      elif [[ -n "$ninja_path" ]] && [[ -x "$ninja_path" ]]; then
+        ninja_version=$("$ninja_path" --version 2>&1 | head -1 | grep -oP '^[\d]+\.[\d]+' | head -1)
+        if [[ -z "$ninja_version" ]]; then
+          ninja_version=$("$ninja_path" --version 2>&1 | head -1 | grep -oP '[\d]+\.[\d]+' | head -1)
+        fi
+        echo ""
+        echo "Selected Ninja: $ninja_path (version $ninja_version, source: $ninja_source)"
+      else
+        ninja_version="1.13"
+        echo ""
+        echo "Ninja will be installed via Spack (version $ninja_version)."
+      fi
+
+      echo ""
+      echo "=== Configuration Summary ==="
+      echo "The template will use Spack to manage compilers and build tools."
       echo "Spack will be installed automatically if not present."
       echo ""
       echo "Selected configuration:"
-      echo "  - GCC $gcc_version"
-      echo "  - LLVM/Clang $llvm_version"
-      echo "  - CMake $cmake_version"
-      echo "  - Ninja $ninja_version"
+      echo "  - GCC $gcc_version (source: $gcc_source)"
+      echo "  - LLVM/Clang $llvm_version (source: $llvm_source)"
+      echo "  - CMake $cmake_version (source: $cmake_source)"
+      echo "  - Ninja $ninja_version (source: $ninja_source)"
+      echo ""
+    elif [[ "$tmpl" == *"nanobind-cpp23-poetry"* ]]; then
+      # This template needs BOTH Python and C++ compilers/build tools
+      echo ""
+      echo "=== Python Version Selection ==="
+      echo "Supported Python versions: 3.12, 3.13, 3.14 (minimum: 3.12)"
+      echo ""
+      read -r -p "Enter Python version [3.12]: " python_version
+      python_version="${python_version:-3.12}"
+
+      # Validate Python version (must be >= 3.12)
+      major="${python_version%%.*}"
+      minor="${python_version#*.}"
+      minor="${minor%%.*}"
+      if [[ "$major" -lt 3 ]] || { [[ "$major" -eq 3 ]] && [[ "$minor" -lt 12 ]]; }; then
+        echo "Error: Python version must be >= 3.12. Got: $python_version" >&2
+        exit 6
+      fi
+
+      echo ""
+      echo "=== Python Environment Selection ==="
+      python_result=$(./scripts/discover-python.sh "$python_version" interactive)
+
+      # Parse the result (format: path:source)
+      python_path="${python_result%:*}"
+      python_source="${python_result##*:}"
+
+      # Determine use_spack based on source
+      if [[ "$python_source" == "spack" ]] || [[ "$python_source" == "spack-install" ]]; then
+        use_spack="true"
+        if [[ "$python_source" == "spack-install" ]]; then
+          echo ""
+          echo "You selected to use Spack for Python $python_version. The generated project will"
+          echo "automatically install Python via Spack when you run 'just setup'."
+          echo ""
+          python_path=""
+        else
+          echo ""
+          echo "Selected Python: $python_path (Spack)"
+          echo "The project will use this Spack Python for the virtualenv."
+          echo ""
+        fi
+      else
+        use_spack="false"
+        echo ""
+        echo "Selected Python: $python_path (${python_source})"
+        echo "The project will use this Python for the virtualenv."
+        echo ""
+      fi
+
+      echo ""
+      echo "=== GCC Compiler Selection ==="
+      echo "This template requires BOTH GCC and LLVM/Clang for matrix builds (gcc/llvm × Debug/Release)."
+      echo "Minimum version for C++23: GCC 14+"
+      echo ""
+
+      # Use discover-compiler.sh for GCC
+      gcc_result=$(./scripts/discover-compiler.sh gcc 14 interactive)
+      gcc_path="${gcc_result%:*}"
+      gcc_source="${gcc_result##*:}"
+
+      # Extract version from path or use default for spack-install
+      if [[ "$gcc_source" == "spack-install" ]]; then
+        gcc_version="15"  # Latest stable version
+        echo ""
+        echo "GCC will be installed via Spack (version $gcc_version)."
+      elif [[ -n "$gcc_path" ]] && [[ -x "$gcc_path" ]]; then
+        gcc_version=$("$gcc_path" --version 2>&1 | head -1 | grep -oP '\d+\.\d+\.\d+' | head -1 | cut -d. -f1)
+        echo ""
+        echo "Selected GCC: $gcc_path (version $gcc_version, source: $gcc_source)"
+      else
+        gcc_version="15"
+        echo ""
+        echo "GCC will be installed via Spack (version $gcc_version)."
+      fi
+
+      echo ""
+      echo "=== LLVM/Clang Compiler Selection ==="
+      echo "Minimum version for C++23: LLVM/Clang 18+"
+      echo ""
+
+      # Use discover-compiler.sh for LLVM
+      llvm_result=$(./scripts/discover-compiler.sh llvm 18 interactive)
+      llvm_path="${llvm_result%:*}"
+      llvm_source="${llvm_result##*:}"
+
+      # Extract version from path or use default for spack-install
+      if [[ "$llvm_source" == "spack-install" ]]; then
+        llvm_version="21"  # Latest stable version
+        echo ""
+        echo "LLVM/Clang will be installed via Spack (version $llvm_version)."
+      elif [[ -n "$llvm_path" ]] && [[ -x "$llvm_path" ]]; then
+        llvm_version=$("$llvm_path" --version 2>&1 | head -1 | grep -oP 'version \K\d+' | head -1)
+        if [[ -z "$llvm_version" ]]; then
+          llvm_version=$("$llvm_path" --version 2>&1 | head -1 | grep -oP '\d+\.\d+' | head -1 | cut -d. -f1)
+        fi
+        echo ""
+        echo "Selected LLVM/Clang: $llvm_path (version $llvm_version, source: $llvm_source)"
+      else
+        llvm_version="21"
+        echo ""
+        echo "LLVM/Clang will be installed via Spack (version $llvm_version)."
+      fi
+
+      echo ""
+      echo "=== CMake Selection ==="
+      echo ""
+
+      # Use discover-build-tools.sh for CMake
+      cmake_result=$(./scripts/discover-build-tools.sh cmake 3.28 interactive)
+      cmake_path="${cmake_result%:*}"
+      cmake_source="${cmake_result##*:}"
+
+      # Extract version from path or use default for spack-install
+      if [[ "$cmake_source" == "spack-install" ]]; then
+        cmake_version="4.2"  # Latest stable version
+        echo ""
+        echo "CMake will be installed via Spack (version $cmake_version)."
+      elif [[ -n "$cmake_path" ]] && [[ -x "$cmake_path" ]]; then
+        cmake_version=$("$cmake_path" --version 2>&1 | head -1 | grep -oP 'version \K[\d.]+' | head -1)
+        if [[ -z "$cmake_version" ]]; then
+          cmake_version=$("$cmake_path" --version 2>&1 | head -1 | grep -oP '[\d]+\.[\d]+' | head -1)
+        fi
+        echo ""
+        echo "Selected CMake: $cmake_path (version $cmake_version, source: $cmake_source)"
+      else
+        cmake_version="4.2"
+        echo ""
+        echo "CMake will be installed via Spack (version $cmake_version)."
+      fi
+
+      echo ""
+      echo "=== Ninja Selection ==="
+      echo ""
+
+      # Use discover-build-tools.sh for Ninja
+      ninja_result=$(./scripts/discover-build-tools.sh ninja 1.11 interactive)
+      ninja_path="${ninja_result%:*}"
+      ninja_source="${ninja_result##*:}"
+
+      # Extract version from path or use default for spack-install
+      if [[ "$ninja_source" == "spack-install" ]]; then
+        ninja_version="1.13"  # Latest stable version
+        echo ""
+        echo "Ninja will be installed via Spack (version $ninja_version)."
+      elif [[ -n "$ninja_path" ]] && [[ -x "$ninja_path" ]]; then
+        ninja_version=$("$ninja_path" --version 2>&1 | head -1 | grep -oP '^[\d]+\.[\d]+' | head -1)
+        if [[ -z "$ninja_version" ]]; then
+          ninja_version=$("$ninja_path" --version 2>&1 | head -1 | grep -oP '[\d]+\.[\d]+' | head -1)
+        fi
+        echo ""
+        echo "Selected Ninja: $ninja_path (version $ninja_version, source: $ninja_source)"
+      else
+        ninja_version="1.13"
+        echo ""
+        echo "Ninja will be installed via Spack (version $ninja_version)."
+      fi
+
+      echo ""
+      echo "=== Configuration Summary ==="
+      echo "The template will use Spack to manage Python, compilers, and build tools."
+      echo "Spack will be installed automatically if not present."
+      echo ""
+      echo "Selected configuration:"
+      echo "  - Python $python_version (source: $python_source)"
+      echo "  - GCC $gcc_version (source: $gcc_source)"
+      echo "  - LLVM/Clang $llvm_version (source: $llvm_source)"
+      echo "  - CMake $cmake_version (source: $cmake_source)"
+      echo "  - Ninja $ninja_version (source: $ninja_source)"
       echo ""
     elif [[ "$tmpl" == *"simple-python-1"* ]]; then
       echo ""
@@ -238,6 +478,13 @@ apply-the-template template_name project_path:
     if [[ "$tmpl" == *"simple-python-1"* ]]; then
       extra_args+=("_python_version=$python_version")
     fi
+    if [[ "$tmpl" == *"nanobind-cpp23-poetry"* ]]; then
+      extra_args+=("_python_version=$python_version")
+      extra_args+=("_gcc_version=$gcc_version")
+      extra_args+=("_llvm_version=$llvm_version")
+      extra_args+=("_cmake_version=$cmake_version")
+      extra_args+=("_ninja_version=$ninja_version")
+    fi
     # Generate project using config file for author defaults and extra args for template-specific values
     cookiecutter --config-file "$tmpcfg" "$tmpl" -o "$parent" project_name="$name" repo_name="$target_basename" "${extra_args[@]}"
     rm -f "$tmpcfg"
@@ -268,7 +515,7 @@ apply-the-template template_name project_path:
     # This contains settings that shouldn't be in cookiecutter prompts (paths, use_spack, etc.)
     # Note: simple-cpp23 no longer needs .project-config - version variables are baked into
     # template files via cookiecutter private variables, and Spack is always required.
-    if [[ "$tmpl" == *"simple-python-1"* ]]; then
+    if [[ "$tmpl" == *"simple-python-1"* ]] || [[ "$tmpl" == *"nanobind-cpp23-poetry"* ]]; then
       {
         echo "# Machine-specific project configuration"
         echo "# Generated by apply-the-template - add to .gitignore"

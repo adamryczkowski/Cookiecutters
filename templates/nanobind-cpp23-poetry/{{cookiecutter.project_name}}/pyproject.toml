@@ -11,13 +11,13 @@ name = "{{ cookiecutter.package_name }}"
 version = "0.1.0"
 description = "{{ cookiecutter.project_description }}"
 readme = "README.md"
-requires-python = ">={{ cookiecutter.python_version }}"
+requires-python = ">={{ cookiecutter._python_version }}"
 license = { text = "BSD-3-Clause" }
 authors = [{ name = "{{ cookiecutter.author_name }}", email = "{{ cookiecutter.author_email }}" }]
 classifiers = [
   "Programming Language :: Python :: 3",
   "Programming Language :: Python :: 3 :: Only",
-  "Programming Language :: Python :: {{ cookiecutter.python_version }}",
+  "Programming Language :: Python :: {{ cookiecutter._python_version }}",
   "License :: OSI Approved :: BSD License",
   "Operating System :: POSIX :: Linux",
   "Programming Language :: C++",
@@ -34,8 +34,8 @@ Repository = "https://example.com/{{ cookiecutter.package_name }}.git"
 minimum-version = "0.10"
 # Build directory pattern
 build-dir = "build/{wheel_tag}"
-# Use Stable ABI wheels for CPython {{ cookiecutter.python_version }}+ to reduce matrix size
-# If cookiecutter.python_version is not 3.12, adjust as needed post-gen.
+# Use Stable ABI wheels for CPython {{ cookiecutter._python_version }}+ to reduce matrix size
+# If cookiecutter._python_version is not 3.12, adjust as needed post-gen.
 wheel.py-api = "cp312"
 
 # If you generate a Conan toolchain (cpp/), you can pass it here.
@@ -55,7 +55,7 @@ authors = ["{{ cookiecutter.author_name }} <{{ cookiecutter.author_email }}>"]
 packages = [{ include = "{{ cookiecutter.package_name }}", from = "src" }]
 
 [tool.poetry.dependencies]
-python = "^{{ cookiecutter.python_version }}"
+python = "^{{ cookiecutter._python_version }}"
 
 # Development dependencies (poetry 1.2+ groups)
 [tool.poetry.group.dev.dependencies]
@@ -81,7 +81,7 @@ preview = true
 [tool.pyright]
 typeCheckingMode = "basic"
 include = ["src"]
-pythonVersion = "{{ cookiecutter.python_version }}"
+pythonVersion = "{{ cookiecutter._python_version }}"
 venvPath = "."
 venv = ".venv"
 

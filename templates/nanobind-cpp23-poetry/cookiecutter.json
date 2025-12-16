@@ -1,8 +1,12 @@
 {
   "project_name": "nanobind-cpp23-project",
   "package_name": "{{ cookiecutter.project_name|replace('-', '_')|replace(' ', '_') }}",
-  "project_description": "C++23 + nanobind + scikit-build-core + Poetry + Conan 2 + mise",
+  "project_description": "C++23 + nanobind + scikit-build-core + Poetry + Conan 2 + Spack",
   "author_name": "Your Name",
   "author_email": "you@example.com",
-  "python_version": "3.12"
+  "_python_version": "3.12",
+  "_gcc_version": "15",
+  "_llvm_version": "21",
+  "_cmake_version": "3.28",
+  "_ninja_version": "1.12"
 }

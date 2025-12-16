@@ -1,12 +1,10 @@
 ---
 fail_fast: false
-
 # Combined C++ + Python pre-commit configuration tailored for this prototype
 # Notes:
 # - Heavy/long hooks are manual or pre-push to keep the default commit loop fast.
 # - Paths like build/, dist/, and virtualenvs are excluded.
 # - Some C++ hooks are limited to cpp/ and bindings/ directories.
-
 repos:
   # Core hygiene hooks
   - repo: https://github.com/pre-commit/pre-commit-hooks
@@ -27,12 +25,10 @@ repos:
       - id: check-symlinks
       - id: destroyed-symlinks
       - id: fix-byte-order-marker
-
   - repo: https://github.com/pre-commit/pygrep-hooks
     rev: v1.10.0
     hooks:
       - id: text-unicode-replacement-char
-
   - repo: https://github.com/syntaqx/git-hooks
     rev: v0.0.18
     hooks:
@@ -43,17 +39,12 @@ repos:
     rev: v0.1.11
     hooks:
       - id: ripsecrets
-
   - repo: https://github.com/codespell-project/codespell
     rev: v2.4.1
     hooks:
       - id: codespell
         files: \.(md|rst|adoc|txt)$
-        args:
-          - -L
-          - thirdparty
-          - --write-changes
-
+        args: [-L, thirdparty, --write-changes]
   - repo: https://github.com/crate-ci/typos
     rev: v1.35.6
     hooks:
@@ -71,7 +62,8 @@ repos:
     hooks:
       - id: format-justfiles
         name: Format justfiles
-        entry: bash -c 'just --justfile "$1" --dump > "$1.formatted" && mv "$1.formatted" "$1"' --
+        entry: bash -c 'just --justfile "$1" --dump > "$1.formatted" && mv "$1.formatted"
+          "$1"' --
         files: ((^|/)justfile$)|(.*\.justfile$)
         language: system
         pass_filenames: true
@@ -92,7 +84,6 @@ repos:
     hooks:
       - id: yamlfix
         exclude: ^\.gitlab-ci\.yml$
-
   - repo: https://github.com/adrienverge/yamllint
     rev: v1.37.1
     hooks:
@@ -110,7 +101,6 @@ repos:
         args: [--indent-size=4, --tab, --force-function-style=fnpar]
 
   # Local shellcheck runner to lint only the files passed by pre-commit
-
   - repo: https://github.com/koalaman/shellcheck-precommit
     rev: v0.10.0
     hooks:
@@ -148,7 +138,6 @@ repos:
         args: [--Werror]
         files: ^(cpp/(src|include)/.*\.(c|cc|cpp|cxx|h|hpp)|bindings/.*\.(c|cc|cpp|cxx|h|hpp))$
         stages: [pre-push]
-
   - repo: local
     hooks:
       - id: cppcheck
@@ -167,7 +156,6 @@ repos:
         files: ^(cpp/(src|include)/.*\.(c|cc|cpp|cxx|h|hpp)|bindings/.*\.(c|cc|cpp|cxx|h|hpp))$
         exclude: ^build/|^logs/
         stages: [pre-push]
-
       - id: clang-tidy
         entry: clang-tidy
         name: clang-tidy (manual; uses compile_commands.json from CMake build dir)
@@ -185,25 +173,23 @@ repos:
         args: [--fix]
       - id: ruff-format
         name: ruff-format
-
   - repo: https://github.com/python-poetry/poetry
     rev: 2.1.3
     hooks:
       - id: poetry-check
         name: poetry check
-
   - repo: https://github.com/RobertCraigie/pyright-python
     rev: v1.1.405
     hooks:
       - id: pyright
         name: pyright
-
 # Global excludes to reduce noise
-exclude: |
+exclude: |-
   (?x)^(
     build/|
     dist/|
     \.venv/|
+    \.spack-env/|
     \.mypy_cache/|
     \.ruff_cache/|
     \.pytest_cache/|

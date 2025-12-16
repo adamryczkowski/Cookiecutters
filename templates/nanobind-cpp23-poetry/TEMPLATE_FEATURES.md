@@ -1,6 +1,6 @@
 # TEMPLATE_FEATURES: nanobind-cpp23-poetry
 
-Date: 2025-12-04
+Date: 2025-12-16
 
 This document enumerates what the nanobind-cpp23-poetry Cookiecutter template provides and how it aligns with conventions established by the C++ and Python templates in this repo.
 
@@ -10,17 +10,17 @@ This document enumerates what the nanobind-cpp23-poetry Cookiecutter template pr
 - Dual-entry development:
   - Standalone C++ library with GoogleTest and Conan 2.
   - Python package managed by Poetry 2.x (dev/test tooling, venv).
-- Reproducible toolchain pinning via mise (Python, CMake, Ninja, Clang/format).
+- Reproducible toolchain provisioning via Spack (Python, GCC, LLVM/Clang, CMake, Ninja, cppcheck, valgrind).
 - justfile with common workflows: build, test, coverage (C++ and Python), lint/type-check, CLion helpers.
 - Pre-commit pipeline for both C++ and Python sources.
-- Cookiecutter variables to control project/package naming and Python toolchain version.
+- Cookiecutter variables to control project/package naming, Python version, and compiler/build tool versions.
 
 ## Generated project layout (key files)
 
 - Metadata and packaging:
   - [pyproject.toml](templates/nanobind-cpp23-poetry/{{cookiecutter.project_name}}/pyproject.toml:1) — scikit-build-core backend, Poetry metadata, pytest/ruff/pyright config.
   - [CMakeLists.txt](templates/nanobind-cpp23-poetry/{{cookiecutter.project_name}}/CMakeLists.txt:1) — scikit-build entry, FetchContent(nanobind), adds cpp subproject, builds module.
-  - [.mise.toml](templates/nanobind-cpp23-poetry/{{cookiecutter.project_name}}/.mise.toml:1) — toolchain pins.
+  - [spack.yaml](templates/nanobind-cpp23-poetry/{{cookiecutter.project_name}}/spack.yaml:1) — Spack environment manifest (Python, GCC, LLVM, CMake, Ninja, cppcheck, valgrind).
   - [.pre-commit-config.yaml](templates/nanobind-cpp23-poetry/{{cookiecutter.project_name}}/.pre-commit-config.yaml:1) — hygiene hooks.
 
 - Python package and bindings:
@@ -39,8 +39,9 @@ This document enumerates what the nanobind-cpp23-poetry Cookiecutter template pr
 
 - Automation and documentation:
   - [justfile](templates/nanobind-cpp23-poetry/{{cookiecutter.project_name}}/justfile:1) — build/test/lint/coverage/CLion helper flows.
+  - [scripts/spack-ensure.sh](templates/nanobind-cpp23-poetry/{{cookiecutter.project_name}}/scripts/spack-ensure.sh:1) — Spack bootstrap script (installs Spack if needed, provisions environment).
   - [README.md](templates/nanobind-cpp23-poetry/{{cookiecutter.project_name}}/README.md:1) — quickstart and troubleshooting.
-  - [.gitignore](templates/nanobind-cpp23-poetry/{{cookiecutter.project_name}}/.gitignore:1) — ignores for Python/C++ build artefacts, caches, and IDE files.
+  - [.gitignore](templates/nanobind-cpp23-poetry/{{cookiecutter.project_name}}/.gitignore:1) — ignores for Python/C++ build artefacts, caches, Spack env, and IDE files.
 
 ## Parity with existing templates
 
@@ -64,12 +65,17 @@ This document enumerates what the nanobind-cpp23-poetry Cookiecutter template pr
   - package_name — importable Python package name derived from project_name.
   - project_description — brief description (flows into metadata).
   - author_name, author_email — metadata and README.
-  - python_version — default 3.12; affects pyproject and toolchain pins.
+  - _python_version — default 3.12; affects spack.yaml and Poetry configuration (private, not prompted).
+  - _gcc_version — default 15; minimum GCC version for C++23 support (private, not prompted).
+  - _llvm_version — default 21; minimum LLVM/Clang version for C++23 support (private, not prompted).
+  - _cmake_version — default 4.2; minimum CMake version (private, not prompted).
+  - _ninja_version — default 1.13; minimum Ninja version (private, not prompted).
 
 ## Developer workflows (just)
 
 - Setup and provisioning
-  - setup: installs tools via mise, project deps via Poetry, and pre-commit hooks.
+  - setup: provisions Spack environment (Python, GCC, LLVM, CMake, Ninja), installs Poetry deps, and pre-commit hooks.
+  - ensure-spack: runs spack-ensure.sh to bootstrap Spack and install packages.
   - ensure-tools: idempotent pipx installs for conan, pre-commit, gcovr.
 
 - C++:
@@ -95,8 +101,7 @@ See [justfile](templates/nanobind-cpp23-poetry/{{cookiecutter.project_name}}/jus
 
 ## Quickstart (operator)
 
-- Provision tools and environment
-  - mise install
+- Provision tools and environment (Spack + Poetry + pre-commit)
   - just setup
 - Build editable extension and run tests
   - just build-bindings

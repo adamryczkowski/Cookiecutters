@@ -12,8 +12,8 @@ cd "$(dirname "${BASH_SOURCE[0]}")/.."
 
 # Make sure gcovr is available
 if ! command -v gcovr &>/dev/null; then
-  echo "gcovr is not installed. Run: just ensure-tools" >&2
-  exit 1
+	echo "gcovr is not installed. Run: just ensure-tools" >&2
+	exit 1
 fi
 
 # Clean prior coverage outputs
@@ -31,7 +31,7 @@ poetry run pytest -q
 # Try to find the scikit-build-core build dir to help gcovr locate artifacts
 BUILD_DIR="$(find build -maxdepth 1 -type d -name '*-linux_*' -print -quit 2>/dev/null || true)"
 if [[ -z "${BUILD_DIR}" ]]; then
-  BUILD_DIR="build"
+	BUILD_DIR="build"
 fi
 
 # Aggregate C++ coverage (gcovr)
@@ -39,16 +39,16 @@ fi
 # - Exclude Python tests, vendored deps, and test sources
 # - Emit XML (for CI), HTML with details, and a text summary
 gcovr \
-  -r . \
-  --exclude '(^|/)\.venv/' \
-  --exclude '(^|/)tests/python/' \
-  --exclude '(^|/)cpp/tests/' \
-  --exclude '(^|/)build/.*/_deps/' \
-  --exclude '(^|/)site-packages/' \
-  --xml coverage/coverage.xml \
-  --html-details coverage/index.html \
-  --txt coverage/coverage.txt \
-  --print-summary
+	-r . \
+	--exclude '(^|/)\.venv/' \
+	--exclude '(^|/)tests/python/' \
+	--exclude '(^|/)cpp/tests/' \
+	--exclude '(^|/)build/.*/_deps/' \
+	--exclude '(^|/)site-packages/' \
+	--xml coverage/coverage.xml \
+	--html-details coverage/index.html \
+	--txt coverage/coverage.txt \
+	--print-summary
 
 echo
 echo "C++ coverage summary (gcovr):"

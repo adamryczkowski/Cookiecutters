@@ -48,13 +48,15 @@ def main() -> None:
 
     # Attempt to provision tools and install dependencies
     # Keep steps optional and log-only; don't fail the hook if something is missing.
-    if shutil.which("mise") is not None:
-        code_m, out_m = run(["mise", "install"])
-        lines.append(f"mise install: {'OK' if code_m == 0 else 'FAILED'}")
-        if out_m:
-            lines.append(out_m)
+    # Note: Spack provisioning is handled by 'just setup' via spack-ensure.sh
+    # We don't run it here as it may take a long time on first run
+
+    # Check if spack-ensure.sh exists and is executable
+    spack_ensure = root / "scripts" / "spack-ensure.sh"
+    if spack_ensure.exists():
+        lines.append("spack-ensure.sh found; will be run by 'just setup'")
     else:
-        lines.append("mise not found; skipped 'mise install'")
+        lines.append("WARNING: spack-ensure.sh not found")
 
     if shutil.which("poetry") is not None:
         code_pi, out_pi = run(["poetry", "install"])
@@ -75,14 +77,12 @@ def main() -> None:
 
     # Short guidance for the operator
     lines.append("Next steps:")
-    lines.append("  1) mise install            # provision toolchain (Python, CMake, Ninja, Clang/format)")
-    lines.append("  2) poetry install          # create venv and install dev deps")
-    lines.append("  3) pre-commit install      # enable quality hooks")
-    lines.append("  4) just build-bindings     # build editable nanobind extension")
-    lines.append("  5) just test-py            # run Python tests")
-    lines.append("  6) just cpp-test           # run C++ tests (Debug)")
-    lines.append("  7) just coverage-all       # C++ and Python coverage reports")
-    lines.append("  8) just validate           # run pre-commit hooks on all files")
+    lines.append("  1) just setup              # provision Spack env (Python, GCC, LLVM, CMake, Ninja) + Poetry deps + hooks")
+    lines.append("  2) just build-bindings     # build editable nanobind extension")
+    lines.append("  3) just test-py            # run Python tests")
+    lines.append("  4) just cpp-test           # run C++ tests (Debug)")
+    lines.append("  5) just coverage-all       # C++ and Python coverage reports")
+    lines.append("  6) just validate           # run pre-commit hooks on all files")
 
     try:
         log.write_text("\n".join(lines) + "\n", encoding="utf-8")
