@@ -10,6 +10,8 @@ default: help
 help:
     #!/usr/bin/env bash
     just --list
+    echo
+    echo "== Available templates =="
     just list-templates
 
 # Setup: ensure tools (pipx, cookiecutter, pre-commit) and install pre-commit hooks
@@ -43,30 +45,9 @@ install-hooks: ensure-tools
       echo "Not a git repository; skipping pre-commit hook install" >&2
     fi
 
-# List installed and local templates
+# List available templates in this repo
 list-templates:
     #!/usr/bin/env bash
-    echo "== Installed templates (cookiecutter) =="
-    if ! command -v cookiecutter >/dev/null 2>&1; then
-      echo "(cookiecutter not installed - run 'just setup' first)"
-    elif ! command -v rg >/dev/null 2>&1; then
-      # Fallback: try grep if rg is not available
-      if cookiecutter --help 2>/dev/null | grep -q -- "--list-installed"; then
-        cookiecutter --list-installed || true
-      elif cookiecutter --help 2>/dev/null | grep -q -- "--list-templates"; then
-        cookiecutter --list-templates || true
-      else
-        echo "(Your cookiecutter does not support listing installed templates.)"
-      fi
-    elif cookiecutter --help 2>/dev/null | rg -q -- "--list-installed"; then
-      cookiecutter --list-installed || true
-    elif cookiecutter --help 2>/dev/null | rg -q -- "--list-templates"; then
-      cookiecutter --list-templates || true
-    else
-      echo "(Your cookiecutter does not support listing installed templates.)"
-    fi
-    echo
-    echo "== Local templates in this repo =="
     if [ -d templates ]; then
       find templates -type f -name cookiecutter.json -printf "%h\n" | sed 's|^\./||' | sort || true
     else
