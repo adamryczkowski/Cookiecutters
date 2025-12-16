@@ -5,7 +5,7 @@
 This template scaffolds a modern C++ project with:
 - CMake build system
 - Conan 2 dependency management (GoogleTest as test-require)
-- mise for toolchain/environment pinning
+- Spack for reproducible toolchain provisioning (compilers, CMake, Ninja)
 - just task runner with a CI-like matrix (gcc/clang × Debug/Release)
 - Pre-commit hooks (formatting, CMake lint/format, matrix check)
 - Coverage workflows (llvm-cov for clang, gcovr for gcc)
@@ -19,19 +19,19 @@ This template scaffolds a modern C++ project with:
 - [tests/](tests/CMakeLists.txt:1) — GoogleTest setup and sample test [test-mock.cpp](tests/test-mock.cpp:1)
 - [conanfile.txt](conanfile.txt:1) — Conan 2 manifest (GTest as test requirement)
 - [justfile](justfile:1) — tasks: setup, build, test, validate, coverage-report, package, clean, valgrind
-- [.mise.toml](.mise.toml:1) — tool versions/pins
+- [spack.yaml](spack.yaml:1) — Spack environment manifest for toolchain
 - [.pre-commit-config.yaml](.pre-commit-config.yaml:1) — hooks
 
 ## Prerequisites
 
 - Git
-- [mise](https://mise.jdx.dev/) installed and available on PATH
-- A C++ compiler: GCC or LLVM/Clang
-- Python with pipx (mise can install them)
+- A C++ compiler: GCC 14+ or LLVM/Clang 18+ (for C++23 support)
+- Python with pipx
 - Ninja (optional; the build uses it if present)
+- Spack (optional; will be installed automatically by `just setup` if not present)
 
-You can provision most tools via:
-- [just setup](justfile:1)
+You can provision tools via:
+- [just setup](justfile:1) — installs Spack environment with compiler and build tools
 
 ## Quick start
 

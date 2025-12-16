@@ -17,7 +17,7 @@
 - just (command runner)
 
 The following are managed automatically by Spack (installed on first `just setup`):
-- Python {{cookiecutter.python_version}}+
+- Python {{cookiecutter._python_version}}+
 
 The following are installed via pipx/pip:
 - Poetry 2.x

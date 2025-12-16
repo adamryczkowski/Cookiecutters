@@ -97,10 +97,67 @@ apply-the-template template_name project_path:
     just setup
 
     # Template-specific pre-generation hooks
+    # Template-specific pre-generation hooks
     # For simple-python-1: ask for Python version first, then offer Python environment selection
-    use_spack_arg=""
-    python_version_arg=""
-    if [[ "$tmpl" == *"simple-python-1"* ]]; then
+    # For simple-cpp23: ask for both GCC and LLVM versions (both required for matrix builds)
+    python_path=""  # Will be written to .project-config for Python templates
+    python_version=""
+    gcc_version=""
+    llvm_version=""
+    cmake_version=""
+    ninja_version=""
+    use_spack=""
+
+    if [[ "$tmpl" == *"simple-cpp23"* ]]; then
+      echo ""
+      echo "=== C++ Compiler Selection ==="
+      echo "This template requires BOTH GCC and LLVM/Clang for matrix builds (gcc/llvm × Debug/Release)."
+      echo "Minimum versions for C++23: GCC 14+, LLVM/Clang 18+"
+      echo "Latest stable versions: GCC 15.2, LLVM 21.1"
+      echo ""
+
+      # Ask for GCC version
+      read -r -p "Enter GCC version [default: 15, minimum: 14]: " gcc_version
+      gcc_version="${gcc_version:-15}"
+
+      # Validate GCC version (must meet minimum for C++23)
+      if [[ "$gcc_version" -lt 14 ]]; then
+        echo "Error: GCC version must be >= 14 for C++23 support. Got: $gcc_version" >&2
+        exit 6
+      fi
+
+      # Ask for LLVM version
+      read -r -p "Enter LLVM/Clang version [default: 21, minimum: 18]: " llvm_version
+      llvm_version="${llvm_version:-21}"
+
+      # Validate LLVM version (must meet minimum for C++23)
+      if [[ "$llvm_version" -lt 18 ]]; then
+        echo "Error: LLVM/Clang version must be >= 18 for C++23 support. Got: $llvm_version" >&2
+        exit 6
+      fi
+
+      echo ""
+      echo "=== Build Tools Selection ==="
+      echo "Latest stable versions: CMake 4.2, Ninja 1.13"
+      echo ""
+      read -r -p "Enter CMake version [default: 4.2]: " cmake_version
+      cmake_version="${cmake_version:-4.2}"
+
+      read -r -p "Enter Ninja version [default: 1.13]: " ninja_version
+      ninja_version="${ninja_version:-1.13}"
+
+      echo ""
+      echo "=== Toolchain Environment Selection ==="
+      echo "The template will use Spack to install both compilers and build tools."
+      echo "Spack will be installed automatically if not present."
+      echo ""
+      echo "Selected configuration:"
+      echo "  - GCC $gcc_version"
+      echo "  - LLVM/Clang $llvm_version"
+      echo "  - CMake $cmake_version"
+      echo "  - Ninja $ninja_version"
+      echo ""
+    elif [[ "$tmpl" == *"simple-python-1"* ]]; then
       echo ""
       echo "=== Python Version Selection ==="
       echo "Supported Python versions: 3.12, 3.13, 3.14 (minimum: 3.12)"
@@ -117,8 +174,6 @@ apply-the-template template_name project_path:
         exit 6
       fi
 
-      python_version_arg="python_version=$python_version"
-
       echo ""
       echo "=== Python Environment Selection ==="
       python_result=$(./scripts/discover-python.sh "$python_version" interactive)
@@ -128,24 +183,27 @@ apply-the-template template_name project_path:
       python_source="${python_result##*:}"
 
       # Determine use_spack based on source
+      # Note: python_path is set above from discover-python.sh result
       if [[ "$python_source" == "spack" ]] || [[ "$python_source" == "spack-install" ]]; then
-        use_spack_arg="use_spack=true"
+        use_spack="true"
         if [[ "$python_source" == "spack-install" ]]; then
           echo ""
           echo "You selected to use Spack for Python $python_version. The generated project will"
           echo "automatically install Python via Spack when you run 'just setup'."
           echo ""
+          # For spack-install, python_path will be set by spack-ensure.sh later
+          python_path=""
         else
           echo ""
           echo "Selected Python: $python_path (Spack)"
-          echo "The project will use Spack for dependency management."
+          echo "The project will use this Spack Python for the virtualenv."
           echo ""
         fi
       else
-        use_spack_arg="use_spack=false"
+        use_spack="false"
         echo ""
         echo "Selected Python: $python_path (${python_source})"
-        echo "The project will use system Python without Spack."
+        echo "The project will use this Python for the virtualenv."
         echo ""
       fi
     fi
@@ -160,35 +218,34 @@ apply-the-template template_name project_path:
       exit 4
     fi
     mkdir -p "$parent"
-    # Prepare optional defaults for author from global git config (used as prompt defaults)
+    # Prepare config file with defaults from git config (author info only)
+    # Template-specific values are passed as command-line arguments to skip prompts
     git_name="$(git config --global user.name 2>/dev/null || true)"
     git_email="$(git config --global user.email 2>/dev/null || true)"
-    tmpcfg=""
-    if [ -n "$git_name" ] || [ -n "$git_email" ]; then
-      tmpcfg="$(mktemp)"
-      {
-        echo "default_context:"
-        if [ -n "$git_name" ]; then printf '  author_name: "%s"\n' "$git_name"; fi
-        if [ -n "$git_email" ]; then printf '  author_email: "%s"\n' "$git_email"; fi
-      } > "$tmpcfg"
-    fi
+    tmpcfg="$(mktemp)"
+    {
+      echo "default_context:"
+      if [ -n "$git_name" ]; then printf '  author_name: "%s"\n' "$git_name"; fi
+      if [ -n "$git_email" ]; then printf '  author_email: "%s"\n' "$git_email"; fi
+    } > "$tmpcfg"
     # Snapshot directories before generation
     before="$(find "$parent" -mindepth 1 -maxdepth 1 -type d -printf '%f\n' | sort)"
-    # Build extra args array for template-specific options
+    # Build extra args array for template-specific values
+    # These are passed as command-line arguments to skip prompts for values we already collected
+    # Note: Version variables use underscore prefix to mark them as private (no cookiecutter prompts)
     extra_args=()
-    if [ -n "$use_spack_arg" ]; then
-      extra_args+=("$use_spack_arg")
+    if [[ "$tmpl" == *"simple-cpp23"* ]]; then
+      extra_args+=("_gcc_version=$gcc_version")
+      extra_args+=("_llvm_version=$llvm_version")
+      extra_args+=("_cmake_version=$cmake_version")
+      extra_args+=("_ninja_version=$ninja_version")
     fi
-    if [ -n "$python_version_arg" ]; then
-      extra_args+=("$python_version_arg")
+    if [[ "$tmpl" == *"simple-python-1"* ]]; then
+      extra_args+=("_python_version=$python_version")
     fi
-    # Generate project; provide project_name to avoid prompt and pass author defaults if available
-    if [ -n "${tmpcfg:-}" ]; then
-          cookiecutter --config-file "$tmpcfg" "$tmpl" -o "$parent" project_name="$name" repo_name="$target_basename" "${extra_args[@]}"
-          rm -f "$tmpcfg"
-        else
-          cookiecutter "$tmpl" -o "$parent" project_name="$name" repo_name="$target_basename" "${extra_args[@]}"
-        fi
+    # Generate project using config file for author defaults and extra args for template-specific values
+    cookiecutter --config-file "$tmpcfg" "$tmpl" -o "$parent" project_name="$name" repo_name="$target_basename" "${extra_args[@]}"
+    rm -f "$tmpcfg"
     # Compute newly created directory
     after="$(find "$parent" -mindepth 1 -maxdepth 1 -type d -printf '%f\n' | sort)"
     new_name="$(comm -13 <(printf '%s\n' "$before") <(printf '%s\n' "$after") | tail -n1 || true)"
@@ -211,6 +268,23 @@ apply-the-template template_name project_path:
     # Initialize empty git repository
     if [ ! -d "$gen_dir/.git" ]; then
       git -C "$gen_dir" init
+    fi
+    # Write project configuration file with machine-specific settings
+    # This contains settings that shouldn't be in cookiecutter prompts (paths, use_spack, etc.)
+    # Note: simple-cpp23 no longer needs .project-config - version variables are baked into
+    # template files via cookiecutter private variables, and Spack is always required.
+    if [[ "$tmpl" == *"simple-python-1"* ]]; then
+      {
+        echo "# Machine-specific project configuration"
+        echo "# Generated by apply-the-template - add to .gitignore"
+        echo "# Re-run 'just apply-the-template' or edit manually to change"
+        if [ -n "${python_path:-}" ]; then
+          echo "PYTHON_PATH=\"$python_path\""
+        else
+          echo "PYTHON_PATH=\"\""
+        fi
+        echo "USE_SPACK=\"${use_spack:-false}\""
+      } > "$gen_dir/.project-config"
     fi
     # Stage all files so validation/pre-commit can see them
     git -C "$gen_dir" add -A

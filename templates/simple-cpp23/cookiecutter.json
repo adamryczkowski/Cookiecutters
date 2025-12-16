@@ -1,7 +1,11 @@
 {
   "project_name": "C++ Project",
   "project_slug": "{{ cookiecutter.project_name|lower|replace(' ', '-')|replace('_', '-') }}",
-  "project_description": "A modern C++ project scaffold (CMake + Conan + GoogleTest + mise + just + pre-commit).",
+  "project_description": "A modern C++ project scaffold (CMake + Conan + GoogleTest + Spack + just + pre-commit).",
   "author_name": "Your Name",
-  "author_email": "you@example.com"
+  "author_email": "you@example.com",
+  "_gcc_version": "15",
+  "_llvm_version": "21",
+  "_cmake_version": "4.2",
+  "_ninja_version": "1.13"
 }

@@ -15,7 +15,8 @@ Build system and toolchain hardening
 - Installs the CLI via GNUInstallDirs in [CMakeLists.txt](templates/simple-cpp23/{{cookiecutter.project_slug}}/CMakeLists.txt:39) and configures packaging using CPack [lines 49-61](templates/simple-cpp23/{{cookiecutter.project_slug}}/CMakeLists.txt:49).
 
 Reproducible dev environment and dependencies
-- Toolchain pinning with mise is provided in [.mise.toml](templates/simple-cpp23/{{cookiecutter.project_slug}}/.mise.toml:1), including Python 3.12 [line 5](templates/simple-cpp23/{{cookiecutter.project_slug}}/.mise.toml:5), CMake 4.1 [line 6](templates/simple-cpp23/{{cookiecutter.project_slug}}/.mise.toml:6), Ninja 1.11 [line 7](templates/simple-cpp23/{{cookiecutter.project_slug}}/.mise.toml:7), and Clang/clang-format 21 [lines 11-13](templates/simple-cpp23/{{cookiecutter.project_slug}}/.mise.toml:11).
+- Spack-based toolchain provisioning in [spack.yaml](templates/simple-cpp23/{{cookiecutter.project_slug}}/spack.yaml:1) for reproducible compiler (GCC or LLVM), CMake, and Ninja installation.
+- Bootstrap script [scripts/spack-ensure.sh](templates/simple-cpp23/{{cookiecutter.project_slug}}/scripts/spack-ensure.sh:1) handles Spack installation, environment setup, and activation.
 - Conan 2 integration with [CMakeDeps] and [CMakeToolchain] generators declared in [conanfile.txt](templates/simple-cpp23/{{cookiecutter.project_slug}}/conanfile.txt:7), using cmake_layout [line 11](templates/simple-cpp23/{{cookiecutter.project_slug}}/conanfile.txt:11).
 - GoogleTest is provided as a test requirement in [conanfile.txt](templates/simple-cpp23/{{cookiecutter.project_slug}}/conanfile.txt:4).
 - Bootstrapping helper [ensure-tools](templates/simple-cpp23/{{cookiecutter.project_slug}}/justfile:260) installs conan, pre-commit, and gcovr via pipx if missing.
@@ -71,7 +72,8 @@ Feature manifest
   - Conan 2 manifest and generators: [conanfile.txt](templates/simple-cpp23/{{cookiecutter.project_slug}}/conanfile.txt:1), [CMakeDeps/CMakeToolchain](templates/simple-cpp23/{{cookiecutter.project_slug}}/conanfile.txt:7), [cmake_layout](templates/simple-cpp23/{{cookiecutter.project_slug}}/conanfile.txt:11).
   - Test requirement GTest: [gtest/1.15.0](templates/simple-cpp23/{{cookiecutter.project_slug}}/conanfile.txt:4).
 - Reproducible toolchain
-  - mise tool versions: [.mise.toml](templates/simple-cpp23/{{cookiecutter.project_slug}}/.mise.toml:1) including clang and clang-format pins [lines 11-13](templates/simple-cpp23/{{cookiecutter.project_slug}}/.mise.toml:11).
+  - Spack environment manifest: [spack.yaml](templates/simple-cpp23/{{cookiecutter.project_slug}}/spack.yaml:1) with compiler (GCC or LLVM), CMake, and Ninja specs.
+  - Bootstrap script: [scripts/spack-ensure.sh](templates/simple-cpp23/{{cookiecutter.project_slug}}/scripts/spack-ensure.sh:1) for Spack installation and environment setup.
   - Bootstrap utility: [ensure-tools](templates/simple-cpp23/{{cookiecutter.project_slug}}/justfile:260).
 - Automation
   - Build/test recipes: [justfile](templates/simple-cpp23/{{cookiecutter.project_slug}}/justfile:22), [justfile](templates/simple-cpp23/{{cookiecutter.project_slug}}/justfile:33), [justfile](templates/simple-cpp23/{{cookiecutter.project_slug}}/justfile:40), [justfile](templates/simple-cpp23/{{cookiecutter.project_slug}}/justfile:51).
@@ -93,7 +95,7 @@ Project layout overview
 - Tests: [tests/](templates/simple-cpp23/{{cookiecutter.project_slug}}/tests:1)
 - Conan manifest: [conanfile.txt](templates/simple-cpp23/{{cookiecutter.project_slug}}/conanfile.txt:1)
 - Task runner recipes: [justfile](templates/simple-cpp23/{{cookiecutter.project_slug}}/justfile:1)
-- Tool pins: [.mise.toml](templates/simple-cpp23/{{cookiecutter.project_slug}}/.mise.toml:1)
+- Spack environment: [spack.yaml](templates/simple-cpp23/{{cookiecutter.project_slug}}/spack.yaml:1)
 - Pre-commit configuration: [.pre-commit-config.yaml](templates/simple-cpp23/{{cookiecutter.project_slug}}/.pre-commit-config.yaml:1)
 - Gitignore: [.gitignore](templates/simple-cpp23/{{cookiecutter.project_slug}}/.gitignore:1)
 - Developer docs: [README.md](templates/simple-cpp23/{{cookiecutter.project_slug}}/README.md:1)
@@ -111,4 +113,4 @@ Appendix: example symbols
 - Test cases reference: [tests/test-mock.cpp](templates/simple-cpp23/{{cookiecutter.project_slug}}/tests/test-mock.cpp:1)
 
 Changelog note
-- Generated on 2025-11-12 per operator request; revisit tool versions in [.mise.toml](templates/simple-cpp23/{{cookiecutter.project_slug}}/.mise.toml:1) and pre-commit hook revisions in [.pre-commit-config.yaml](templates/simple-cpp23/{{cookiecutter.project_slug}}/.pre-commit-config.yaml:1) periodically as upstream tools evolve.
+- Generated on 2025-11-12 per operator request; updated 2025-12-16 to use Spack for toolchain provisioning. Revisit tool versions in [spack.yaml](templates/simple-cpp23/{{cookiecutter.project_slug}}/spack.yaml:1) and pre-commit hook revisions in [.pre-commit-config.yaml](templates/simple-cpp23/{{cookiecutter.project_slug}}/.pre-commit-config.yaml:1) periodically as upstream tools evolve.

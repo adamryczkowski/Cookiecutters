@@ -15,8 +15,8 @@ help:
 # Public recipes (align with source repo)
 # ---------------------------------------
 
-# Setup dev environment: provision tools via mise and install pre-commit hooks
-setup: ensure-tools install-hooks
+# Setup dev environment: provision tools via Spack (if enabled) and install pre-commit hooks
+setup: ensure-tools ensure-spack install-hooks
 
 # Configure + build a specific compiler/config (compiler: gcc|llvm, build_type: debug|release)
 build compiler="gcc" build_type="debug": (cmake-configure build_type compiler)
@@ -42,7 +42,6 @@ test: (test-one "gcc" "debug") (test-one "gcc" "release") (test-one "llvm" "debu
 # Validate via pre-commit (runs formatting/linters and matrix check)
 validate: install-hooks build-matrix
     #!/usr/bin/env bash
-    if command -v mise >/dev/null 2>&1; then eval "$(mise activate bash)"; fi
     export PATH="${HOME}/.local/bin:${PATH}"
     pre-commit run --all-files --hook-stage pre-commit
     pre-commit run --all-files --hook-stage pre-push
@@ -98,7 +97,6 @@ valgrind compiler="gcc" build_type="debug": (cmake-configure build_type compiler
 coverage-report compiler="auto":
     #!/usr/bin/env bash
     set -euo pipefail
-    if command -v mise >/dev/null 2>&1; then eval "$(mise activate bash)"; fi
     export PATH="$HOME/.local/bin:${PATH}"
 
     comp="{{ compiler }}"
@@ -167,7 +165,7 @@ coverage-report compiler="auto":
       echo "HTML coverage: ${outdir}/index.html"
     else
       if ! command -v gcovr >/dev/null 2>&1; then
-        echo "gcovr not found; run 'just setup' to provision via mise" >&2
+        echo "gcovr not found; run 'just setup' to provision via pipx" >&2
         exit 1
       fi
       outdir="${build_dir}/coverage-html"
@@ -207,7 +205,7 @@ coverage-check min="80" compiler="auto": (coverage-report compiler)
       pct="$(awk '/TOTAL|Total/ {gsub(/%/,""); print $(NF-1)}' <<<"$report" | tail -n1 || echo 0)"
     else
       if ! command -v gcovr >/dev/null 2>&1; then
-        echo "gcovr not found; run 'just setup' to provision via mise" >&2
+        echo "gcovr not found; run 'just setup' to provision via pipx" >&2
         exit 1
       fi
       summary="${build_dir}/gcovr-summary.json"
@@ -279,21 +277,32 @@ clean:
 ensure-tools:
     #!/usr/bin/env bash
     set -euo pipefail
-    # Avoid unbound PROMPT_COMMAND under 'set -u' in some environments
-    PROMPT_COMMAND="${PROMPT_COMMAND-}"
-    if command -v mise >/dev/null 2>&1; then
-      eval "$(mise activate bash)"
-      mise plugins install -a || true
-      mise install || true
-    fi
     export PATH="$HOME/.local/bin:${PATH}"
     if ! command -v pipx >/dev/null 2>&1; then
-      echo "pipx not found. Install with mise or your OS package manager." >&2
+      echo "pipx not found. Install with your OS package manager." >&2
       exit 1
     fi
     command -v conan >/dev/null 2>&1 || pipx install conan
     command -v pre-commit >/dev/null 2>&1 || pipx install pre-commit
     command -v gcovr >/dev/null 2>&1 || pipx install gcovr || true
+
+# Provision Spack environment with compiler and build tools
+# Spack is always required for C++ templates to provide GCC, LLVM, CMake, and Ninja
+[private]
+ensure-spack:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    if [ -f "scripts/spack-ensure.sh" ]; then
+      echo "Provisioning Spack environment..."
+      bash scripts/spack-ensure.sh
+      # Source the activation script if it was generated
+      if [ -f ".spack-activate.sh" ]; then
+        # shellcheck disable=SC1091
+        source .spack-activate.sh
+      fi
+    else
+      echo "Warning: spack-ensure.sh not found, skipping Spack provisioning" >&2
+    fi
 
 [private]
 install-hooks: ensure-tools
@@ -310,9 +319,13 @@ install-hooks: ensure-tools
 cmake-configure build_type="debug" compiler="gcc":
     #!/usr/bin/env bash
     set -euo pipefail
-    PROMPT_COMMAND="${PROMPT_COMMAND-}"
-
-    if command -v mise >/dev/null 2>&1; then eval "$(mise activate bash)"; fi
+    
+    # Source Spack environment to get compilers in PATH
+    if [ -f ".spack-activate.sh" ]; then
+      # shellcheck disable=SC1091
+      source .spack-activate.sh
+    fi
+    
     bt_raw="{{ build_type }}"
     comp="{{ compiler }}"
     # Normalize support for both positional and named arguments

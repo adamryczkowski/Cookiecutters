@@ -16,15 +16,16 @@ set -euo pipefail
 # - Just manual: https://just.systems/man/en/
 # - CPack DEB generator: https://cmake.org/cmake/help/latest/cpack_gen/deb.html
 # - CMake GNUInstallDirs: https://cmake.org/cmake/help/latest/module/GNUInstallDirs.html
-# - Mise + Docker cookbook (optional clean container workflow): https://mise.jdx.dev/mise-cookbook/docker.html
+# - Spack documentation: https://spack.readthedocs.io/en/latest/
 
 script_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")" >/dev/null 2>&1 && pwd)"
 project_root="${script_dir%/scripts}"
 cd "${project_root}"
 
-# Activate mise to use pinned toolchain/shims without modifying the system
-if command -v mise >/dev/null 2>&1; then
-  eval "$(mise activate bash)"
+# Activate Spack environment if available
+if [ -f ".spack-activate.sh" ]; then
+  # shellcheck disable=SC1091
+  source .spack-activate.sh
 fi
 export PATH="${HOME}/.local/bin:${PATH}"
 

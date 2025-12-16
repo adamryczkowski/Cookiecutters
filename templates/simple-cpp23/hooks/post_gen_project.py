@@ -7,6 +7,14 @@ from shutil import which
 import stat
 
 
+# Cookiecutter context variables
+# Note: USE_SPACK is now a runtime setting in .project-config, not a cookiecutter variable
+# The .project-config file is created by the root justfile after template generation
+# Version variables are private (underscore prefix) to avoid cookiecutter prompts
+GCC_VERSION = "{{ cookiecutter._gcc_version }}"
+LLVM_VERSION = "{{ cookiecutter._llvm_version }}"
+
+
 def run(cmd: list[str]) -> tuple[int, str]:
     try:
         p = subprocess.run(cmd, check=False, capture_output=True, text=True)
@@ -22,6 +30,7 @@ def main() -> None:
     log = root / ".cookiecutter_postgen.log"
     lines: list[str] = []
     lines.append(f"post-gen at: {root}")
+    lines.append(f"compilers: GCC@{GCC_VERSION}, LLVM@{LLVM_VERSION}")
 
     # Initialize a git repository if none exists
     if not (root / ".git").exists():
@@ -61,7 +70,7 @@ def main() -> None:
 
     # Short reminder
     lines.append("Next steps:")
-    lines.append("  1) just setup      # provision tools and pre-commit hooks")
+    lines.append("  1) just setup      # provision Spack, compilers, and pre-commit hooks")
     lines.append("  2) just build      # configure and build")
     lines.append("  3) just test       # run test matrix")
     lines.append("  4) just validate   # run pre-commit hooks on all files")

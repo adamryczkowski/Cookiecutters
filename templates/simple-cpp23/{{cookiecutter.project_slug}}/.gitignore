@@ -74,6 +74,7 @@ venv/
 .cache/
 .clangd/
 .ccls-cache/
+.spack-activate.sh
 
 # IDEs and editors
 .vscode/
