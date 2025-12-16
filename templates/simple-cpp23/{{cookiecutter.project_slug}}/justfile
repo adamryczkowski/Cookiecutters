@@ -39,8 +39,27 @@ test-one compiler="gcc" build_type="debug": (build compiler build_type)
 # Full matrix: GCC/Clang x Debug/Release
 test: (test-one "gcc" "debug") (test-one "gcc" "release") (test-one "llvm" "debug") (test-one "llvm" "release")
 
-# Validate via pre-commit (runs formatting/linters and matrix check)
-validate: install-hooks build-matrix
+# Run formatting hooks (fixers that modify files)
+format: install-hooks
+    #!/usr/bin/env bash
+    export PATH="${HOME}/.local/bin:${PATH}"
+    echo "==> Running formatting hooks"
+    pre-commit run end-of-file-fixer --all-files || true
+    pre-commit run trailing-whitespace --all-files || true
+    pre-commit run mixed-line-ending --all-files || true
+    pre-commit run fix-byte-order-marker --all-files || true
+    pre-commit run yamlfix --all-files || true
+    pre-commit run beautysh --all-files || true
+    pre-commit run format-justfiles --all-files || true
+    pre-commit run cmake-format --all-files || true
+    pre-commit run clang-format --all-files || true
+    pre-commit run dockerfmt --all-files || true
+    pre-commit run codespell --all-files || true
+    pre-commit run typos --all-files || true
+    pre-commit run tidy-gitignore --all-files || true
+
+# Validate via pre-commit (runs format first, then all hooks and matrix check)
+validate: format build-matrix
     #!/usr/bin/env bash
     export PATH="${HOME}/.local/bin:${PATH}"
     pre-commit run --all-files --hook-stage pre-commit

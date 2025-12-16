@@ -22,10 +22,24 @@ help:
 # - Optionally install pre-commit hooks (if config present and repo is a git repo)
 setup: ensure-tools bundle-install install-hooks
 
+# Run formatting hooks (fixers that modify files)
+format:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    if command -v pre-commit >/dev/null 2>&1 && [ -f ".pre-commit-config.yaml" ]; then
+      echo "==> Running formatting hooks"
+      pre-commit run end-of-file-fixer --all-files || true
+      pre-commit run trailing-whitespace --all-files || true
+      pre-commit run mixed-line-ending --all-files || true
+    else
+      echo "pre-commit not available or no .pre-commit-config.yaml; skipping format" >&2
+    fi
+
 # Validate project:
+# - Run format first
 # - Run pre-commit on all files (if installed & config present)
 # - Build HTML and PDF to ensure both outputs compile
-validate:
+validate: format
     #!/usr/bin/env bash
     set -euo pipefail
     if command -v pre-commit >/dev/null 2>&1 && [ -f ".pre-commit-config.yaml" ]; then
@@ -61,6 +75,12 @@ build-pdf:
 
 # Build both HTML and PDF (PDF is mandatory/default)
 build: build-pdf build-html
+
+# Test: verify the documentation builds successfully
+test: build
+    #!/usr/bin/env bash
+    set -euo pipefail
+    echo "Documentation build test passed."
 
 # Serve HTML output locally (offline)
 serve:

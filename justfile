@@ -210,6 +210,9 @@ apply-the-template template_name project_path:
       exit 4
     fi
     mkdir -p "$parent"
+    # Resolve parent to real path to handle symlinks correctly
+    parent="$(realpath "$parent")"
+    dest="$parent/$target_basename"
     # Prepare config file with defaults from git config (author info only)
     # Template-specific values are passed as command-line arguments to skip prompts
     git_name="$(git config --global user.name 2>/dev/null || true)"
@@ -400,35 +403,23 @@ _precommit_bootstrap:
     # Ensure environments exist to avoid first-run latency during validation
     pre-commit install --install-hooks >/dev/null 2>&1 || true
 
-# Run pre-commit on all files with retry (to account for fixers)
-[private]
-_precommit_all: _precommit_bootstrap
+# Run formatting hooks (fixers that modify files)
+format: _precommit_bootstrap
     #!/usr/bin/env bash
     set -euo pipefail
-    if pre-commit run --all-files; then
-      :
-    else
-      echo "Initial pre-commit run failed, retrying after potential fixes..." >&2
-      pre-commit run --all-files
-    fi
+    export PATH="${HOME}/.local/bin:${PATH}"
+    echo "==> Running formatting hooks"
+    pre-commit run end-of-file-fixer --all-files || true
+    pre-commit run trailing-whitespace --all-files || true
+    pre-commit run yamlfix --all-files || true
+    pre-commit run format-justfiles --all-files || true
 
-# Run pre-commit on a ref range with retry
-[private]
-_precommit_range base_ref head_ref: _precommit_bootstrap
+# Validate all files with pre-commit (runs format first, then all hooks once)
+validate: format
     #!/usr/bin/env bash
     set -euo pipefail
-    if pre-commit run --from-ref "{{ base_ref }}" --to-ref "{{ head_ref }}"; then
-      :
-    else
-      echo "Initial pre-commit run (range) failed, retrying after potential fixes..." >&2
-      pre-commit run --from-ref "{{ base_ref }}" --to-ref "{{ head_ref }}"
-    fi
-
-# # Validate all files with pre-commit (runs fixers and re-runs if needed)
-validate:
-    #!/usr/bin/env bash
-    set -euo pipefail
-    just _precommit_all
+    export PATH="${HOME}/.local/bin:${PATH}"
+    pre-commit run --all-files
 
 # Update pre-commit hook revisions to latest for this repository
 update-pre-commit:
@@ -443,9 +434,10 @@ update-pre-commit:
 ##   just validate-changes base=origin/main
 
 # #   just validate-changes base=origin/main head=HEAD
-validate-changes base='origin/HEAD' head='HEAD':
+validate-changes base='origin/HEAD' head='HEAD': format
     #!/usr/bin/env bash
     set -euo pipefail
+    export PATH="${HOME}/.local/bin:${PATH}"
     base_ref="{{ base }}"
     head_ref="{{ head }}"
 
@@ -461,5 +453,5 @@ validate-changes base='origin/HEAD' head='HEAD':
       fi
     fi
 
-    # Delegate to private range runner
-    just _precommit_range base_ref="$base_ref" head_ref="$head_ref"
+    # Run pre-commit on the changed files (once, after format)
+    pre-commit run --from-ref "$base_ref" --to-ref "$head_ref"

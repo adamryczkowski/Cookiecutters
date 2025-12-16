@@ -8,7 +8,7 @@ from pathlib import Path
 from typing import Iterable, List, Tuple
 
 
-REQUIRED_RECIPES = ("setup", "validate", "update-pre-commit")
+REQUIRED_RECIPES = ("setup", "format", "validate", "update-pre-commit")
 
 
 @dataclass(frozen=True)

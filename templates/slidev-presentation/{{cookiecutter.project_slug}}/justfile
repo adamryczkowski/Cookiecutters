@@ -84,8 +84,8 @@ test:
     fi
     echo "Smoke test passed."
 
-# Validate: run pre-commit on all files (node-based checks via pnpm)
-validate:
+# Run formatting hooks (fixers that modify files)
+format:
     #!/usr/bin/env bash
     set -euo pipefail
 
@@ -94,23 +94,12 @@ validate:
       echo "mise is required to provision Node and pnpm. Please install mise and re-run." >&2
       exit 1
     fi
-    # Guard against PROMPT_COMMAND being unset under 'set -u' when evaluating activation code
     set +u
     eval "$(mise activate bash)"
     set -u
     mise trust -a || true
     mise plugins install -a || true
     mise install
-
-    # Assert Node and pnpm present
-    if ! command -v node >/dev/null 2>&1; then
-      echo "Node.js missing; cannot run node-based validation hooks." >&2
-      exit 1
-    fi
-    if ! command -v pnpm >/dev/null 2>&1; then
-      echo "pnpm missing; cannot run node-based validation hooks." >&2
-      exit 1
-    fi
 
     # Ensure Node deps for local hooks (prettier/markdownlint)
     if [ ! -d node_modules ]; then
@@ -125,6 +114,34 @@ validate:
         python3 -m pip install --user pre-commit || true
         export PATH="$HOME/.local/bin:${PATH}"
       fi
+    fi
+
+    if [ -f .pre-commit-config.yaml ]; then
+      echo "==> Running formatting hooks"
+      pre-commit run end-of-file-fixer --all-files || true
+      pre-commit run trailing-whitespace --all-files || true
+      pre-commit run mixed-line-ending --all-files || true
+      pre-commit run prettier --all-files || true
+    fi
+    echo "Format complete."
+
+# Validate: run pre-commit on all files (runs format first)
+validate: format
+    #!/usr/bin/env bash
+    set -euo pipefail
+
+    # Require mise and activate (ensure node/pnpm)
+    if ! command -v mise >/dev/null 2>&1; then
+      echo "mise is required to provision Node and pnpm. Please install mise and re-run." >&2
+      exit 1
+    fi
+    set +u
+    eval "$(mise activate bash)"
+    set -u
+
+    # Ensure pre-commit is available
+    if ! command -v pre-commit >/dev/null 2>&1; then
+      export PATH="$HOME/.local/bin:${PATH}"
     fi
 
     if [ -f .pre-commit-config.yaml ]; then
