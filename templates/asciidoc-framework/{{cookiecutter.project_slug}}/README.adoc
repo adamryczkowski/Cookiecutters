@@ -1,0 +1,148 @@
+= {{ cookiecutter.project_title }}
+:description: {{ cookiecutter.project_description }}
+:author: {{ cookiecutter.author_name }}
+:email: {{ cookiecutter.author_email }}
+
+== Overview
+
+AsciiDoc documentation project scaffolded by Cookiecutter.
+
+Key features:
+- Offline builds to HTML and PDF (no third-party services)
+- Offline diagrams via asciidoctor-diagram (Graphviz/PlantUML locally)
+- Isolated Ruby gems under vendor/bundle (via Bundler)
+- Reproducible toolchain managed with mise
+- Simple just-based workflows that delegate heavy logic to scripts/
+
+Outputs:
+- HTML: build/html/index.html
+- PDF: build/pdf/index.pdf
+
+== Requirements
+
+Recommended provisioning is via mise.
+
+Runtimes:
+- Ruby (pinned in mise.toml; default 3.3)
+- Java (needed for some diagram processors like PlantUML; default 21)
+- Graphviz (dot binary; used by Graphviz and PlantUML backends)
+
+Optional tools:
+- pre-commit (for linting/formatting hooks)
+- entr (for watch/rebuild loop)
+- fd or find (file discovery for watch)
+
+== Quick Start
+
+. Ensure mise is installed and on PATH.
+. Install toolchain and gems:
++
+----
+just setup
+----
+. Build both PDF and HTML:
++
+----
+just build
+----
+. Serve HTML locally (http://127.0.0.1:8000):
++
+----
+just serve
+----
+. Rebuild on changes (requires entr):
++
+----
+just watch
+----
+
+== Common tasks
+
+- Install toolchain and gems:
++
+----
+just setup
+----
+- Build HTML only:
++
+----
+just build-html
+----
+- Build PDF only:
++
+----
+just build-pdf
+----
+- Validate (pre-commit on all files, then build):
++
+----
+just validate
+----
+- Lint (pre-commit if configured, otherwise best-effort typos/codespell):
++
+----
+just lint
+----
+- Clean build artifacts:
++
+----
+just clean
+----
+- Deep clean (also removes vendor/bundle):
++
+----
+just clean-deep
+----
+
+== Project structure
+
+----
+.
+├─ docs/
+│  ├─ index.adoc               # Main entrypoint
+│  ├─ includes/
+│  │  ├─ attributes.adoc       # Centralized attributes (icons, stem, pdf theme, etc.)
+│  │  └─ partials/             # Reusable fragments
+│  └─ images/                  # Images used by docs
+├─ scripts/
+│  ├─ setup.sh                 # Activate mise; bundler install into vendor/bundle
+│  ├─ build-html.sh            # Build HTML (asciidoctor + asciidoctor-diagram)
+│  ├─ build-pdf.sh             # Build PDF (asciidoctor-pdf + asciidoctor-diagram)
+│  ├─ serve.sh                 # Serve build/html locally (offline)
+│  ├─ watch.sh                 # Watch and rebuild on changes
+│  ├─ lint.sh                  # Run pre-commit or typos/codespell
+│  └─ check.sh                 # Lint then build both outputs
+├─ mise.toml                   # Tool versions (Ruby, Java, etc.)
+├─ Gemfile                     # asciidoctor, asciidoctor-pdf, asciidoctor-diagram, rouge
+├─ justfile                    # High-level developer tasks
+├─ .editorconfig               # Editor defaults
+├─ .gitignore                  # Ignores build artifacts and local bundle
+└─ (optional) .pre-commit-config.yaml
+----
+
+== Diagrams (offline)
+
+This template uses asciidoctor-diagram. For Graphviz DOT or PlantUML diagrams, ensure:
+- graphviz (dot) is installed and on PATH
+- java is installed for PlantUML
+
+You can set a custom dot path in docs/includes/attributes.adoc:
+----
+:graphvizdot: /usr/bin/dot
+----
+
+== Math (STEM)
+
+STEM rendering can be enabled via the cookiecutter option enable_math. When enabled, :stem: is set in attributes.adoc and the docs can use [stem] blocks or pass-through math.
+
+== Notes
+
+- Bundler isolation: gems install under vendor/bundle and are invoked via bundle exec by scripts.
+- No third-party services (such as Kroki) are used; all diagram rendering is offline.
+- PDF theme defaults to Asciidoctor PDF's default-with-fallback-font. Customize later as needed.
+
+== Next steps
+
+- Edit docs/index.adoc and add more pages.
+- Keep attributes centralized in docs/includes/attributes.adoc.
+- Use just watch for an efficient edit-build loop.

@@ -1,0 +1,41 @@
+# Pre-commit configuration for {{ cookiecutter.project_title }}
+# Baseline, conservative hooks aligned with other templates.
+# Note: Additional tooling (codespell, shellcheck, shfmt, typos) can be added later.
+# Run: pre-commit install --install-hooks
+# Validate: pre-commit run --all-files
+
+repos:
+  - repo: https://github.com/pre-commit/pre-commit-hooks
+    rev: v4.6.0
+    hooks:
+      - id: check-yaml
+      - id: end-of-file-fixer
+      - id: trailing-whitespace
+      - id: mixed-line-ending
+      - id: check-merge-conflict
+      - id: check-added-large-files
+      - id: check-case-conflict
+      - id: check-executables-have-shebangs
+        exclude: ^vendor/bundle/|^build/|^dist/
+
+# Example: add codespell if desired (research recommended before enabling)
+#  - repo: https://github.com/codespell-project/codespell
+#    rev: v2.3.0
+#    hooks:
+#      - id: codespell
+#        args:
+#          - -I
+#          - codespell_exceptions.txt
+#        exclude: ^vendor/bundle/|^build/|^dist/
+
+# Example: add shellcheck/shfmt (research recommended before enabling)
+#  - repo: https://github.com/shellcheck-py/shellcheck-py
+#    rev: v0.10.0.1
+#    hooks:
+#      - id: shellcheck
+#        files: ^scripts/.*\.sh$
+#  - repo: https://github.com/scop/pre-commit-shfmt
+#    rev: v3.10.0-1
+#    hooks:
+#      - id: shfmt
+#        args: ["-i", "2", "-ci"]

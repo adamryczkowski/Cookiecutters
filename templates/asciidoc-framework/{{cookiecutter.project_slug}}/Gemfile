@@ -1,0 +1,18 @@
+# Gemfile for {{ cookiecutter.project_title }} (AsciiDoc docs)
+# Offline diagrams via asciidoctor-diagram; PDF via asciidoctor-pdf.
+# Gems are installed to vendor/bundle via Bundler local config (see .bundle/config).
+# Source documentation:
+# - Asciidoctor PDF: https://docs.asciidoctor.org/pdf-converter/latest/install/
+# - Asciidoctor Diagram: https://github.com/asciidoctor/asciidoctor-diagram
+
+source "https://rubygems.org"
+
+gem "asciidoctor", "~> 2.0"
+gem "asciidoctor-pdf", "~> 2.3"
+gem "asciidoctor-diagram", "~> 2.2"
+gem "rouge", "~> 4.0"
+
+# For STEM/math, Asciidoctor PDF supports STEM but advanced rendering may require extra gems/tools.
+# We enable the 'stem' attribute by default in docs/includes/attributes.adoc.
+# If you need more robust math rendering, consider gems such as:
+# gem "asciidoctor-mathematical"

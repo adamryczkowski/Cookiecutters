@@ -1,0 +1,35 @@
+= Docs Guide
+:toc: left
+
+This directory contains the AsciiDoc sources for {{ cookiecutter.project_title }}.
+
+== Layout
+
+- index.adoc — main entrypoint; builds to:
+  - HTML: build/html/index.html
+  - PDF:  build/pdf/index.pdf
+- includes/attributes.adoc — centralized attributes shared across pages
+- includes/partials/ — reusable content fragments
+- images/ — images used by the documentation
+
+== Authoring tips
+
+- Keep global defaults in includes/attributes.adoc (icons, source-highlighter, toc, sectnums, stem).
+- Use xrefs to link between pages: xref:chapter1.adoc[Chapter 1].
+- Place diagrams inline using AsciiDoc blocks (Graphviz/PlantUML/etc.); rendering is offline via asciidoctor-diagram.
+
+== Building
+
+- Install toolchains and gems: just setup
+- Build PDF and HTML: just build
+- HTML only: just build-html
+- PDF only: just build-pdf
+- Serve HTML locally: just serve
+- Watch and rebuild on changes: just watch (requires entr)
+
+== Notes
+
+- Diagrams are rendered offline (no 3rd-party services). Ensure local binaries are available when needed:
+  - graphviz (dot) for Graphviz/PlantUML integrations
+  - java for PlantUML/ditaa processors
+- Gems are installed to vendor/bundle and invoked via bundle exec by scripts.

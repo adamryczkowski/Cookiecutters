@@ -1,0 +1,23 @@
+# Mise tool versions for {{ cookiecutter.project_title }}
+# Docs: https://mise.jdx.dev/
+# This project builds AsciiDoc to HTML and PDF offline, with diagrams rendered locally.
+
+[tools]
+# Ruby runtime for Asciidoctor toolchain
+ruby = "3.3"
+
+# Java is needed by some asciidoctor-diagram processors (e.g., PlantUML, ditaa)
+java = "21"
+
+# Graphviz provides the `dot` binary used by PlantUML and Graphviz diagrams.
+# Managed via mise to ensure 'dot' is on PATH.
+graphviz = "latest"
+# PlantUML CLI (requires Java); prefer executable to avoid fragile jar reflection issues
+plantuml = "latest"
+
+# Optional developer tooling via pipx (managed by mise)
+# "pipx:pre-commit" = "latest"
+
+[env]
+# Ensure user-local gems from Bundler are isolated under vendor/bundle
+BUNDLE_PATH = "vendor/bundle"

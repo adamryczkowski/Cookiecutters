@@ -1,0 +1,16 @@
+# Typos configuration for {{ cookiecutter.project_title }}
+# Minimal, conservative defaults; excludes build artifacts and third-party content.
+
+[files]
+extend-exclude = [
+  "vendor/bundle/**",
+  "build/**",
+  "dist/**",
+  ".asciidoctor/**",
+  ".cache/**"
+]
+
+# Note: typos uses built-in dictionaries; language selection is typically automatic.
+# Keep this file minimal; extend as needed for project-specific words using:
+# [default.extend-words]
+#   SomeWord = "SomeWord"

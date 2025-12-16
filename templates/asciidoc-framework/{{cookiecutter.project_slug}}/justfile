@@ -1,0 +1,170 @@
+{% raw %}
+# justfile for {{ cookiecutter.project_title }} (AsciiDoc docs)
+# See docs: https://just.systems/man/en
+
+set shell := ["bash", "-eu", "-o", "pipefail", "-c"]
+set dotenv-load := true
+
+# Default: list available recipes
+default: help
+
+[private]
+help:
+    just --list
+
+# ---------------------------------------
+# Public recipes (aligned semantics)
+# ---------------------------------------
+
+# Setup dev environment:
+# - Provision runtimes via mise
+# - Configure Bundler to use vendor/bundle and install gems
+# - Optionally install pre-commit hooks (if config present and repo is a git repo)
+setup: ensure-tools bundle-install install-hooks
+
+# Validate project:
+# - Run pre-commit on all files (if installed & config present)
+# - Build HTML and PDF to ensure both outputs compile
+validate:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    if command -v pre-commit >/dev/null 2>&1 && [ -f ".pre-commit-config.yaml" ]; then
+      pre-commit run --all-files --hook-stage pre-commit
+      pre-commit run --all-files --hook-stage pre-push || true
+    else
+      echo "pre-commit not available or no .pre-commit-config.yaml; skipping hook runs" >&2
+    fi
+    just build
+
+# Update pre-commit hooks to latest versions
+update-pre-commit:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    if command -v pre-commit >/dev/null 2>&1; then
+      pre-commit autoupdate
+    else
+      echo "pre-commit not found; run 'just setup' first" >&2
+      exit 1
+    fi
+
+# Build HTML documentation (outputs to build/html)
+build-html:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    bash ./scripts/build-html.sh
+
+# Build PDF documentation (outputs to build/pdf)
+build-pdf:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    bash ./scripts/build-pdf.sh
+
+# Build both HTML and PDF (PDF is mandatory/default)
+build: build-pdf build-html
+
+# Serve HTML output locally (offline)
+serve:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    bash ./scripts/serve.sh
+
+# Watch sources and rebuild on changes (requires 'entr')
+watch:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    bash ./scripts/watch.sh
+
+# Lint sources (lightweight; relies on pre-commit config if present)
+lint:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    bash ./scripts/lint.sh
+
+# Comprehensive check: lint + build both formats
+check:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    bash ./scripts/check.sh
+
+# Clean build artifacts and caches (keeps vendor/bundle)
+clean:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    rm -rf build .asciidoctor .cache 2>/dev/null || true
+
+# Deep clean (also removes Bundler install dir)
+clean-deep: clean
+    #!/usr/bin/env bash
+    set -euo pipefail
+    rm -rf vendor/bundle 2>/dev/null || true
+
+# ---------------------------------------
+# Private helpers
+# ---------------------------------------
+
+[private]
+ensure-tools:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    # Avoid unbound PROMPT_COMMAND under 'set -u' in some environments
+    PROMPT_COMMAND="${PROMPT_COMMAND-}"
+    # Activate mise if available and install declared tools
+    if command -v mise >/dev/null 2>&1; then
+      eval "$(mise activate bash)"
+      # Trust local mise config to avoid interactive prompt/errors
+      mise trust -y . || true
+      mise plugins install -a || true
+      mise install || true
+    else
+      echo "mise not found; ensure it is installed to provision toolchain." >&2
+    fi
+    # Ensure pre-commit available for optional hooks management
+    export PATH="$HOME/.local/bin:${PATH}"
+    if ! command -v pre-commit >/dev/null 2>&1; then
+      if command -v pipx >/dev/null 2>&1; then
+        pipx install pre-commit || true
+      else
+        echo "pipx not found; pre-commit will not be installed automatically." >&2
+      fi
+    fi
+
+[private]
+bundle-install:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    # Avoid unbound PROMPT_COMMAND under 'set -u' in some environments
+    PROMPT_COMMAND="${PROMPT_COMMAND-}"
+    # Ensure mise toolchain is active and trusted for this directory
+    if command -v mise >/dev/null 2>&1; then
+      eval "$(mise activate bash)"
+      mise trust -y . || true
+    fi
+
+    # Install bundler if missing (prefer user install to avoid system dirs)
+    if ! command -v bundle >/dev/null 2>&1; then
+      echo "Installing bundler gem (user-local) ..."
+      if ! gem install --user-install bundler; then
+        # Fallback (mise ruby typically writes under user dir already)
+        gem install bundler
+      fi
+      # Ensure Gem.bindir is on PATH for this shell
+      if command -v ruby >/dev/null 2>&1; then
+        BINDIR="$(ruby -e 'require %q[rubygems]; print Gem.bindir' 2>/dev/null || true)"
+        [ -n "${BINDIR:-}" ] && export PATH="${BINDIR}:${PATH}"
+      fi
+    fi
+
+    # Use Bundler with a project-local vendor path
+    bundle config set --local path 'vendor/bundle'
+    bundle install
+
+[private]
+install-hooks:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    if [ -d .git ] && command -v pre-commit >/dev/null 2>&1 && [ -f ".pre-commit-config.yaml" ]; then
+      pre-commit install --install-hooks || true
+    else
+      echo "Skipping hook installation (missing .git, pre-commit, or config)" >&2
+    fi
+{% endraw %}

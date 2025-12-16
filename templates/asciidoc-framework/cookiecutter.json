@@ -1,0 +1,19 @@
+{
+  "project_title": "AsciiDoc Docs",
+  "project_slug": "{{ cookiecutter.project_title|lower|replace(' ', '-')|replace('_', '-') }}",
+  "project_description": "Documentation site generated with AsciiDoc (Asciidoctor)",
+  "author_name": "Your Name",
+  "author_email": "you@example.com",
+  "language": "en",
+  "enable_diagrams": "y",
+  "enable_math": "y",
+  "license": [
+    "MIT",
+    "Apache-2.0",
+    "BSD-3-Clause",
+    "Proprietary",
+    "None"
+  ],
+  "initialize_precommit": "n",
+  "typos_language": "en"
+}

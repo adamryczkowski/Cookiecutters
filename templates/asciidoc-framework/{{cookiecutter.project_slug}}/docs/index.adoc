@@ -1,0 +1,91 @@
+= {{ cookiecutter.project_title }}
+:description: {{ cookiecutter.project_description }}
+:author: {{ cookiecutter.author_name }}
+:email: {{ cookiecutter.author_email }}
+:revnumber: 0.1.0
+:revdate: {localdate}
+:toc: left
+:sectnums:
+:icons: font
+:source-highlighter: rouge
+ifdef::backend-pdf[:pdf-theme: default-with-fallback-font]
+
+include::includes/attributes.adoc[]
+
+== Overview
+
+This is the main entrypoint for the documentation. The project is scaffolded to build both:
+- HTML: build/html/index.html
+- PDF:  build/pdf/index.pdf
+
+Build using:
+- just build         (PDF + HTML)
+- just build-pdf
+- just build-html
+- just serve         (serves build/html)
+
+== Getting Started
+
+- Write content in AsciiDoc under docs/.
+- Reuse partials under docs/includes/partials/.
+- Place images under docs/images/.
+
+Example inline code: `printf("hello\n");`
+
+== Example Blocks
+
+=== NOTE
+
+[NOTE]
+====
+AsciiDoc supports admonitions like NOTE, TIP, IMPORTANT, WARNING, and CAUTION.
+====
+
+=== Source code
+
+[source,python]
+----
+def hello(name: str) -> None:
+    print(f"hello {name}")
+----
+
+=== Math (STEM)
+
+{% raw %}{% if cookiecutter.enable_math == 'y' %}{% endraw %}
+:stem:
+
+[stem]
+++++
+sqrt(2) = 1.4142
+++++
+{% raw %}{% endif %}{% endraw %}
+
+=== Diagram (offline via asciidoctor-diagram)
+
+The following example uses Graphviz DOT. Ensure Graphviz is available locally (e.g., via mise or OS package).
+
+[plantuml, target="sequence-example", format=svg]
+----
+@startuml
+Alice -> Bob: Authentication Request
+Bob --> Alice: Authentication Response
+@enduml
+----
+
+[graphviz, target="graph-example", format=svg]
+----
+digraph G {
+  rankdir=LR;
+  a -> b -> c;
+  a -> c;
+}
+----
+
+== Next Steps
+
+- Edit this index.adoc and add more pages alongside it (e.g., docs/chapter1.adoc).
+- Reference additional pages using xrefs:
+
+xref:chapter1.adoc[Chapter 1]
+
+- Run just watch to rebuild on changes (requires entr).

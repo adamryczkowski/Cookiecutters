@@ -1,0 +1,32 @@
+//// Centralized AsciiDoc attributes for {{ cookiecutter.project_title }} ////
+
+// Document defaults
+:doctype: article
+:experimental:
+:icons: font
+:sectanchors:
+:sectnums:
+:source-highlighter: rouge
+
+// Project metadata (override in documents if needed)
+:revnumber: 0.1.0
+:revdate: {localdate}
+
+// Images and includes
+:imagesdir: images
+
+// PDF defaults (safe, built-in theme)
+ifdef::backend-pdf[:pdf-theme: default-with-fallback-font]
+
+// STEM / math
+{% raw %}{% if cookiecutter.enable_math == 'y' %}{% endraw %}
+:stem:
+{% raw %}{% endif %}{% endraw %}
+
+// Diagram configuration (offline via asciidoctor-diagram)
+// The build scripts set a cache dir via CLI: -a diagram-cachedir=.asciidoctor/diagram-cache
+// If Graphviz 'dot' is not on PATH, set its absolute path below, e.g.:
+// :graphvizdot: /usr/bin/dot
+
+// Common UI
+:toc: left
