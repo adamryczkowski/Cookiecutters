@@ -29,5 +29,13 @@ Thumbs.db
 *.pptx
 *.png
 
+# Spack environment (local, not committed)
+.spack-env/
+spack.lock
+.spack-activate.sh
+
+# Machine-specific configuration
+.project-config
+
 # Misc
 *.tmp

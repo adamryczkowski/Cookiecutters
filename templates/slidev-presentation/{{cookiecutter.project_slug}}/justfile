@@ -1,4 +1,3 @@
-{% raw %}
 # Strict shell for all recipes
 set shell := ["bash", "-euo", "pipefail", "-c"]
 
@@ -8,41 +7,76 @@ help:
     just --list
 
 # Setup development environment
-# - Activates and installs tools via mise if available (node, pnpm)
-# - Ensures Node deps (pnpm)
+# - Bootstraps Spack and installs Node.js if needed
+# - Ensures Node deps (npm/pnpm)
 # - Ensures pre-commit is available and hooks installed (if config exists)
-setup:
+setup: install-deps install-hooks
     #!/usr/bin/env bash
     set -euo pipefail
     echo "== Slidev presentation scaffold =="
     echo "Project: ${PWD##*/}"
     echo
+    echo "Recommended steps:"
+    echo "  1) Start dev server:"
+    echo "       npx pnpm dev"
+    echo "  2) Build/export:"
+    echo "       npx pnpm build | npx pnpm export"
+    echo
+    echo "Setup complete."
 
-    # Require mise and provision tools (Node.js and pnpm)
-    if ! command -v mise >/dev/null 2>&1; then
-      echo "mise is required to provision Node and pnpm. Please install mise and re-run." >&2
+# Install dependencies (Spack for Node.js, npm packages)
+install-deps:
+    #!/usr/bin/env bash
+    set -euo pipefail
+
+    # Load machine-specific configuration if present
+    NODE_PATH=""
+    USE_SPACK=""
+    if [ -f ".project-config" ]; then
+      source ./.project-config
+    fi
+
+    # Bootstrap Spack if needed
+    # CRITICAL: Check USE_SPACK first, THEN check if spack command exists
+    # This ensures spack-ensure.sh runs even when Spack isn't installed yet
+    if [ -f "spack.yaml" ]; then
+      if [ "$USE_SPACK" = "true" ] || command -v spack >/dev/null 2>&1; then
+        bash ./scripts/spack-ensure.sh
+        if [ -f ".spack-activate.sh" ]; then
+          source ./.spack-activate.sh
+        fi
+      fi
+    fi
+
+    # Determine which Node.js to use
+    # Priority: NODE_PATH from config > Spack view Node > system Node
+    if [ -n "$NODE_PATH" ] && [ -x "$NODE_PATH" ]; then
+      NODE_BIN="$NODE_PATH"
+    elif [ -x ".spack-env/view/bin/node" ]; then
+      NODE_BIN=".spack-env/view/bin/node"
+      export PATH="$(pwd)/.spack-env/view/bin:$PATH"
+    elif command -v node >/dev/null 2>&1; then
+      NODE_BIN="$(command -v node)"
+    else
+      echo "Node.js is not available. Please install Node.js >= 18 or run 'just setup' with Spack." >&2
       exit 1
     fi
-    # Guard against PROMPT_COMMAND being unset under 'set -u' when evaluating activation code
-    set +u
-    eval "$(mise activate bash)"
-    set -u
-    mise trust -a || true
-    mise plugins install -a || true
-    mise install
 
-    # Verify Node and pnpm are available (installed via mise)
-    if ! command -v node >/dev/null 2>&1; then
-      echo "Node.js is not available after 'mise install'. Check mise.toml (node) and retry." >&2
-      exit 1
-    fi
+    echo "Using Node.js: $NODE_BIN ($(${NODE_BIN} --version))"
+
+    # Install pnpm if not available
     if ! command -v pnpm >/dev/null 2>&1; then
-      echo "pnpm is not available after 'mise install'. Check mise.toml (pnpm) and retry." >&2
-      exit 1
+      echo "Installing pnpm via npm..."
+      npm install -g pnpm
     fi
 
     # Install Node dependencies
     pnpm install --frozen-lockfile=false --silent
+
+# Install pre-commit hooks
+install-hooks:
+    #!/usr/bin/env bash
+    set -euo pipefail
 
     # Ensure pre-commit is available
     if ! command -v pre-commit >/dev/null 2>&1; then
@@ -58,14 +92,6 @@ setup:
     if [ -f .pre-commit-config.yaml ]; then
       pre-commit install --install-hooks || true
     fi
-
-    echo "Recommended steps:"
-    echo "  1) Start dev server:"
-    echo "       pnpm dev"
-    echo "  2) Build/export:"
-    echo "       pnpm build | pnpm export"
-    echo
-    echo "Setup complete."
 
 # Basic smoke tests only (no network). Ensures key files are present.
 test:
@@ -85,35 +111,18 @@ test:
     echo "Smoke test passed."
 
 # Run formatting hooks (fixers that modify files)
-format:
+format: install-hooks
     #!/usr/bin/env bash
     set -euo pipefail
 
-    # Require mise and activate (ensure node/pnpm)
-    if ! command -v mise >/dev/null 2>&1; then
-      echo "mise is required to provision Node and pnpm. Please install mise and re-run." >&2
-      exit 1
+    # Activate Spack environment if available
+    if [ -f ".spack-activate.sh" ]; then
+      source ./.spack-activate.sh
     fi
-    set +u
-    eval "$(mise activate bash)"
-    set -u
-    mise trust -a || true
-    mise plugins install -a || true
-    mise install
 
     # Ensure Node deps for local hooks (prettier/markdownlint)
     if [ ! -d node_modules ]; then
       pnpm install --frozen-lockfile=false --silent
-    fi
-
-    # Ensure pre-commit is available
-    if ! command -v pre-commit >/dev/null 2>&1; then
-      if command -v pipx >/dev/null 2>&1; then
-        pipx install pre-commit || true
-      else
-        python3 -m pip install --user pre-commit || true
-        export PATH="$HOME/.local/bin:${PATH}"
-      fi
     fi
 
     if [ -f .pre-commit-config.yaml ]; then
@@ -130,14 +139,10 @@ validate: format
     #!/usr/bin/env bash
     set -euo pipefail
 
-    # Require mise and activate (ensure node/pnpm)
-    if ! command -v mise >/dev/null 2>&1; then
-      echo "mise is required to provision Node and pnpm. Please install mise and re-run." >&2
-      exit 1
+    # Activate Spack environment if available
+    if [ -f ".spack-activate.sh" ]; then
+      source ./.spack-activate.sh
     fi
-    set +u
-    eval "$(mise activate bash)"
-    set -u
 
     # Ensure pre-commit is available
     if ! command -v pre-commit >/dev/null 2>&1; then
@@ -161,4 +166,3 @@ update-pre-commit:
     else
       echo "pre-commit not configured; nothing to update."
     fi
-{% endraw %}

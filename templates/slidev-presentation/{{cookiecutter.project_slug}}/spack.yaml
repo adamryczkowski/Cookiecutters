@@ -1,0 +1,10 @@
+---
+# Spack environment for {{ cookiecutter.project_name }}
+# Node.js for Slidev presentation development
+spack:
+  specs:
+    - node-js@{{ cookiecutter._node_version }}
+  view: true
+  concretizer:
+    unify: when_possible
+    reuse: true
