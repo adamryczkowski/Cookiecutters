@@ -56,12 +56,15 @@ install-deps: install-poetry
       # shellcheck disable=SC1091
       source ./.project-config
     fi
-    # If Spack is available and spack.yaml exists, ensure env and activate it for this recipe
-    if command -v spack >/dev/null 2>&1 && [ -f "spack.yaml" ]; then
-      bash ./scripts/spack-ensure.sh
-      if [ -f ".spack-activate.sh" ]; then
-        # shellcheck disable=SC1091
-        source ./.spack-activate.sh
+    # If USE_SPACK is set or Spack is available, and spack.yaml exists, ensure env and activate it
+    # Note: spack-ensure.sh will install Spack if it's not present, so we check USE_SPACK first
+    if [ -f "spack.yaml" ]; then
+      if [ "$USE_SPACK" = "true" ] || command -v spack >/dev/null 2>&1; then
+        bash ./scripts/spack-ensure.sh
+        if [ -f ".spack-activate.sh" ]; then
+          # shellcheck disable=SC1091
+          source ./.spack-activate.sh
+        fi
       fi
     fi
     # Deactivate any foreign venv to avoid confusion with Poetry's .venv
