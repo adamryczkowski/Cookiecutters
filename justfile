@@ -17,8 +17,12 @@ help:
 # Setup: ensure tools (pipx, cookiecutter, pre-commit) and install pre-commit hooks
 setup: ensure-tools install-hooks
 
+# Spack installation directory
+
+spack_dir := env_var("HOME") / ".local/share/spack"
+
 [private]
-ensure-tools:
+ensure-tools: ensure-spack
     #!/usr/bin/env bash
     set -euo pipefail
     export PATH="${HOME}/.local/bin:${PATH}"
@@ -62,6 +66,66 @@ ensure-tools:
         exit 1
       fi
     fi
+
+# Ensure Spack is installed to ~/.local/share/spack
+[private]
+ensure-spack:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    SPACK_DIR="{{ spack_dir }}"
+
+    if [ -d "$SPACK_DIR" ] && [ -x "$SPACK_DIR/bin/spack" ]; then
+      echo "Spack is already installed at $SPACK_DIR"
+      "$SPACK_DIR/bin/spack" --version
+    else
+      echo "Installing Spack to $SPACK_DIR..."
+      mkdir -p "$(dirname "$SPACK_DIR")"
+      git clone -c feature.manyFiles=true --depth=2 https://github.com/spack/spack.git "$SPACK_DIR"
+      echo ""
+      echo "Spack installed successfully!"
+      "$SPACK_DIR/bin/spack" --version
+      echo ""
+      echo "To use Spack in your shell, add the following to your ~/.bashrc:"
+      echo "  . $SPACK_DIR/share/spack/setup-env.sh"
+      echo ""
+    fi
+
+# Upgrade Spack to the latest version
+upgrade-spack:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    SPACK_DIR="{{ spack_dir }}"
+
+    if [ ! -d "$SPACK_DIR" ]; then
+      echo "Spack is not installed at $SPACK_DIR"
+      echo "Run 'just setup' first to install Spack."
+      exit 1
+    fi
+
+    echo "Upgrading Spack at $SPACK_DIR..."
+    cd "$SPACK_DIR"
+
+    # Check if there are local changes
+    if ! git diff --quiet; then
+      echo "WARNING: There are local changes in the Spack directory."
+      echo "These will be preserved, but may cause conflicts."
+      read -r -p "Continue? [y/N]: " response
+      if [[ ! "$response" =~ ^[Yy]$ ]]; then
+        echo "Aborted."
+        exit 1
+      fi
+    fi
+
+    # Fetch and pull the latest changes
+    git fetch --depth=2 origin
+    git pull --ff-only origin develop || {
+      echo "Fast-forward pull failed. You may need to resolve conflicts manually."
+      exit 1
+    }
+
+    echo ""
+    echo "Spack upgraded successfully!"
+    "$SPACK_DIR/bin/spack" --version
 
 [private]
 install-hooks: ensure-tools
