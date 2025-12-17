@@ -6,7 +6,6 @@ spack:
   # Root specs for this project
   specs:
     # Ruby runtime for Asciidoctor toolchain (asciidoctor, asciidoctor-pdf, asciidoctor-diagram)
-    # Using @= for exact version matching to avoid Spack picking unexpected versions
     - ruby@={{ cookiecutter._ruby_version }}
     # Java is needed by some asciidoctor-diagram processors (e.g., PlantUML, ditaa)
     - openjdk@={{ cookiecutter._openjdk_version }}
@@ -23,8 +22,40 @@ spack:
     unify: when_possible
     reuse: true
 
-  # Package requirements to avoid broken/future versions
+  # Package configuration
   packages:
     ncurses:
       # Require exactly stable 6.5 release (avoid broken "current" snapshots with future dates)
       require: '@=6.5'
+{% if cookiecutter._ruby_external_prefix %}
+    # Ruby is provided externally (not built by Spack)
+    ruby:
+      buildable: false
+      externals:
+        - spec: ruby@={{ cookiecutter._ruby_version }}
+          prefix: {{ cookiecutter._ruby_external_prefix }}
+{% endif %}
+{% if cookiecutter._openjdk_external_prefix %}
+    # OpenJDK is provided externally (not built by Spack)
+    openjdk:
+      buildable: false
+      externals:
+        - spec: openjdk@={{ cookiecutter._openjdk_version }}
+          prefix: {{ cookiecutter._openjdk_external_prefix }}
+{% endif %}
+{% if cookiecutter._graphviz_external_prefix %}
+    # Graphviz is provided externally (not built by Spack)
+    graphviz:
+      buildable: false
+      externals:
+        - spec: graphviz@={{ cookiecutter._graphviz_version }}
+          prefix: {{ cookiecutter._graphviz_external_prefix }}
+{% endif %}
+{% if cookiecutter._plantuml_external_prefix %}
+    # PlantUML is provided externally (not built by Spack)
+    plantuml:
+      buildable: false
+      externals:
+        - spec: plantuml@={{ cookiecutter._plantuml_version }}
+          prefix: {{ cookiecutter._plantuml_external_prefix }}
+{% endif %}

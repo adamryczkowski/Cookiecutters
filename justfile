@@ -704,30 +704,16 @@ apply-the-template template_name project_path:
       rest="${ruby_result#*:}"
       ruby_source="${rest%%:*}"
       ruby_version="${rest##*:}"
+      ruby_full_version="$ruby_version"
+      ruby_external_prefix=""
       
-      # For Ruby, we need a version that Spack has a checksum for
-      # If user selected a system Ruby (not from spack_repository or spack_installed),
-      # we need to find the best matching Spack version
+      # If user selected a system Ruby, register it as an external package in Spack
       if [[ "$ruby_source" == "system_path" ]] || [[ "$ruby_source" == "mise" ]]; then
-        # Get the major.minor version
-        ruby_major_minor=$(echo "$ruby_version" | grep -oE '^[0-9]+\.[0-9]+')
-        # Query Spack for safe versions and find the best match
-        spack_ruby_version=$("{{ spack_dir }}/bin/spack" versions --safe ruby 2>/dev/null | grep -E "^\s*${ruby_major_minor}\." | head -1 | tr -d ' ' || true)
-        if [[ -z "$spack_ruby_version" ]]; then
-          # No matching version in same major.minor, use the latest safe version
-          spack_ruby_version=$("{{ spack_dir }}/bin/spack" versions --safe ruby 2>/dev/null | grep -E '^\s*[0-9]+\.[0-9]+\.[0-9]+$' | head -1 | tr -d ' ' || true)
+        # Extract prefix from path (e.g., /path/to/ruby/bin/ruby -> /path/to/ruby)
+        if [[ -n "$ruby_path" ]]; then
+          ruby_external_prefix=$(dirname "$(dirname "$ruby_path")")
+          echo "Using system Ruby $ruby_version from $ruby_external_prefix"
         fi
-        if [[ -n "$spack_ruby_version" ]]; then
-          echo "Note: System Ruby $ruby_version selected, but Spack will use $spack_ruby_version (closest version with checksum)"
-          ruby_full_version="$spack_ruby_version"
-        else
-          # Fallback to a known good version
-          ruby_full_version="3.3.5"
-          echo "Note: Using Ruby $ruby_full_version (default Spack version)"
-        fi
-      else
-        # Use full version for Ruby from Spack sources
-        ruby_full_version="$ruby_version"
       fi
 
       echo ""
@@ -747,8 +733,20 @@ apply-the-template template_name project_path:
       rest="${openjdk_result#*:}"
       openjdk_source="${rest%%:*}"
       openjdk_version="${rest##*:}"
-      # Use full version for OpenJDK (e.g., 21.0.3_9) because Spack requires exact version with checksum
       openjdk_full_version="$openjdk_version"
+      openjdk_external_prefix=""
+      
+      # If user selected a system OpenJDK, register it as an external package in Spack
+      if [[ "$openjdk_source" == "system_path" ]] || [[ "$openjdk_source" == "mise" ]]; then
+        if [[ -n "$openjdk_path" ]]; then
+          openjdk_external_prefix=$(dirname "$(dirname "$openjdk_path")")
+          echo "Using system OpenJDK $openjdk_version from $openjdk_external_prefix"
+        fi
+      elif [[ "$openjdk_source" == "spack_installed" ]]; then
+        # Already installed in Spack - get the prefix
+        openjdk_external_prefix=$(dirname "$(dirname "$openjdk_path")")
+        echo "Using Spack-installed OpenJDK $openjdk_version from $openjdk_external_prefix"
+      fi
 
       echo ""
       echo "--- Graphviz Version ---"
@@ -767,8 +765,19 @@ apply-the-template template_name project_path:
       rest="${graphviz_result#*:}"
       graphviz_source="${rest%%:*}"
       graphviz_version="${rest##*:}"
-      # Use full version for Graphviz (e.g., 12.1.0) because Spack requires exact version with checksum
       graphviz_full_version="$graphviz_version"
+      graphviz_external_prefix=""
+      
+      # If user selected a system Graphviz, register it as an external package in Spack
+      if [[ "$graphviz_source" == "system_path" ]] || [[ "$graphviz_source" == "mise" ]]; then
+        if [[ -n "$graphviz_path" ]]; then
+          graphviz_external_prefix=$(dirname "$(dirname "$graphviz_path")")
+          echo "Using system Graphviz $graphviz_version from $graphviz_external_prefix"
+        fi
+      elif [[ "$graphviz_source" == "spack_installed" ]]; then
+        graphviz_external_prefix=$(dirname "$(dirname "$graphviz_path")")
+        echo "Using Spack-installed Graphviz $graphviz_version from $graphviz_external_prefix"
+      fi
 
       # PlantUML: auto-select the latest version (typically only one available)
       echo ""
@@ -788,19 +797,36 @@ apply-the-template template_name project_path:
       else
         echo "Selected PlantUML: $plantuml_version"
       fi
-      # Use full version for PlantUML
       plantuml_full_version="$plantuml_version"
+      plantuml_external_prefix=""
+      # PlantUML is typically installed via Spack, no external detection for now
 
       echo ""
       echo "=== Configuration Summary ==="
       echo "The template will use Spack to manage AsciiDoc tools."
-      echo "Spack will be installed automatically if not present."
+      echo "External tools will be registered with Spack (no rebuild)."
       echo ""
       echo "Selected configuration:"
-      echo "  - Ruby $ruby_full_version"
-      echo "  - OpenJDK $openjdk_full_version"
-      echo "  - Graphviz $graphviz_full_version"
-      echo "  - PlantUML $plantuml_full_version"
+      if [[ -n "$ruby_external_prefix" ]]; then
+        echo "  - Ruby $ruby_full_version (external: $ruby_external_prefix)"
+      else
+        echo "  - Ruby $ruby_full_version (will be installed via Spack)"
+      fi
+      if [[ -n "$openjdk_external_prefix" ]]; then
+        echo "  - OpenJDK $openjdk_full_version (external: $openjdk_external_prefix)"
+      else
+        echo "  - OpenJDK $openjdk_full_version (will be installed via Spack)"
+      fi
+      if [[ -n "$graphviz_external_prefix" ]]; then
+        echo "  - Graphviz $graphviz_full_version (external: $graphviz_external_prefix)"
+      else
+        echo "  - Graphviz $graphviz_full_version (will be installed via Spack)"
+      fi
+      if [[ -n "$plantuml_external_prefix" ]]; then
+        echo "  - PlantUML $plantuml_full_version (external: $plantuml_external_prefix)"
+      else
+        echo "  - PlantUML $plantuml_full_version (will be installed via Spack)"
+      fi
       echo ""
     fi
 
@@ -854,9 +880,13 @@ apply-the-template template_name project_path:
     fi
     if [[ "$tmpl" == *"asciidoc-framework"* ]]; then
       extra_args+=("_ruby_version=$ruby_full_version")
+      extra_args+=("_ruby_external_prefix=$ruby_external_prefix")
       extra_args+=("_openjdk_version=$openjdk_full_version")
+      extra_args+=("_openjdk_external_prefix=$openjdk_external_prefix")
       extra_args+=("_graphviz_version=$graphviz_full_version")
+      extra_args+=("_graphviz_external_prefix=$graphviz_external_prefix")
       extra_args+=("_plantuml_version=$plantuml_full_version")
+      extra_args+=("_plantuml_external_prefix=$plantuml_external_prefix")
     fi
     # Generate project using config file for author defaults and extra args for template-specific values
     cookiecutter --config-file "$tmpcfg" "$tmpl" -o "$parent" project_name="$name" repo_name="$target_basename" "${extra_args[@]}"

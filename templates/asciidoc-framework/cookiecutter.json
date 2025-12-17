@@ -11,7 +11,11 @@
   "_license": "MIT",
   "_initialize_precommit": "y",
   "_ruby_version": "3.3.5",
+  "_ruby_external_prefix": "",
   "_openjdk_version": "21.0.3_9",
+  "_openjdk_external_prefix": "",
   "_graphviz_version": "12.1.0",
-  "_plantuml_version": "1.2025.1"
+  "_graphviz_external_prefix": "",
+  "_plantuml_version": "1.2025.1",
+  "_plantuml_external_prefix": ""
 }
