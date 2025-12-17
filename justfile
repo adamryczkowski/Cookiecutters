@@ -707,8 +707,8 @@ apply-the-template template_name project_path:
       rest="${openjdk_result#*:}"
       openjdk_source="${rest%%:*}"
       openjdk_version="${rest##*:}"
-      # Extract major version for spack.yaml
-      openjdk_major=$(echo "$openjdk_version" | grep -oE '^[0-9]+')
+      # Use full version for OpenJDK (e.g., 21.0.3_9) because Spack requires exact version with checksum
+      openjdk_full_version="$openjdk_version"
 
       echo ""
       echo "--- Graphviz Version ---"
@@ -727,28 +727,29 @@ apply-the-template template_name project_path:
       rest="${graphviz_result#*:}"
       graphviz_source="${rest%%:*}"
       graphviz_version="${rest##*:}"
-      # Extract major version for spack.yaml
-      graphviz_major=$(echo "$graphviz_version" | grep -oE '^[0-9]+')
+      # Use full version for Graphviz (e.g., 12.1.0) because Spack requires exact version with checksum
+      graphviz_full_version="$graphviz_version"
 
+      # PlantUML: auto-select the latest version (typically only one available)
       echo ""
       echo "--- PlantUML Version ---"
+      echo "Auto-selecting latest PlantUML version..."
       plantuml_result_file=$(mktemp)
       trap "rm -f '$plantuml_result_file'" EXIT
-      (cd version-discovery && poetry run spack-version-discovery select plantuml -c ">=1.0") | tail -1 > "$plantuml_result_file"
-      plantuml_result=$(cat "$plantuml_result_file")
+      # Use check command to get the best matching version without interactive prompt
+      (cd version-discovery && poetry run spack-version-discovery check plantuml -c ">=1.0" 2>&1) | grep -oE '[0-9]+\.[0-9]+\.[0-9]+' | head -1 > "$plantuml_result_file" || true
+      plantuml_version=$(cat "$plantuml_result_file")
       rm -f "$plantuml_result_file"
 
-      if [[ -z "$plantuml_result" ]] || [[ "$plantuml_result" == *"Cancelled"* ]]; then
-        echo "PlantUML selection cancelled." >&2
-        exit 6
+      if [[ -z "$plantuml_version" ]]; then
+        # Fallback: use a known good version
+        plantuml_version="1.2025.1"
+        echo "Using default PlantUML version: $plantuml_version"
+      else
+        echo "Selected PlantUML: $plantuml_version"
       fi
-
-      plantuml_path="${plantuml_result%%:*}"
-      rest="${plantuml_result#*:}"
-      plantuml_source="${rest%%:*}"
-      plantuml_version="${rest##*:}"
-      # Extract major.minor for spack.yaml (e.g., 1.2024 from 1.2024.8)
-      plantuml_major_minor=$(echo "$plantuml_version" | grep -oE '^[0-9]+\.[0-9]+')
+      # Use full version for PlantUML
+      plantuml_full_version="$plantuml_version"
 
       echo ""
       echo "=== Configuration Summary ==="
@@ -757,9 +758,9 @@ apply-the-template template_name project_path:
       echo ""
       echo "Selected configuration:"
       echo "  - Ruby $ruby_major_minor (from $ruby_version)"
-      echo "  - OpenJDK $openjdk_major (from $openjdk_version)"
-      echo "  - Graphviz $graphviz_major (from $graphviz_version)"
-      echo "  - PlantUML $plantuml_major_minor (from $plantuml_version)"
+      echo "  - OpenJDK $openjdk_full_version"
+      echo "  - Graphviz $graphviz_full_version"
+      echo "  - PlantUML $plantuml_full_version"
       echo ""
     fi
 
@@ -813,9 +814,9 @@ apply-the-template template_name project_path:
     fi
     if [[ "$tmpl" == *"asciidoc-framework"* ]]; then
       extra_args+=("_ruby_version=$ruby_major_minor")
-      extra_args+=("_openjdk_version=$openjdk_major")
-      extra_args+=("_graphviz_version=$graphviz_major")
-      extra_args+=("_plantuml_version=$plantuml_major_minor")
+      extra_args+=("_openjdk_version=$openjdk_full_version")
+      extra_args+=("_graphviz_version=$graphviz_full_version")
+      extra_args+=("_plantuml_version=$plantuml_full_version")
     fi
     # Generate project using config file for author defaults and extra args for template-specific values
     cookiecutter --config-file "$tmpcfg" "$tmpl" -o "$parent" project_name="$name" repo_name="$target_basename" "${extra_args[@]}"

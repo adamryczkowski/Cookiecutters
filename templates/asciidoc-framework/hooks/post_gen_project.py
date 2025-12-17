@@ -1,13 +1,13 @@
 #!/usr/bin/env python3
 from __future__ import annotations
 
-import os
 import stat
 import sys
 from pathlib import Path
 
 # Cookiecutter options (templated at generation)
-INITIALIZE_PRECOMMIT = "{{ cookiecutter.initialize_precommit }}".strip().lower()
+# Pre-commit is always enabled (private variable _initialize_precommit = "y")
+INITIALIZE_PRECOMMIT = "{{ cookiecutter._initialize_precommit }}".strip().lower()
 
 
 def _chmod_x(path: Path) -> tuple[bool, str]:
@@ -77,7 +77,7 @@ def main() -> None:
 
     # Next step guidance (no git operations to avoid altering repo state)
     lines.append("Next steps:")
-    lines.append("  1) just setup      # provision runtimes via mise and install gems into vendor/bundle")
+    lines.append("  1) just setup      # provision runtimes via Spack and install gems into vendor/bundle")
     lines.append("  2) just build      # builds PDF (default) and HTML")
     lines.append("  3) just serve      # serve HTML locally at http://127.0.0.1:8000")
     lines.append("  4) just watch      # rebuild on changes (requires 'entr')")

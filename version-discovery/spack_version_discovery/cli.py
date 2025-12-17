@@ -14,6 +14,16 @@ from spack_version_discovery.models import ToolRequirement, VersionInfo, Version
 from spack_version_discovery.service import VersionDiscoveryService
 
 
+def normalize_version_string(version_str: str) -> str:
+    """Normalize version string for parsing.
+
+    Handles special cases like OpenJDK versions (e.g., 21.0.3_9 -> 21.0.3.9)
+    where underscores are used as separators.
+    """
+    # Replace underscores with dots for OpenJDK-style versions
+    return version_str.replace("_", ".")
+
+
 def version_sort_key(v: VersionInfo) -> tuple[bool, int, Version]:
     """Sort key for versions: installed first, then by priority, then by version.
 
@@ -23,7 +33,9 @@ def version_sort_key(v: VersionInfo) -> tuple[bool, int, Version]:
     - Third element: parsed version (higher version first when reversed)
     """
     try:
-        parsed_version = Version(v.version)
+        # Normalize version string to handle special formats like OpenJDK (21.0.3_9)
+        normalized = normalize_version_string(v.version)
+        parsed_version = Version(normalized)
     except Exception:
         # Fallback for unparseable versions
         parsed_version = Version("0.0.0")
@@ -60,7 +72,8 @@ def filter_latest_patch_versions(versions: list[VersionInfo]) -> list[VersionInf
         if v.source == VersionSource.SPACK_INSTALLED:
             spack_installed_versions.add(v.version)
             try:
-                parsed = Version(v.version)
+                normalized = normalize_version_string(v.version)
+                parsed = Version(normalized)
                 major_minor = (parsed.major, parsed.minor)
                 if major_minor not in spack_installed_by_minor or parsed > spack_installed_by_minor[major_minor]:
                     spack_installed_by_minor[major_minor] = parsed
@@ -78,7 +91,8 @@ def filter_latest_patch_versions(versions: list[VersionInfo]) -> list[VersionInf
 
         # For repository versions, check if we should include it
         try:
-            parsed = Version(v.version)
+            normalized = normalize_version_string(v.version)
+            parsed = Version(normalized)
             major_minor = (parsed.major, parsed.minor)
 
             # Skip if this exact version is already installed via Spack
@@ -95,7 +109,8 @@ def filter_latest_patch_versions(versions: list[VersionInfo]) -> list[VersionInf
             else:
                 # Compare and keep the higher patch version
                 existing = seen_minor_versions[major_minor]
-                existing_parsed = Version(existing.version)
+                existing_normalized = normalize_version_string(existing.version)
+                existing_parsed = Version(existing_normalized)
                 if parsed > existing_parsed:
                     seen_minor_versions[major_minor] = v
         except Exception:

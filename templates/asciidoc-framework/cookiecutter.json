@@ -7,17 +7,11 @@
   "language": "en",
   "enable_diagrams": "y",
   "enable_math": "y",
-  "license": [
-    "MIT",
-    "Apache-2.0",
-    "BSD-3-Clause",
-    "Proprietary",
-    "None"
-  ],
-  "initialize_precommit": "n",
   "typos_language": "en",
+  "_license": "MIT",
+  "_initialize_precommit": "y",
   "_ruby_version": "3.3",
-  "_openjdk_version": "21",
-  "_graphviz_version": "12",
-  "_plantuml_version": "1.2025"
+  "_openjdk_version": "21.0.3_9",
+  "_graphviz_version": "12.1.0",
+  "_plantuml_version": "1.2025.1"
 }
