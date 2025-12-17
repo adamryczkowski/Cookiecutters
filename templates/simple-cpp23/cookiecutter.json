@@ -4,8 +4,8 @@
   "project_description": "A modern C++ project scaffold (CMake + Conan + GoogleTest + Spack + just + pre-commit).",
   "author_name": "Your Name",
   "author_email": "you@example.com",
-  "_gcc_version": "15",
-  "_llvm_version": "21",
-  "_cmake_version": "4.2",
-  "_ninja_version": "1.13"
+  "_gcc_version": "15.2.0",
+  "_llvm_version": "20.1.8",
+  "_cmake_version": "3.28.3",
+  "_ninja_version": "1.11.1"
 }

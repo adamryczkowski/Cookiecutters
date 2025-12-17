@@ -1,0 +1,200 @@
+"""Version discovery service - main orchestrator."""
+
+import asyncio
+from pathlib import Path
+
+from spack_version_discovery.models import (
+    DiscoveryReport,
+    DiscoveryResult,
+    TemplateMetafile,
+    ToolRequirement,
+    VersionInfo,
+)
+from spack_version_discovery.parser import MetafileParser
+from spack_version_discovery.selector import VersionSelector
+from spack_version_discovery.sources.base import VersionSourceBase
+from spack_version_discovery.sources.spack_buildcache import SpackBuildcacheSource
+from spack_version_discovery.sources.spack_installed import SpackInstalledSource
+from spack_version_discovery.sources.spack_repository import SpackRepositorySource
+from spack_version_discovery.sources.system_path import SystemPathSource
+
+
+class VersionDiscoveryService:
+    """Main service for discovering and selecting tool versions."""
+
+    def __init__(
+        self,
+        sources: list[VersionSourceBase] | None = None,
+        selector: VersionSelector | None = None,
+        parser: MetafileParser | None = None,
+    ) -> None:
+        """Initialize the service.
+
+        Args:
+            sources: List of version sources to use (default: all sources)
+            selector: Version selector to use (default: VersionSelector)
+            parser: Metafile parser to use (default: MetafileParser)
+        """
+        self.sources = sources or self._default_sources()
+        self.selector = selector or VersionSelector()
+        self.parser = parser or MetafileParser()
+
+    def _default_sources(self) -> list[VersionSourceBase]:
+        """Create the default list of version sources."""
+        return [
+            SystemPathSource(),
+            SpackInstalledSource(),
+            SpackBuildcacheSource(),
+            SpackRepositorySource(),
+        ]
+
+    async def discover_versions(
+        self,
+        requirement: ToolRequirement,
+    ) -> list[VersionInfo]:
+        """Discover all available versions for a tool requirement.
+
+        Args:
+            requirement: The tool requirement
+
+        Returns:
+            List of discovered versions from all sources
+        """
+        all_versions: list[VersionInfo] = []
+
+        # Query all sources in parallel
+        tasks = []
+        for source in self.sources:
+            tasks.append(self._discover_from_source(source, requirement))
+
+        results = await asyncio.gather(*tasks, return_exceptions=True)
+
+        for result in results:
+            if isinstance(result, list):
+                all_versions.extend(result)
+            # Silently ignore exceptions from individual sources
+
+        return all_versions
+
+    async def _discover_from_source(
+        self,
+        source: VersionSourceBase,
+        requirement: ToolRequirement,
+    ) -> list[VersionInfo]:
+        """Discover versions from a single source.
+
+        Args:
+            source: The version source
+            requirement: The tool requirement
+
+        Returns:
+            List of discovered versions
+        """
+        if not await source.is_available():
+            return []
+
+        return await source.discover(requirement)
+
+    def select_version(
+        self,
+        versions: list[VersionInfo],
+        requirement: ToolRequirement,
+    ) -> VersionInfo | None:
+        """Select the best version from discovered versions.
+
+        Args:
+            versions: List of discovered versions
+            requirement: The tool requirement with constraints
+
+        Returns:
+            The selected version, or None if no match
+        """
+        return self.selector.select(versions, requirement)
+
+    async def discover_and_select(
+        self,
+        requirement: ToolRequirement,
+    ) -> DiscoveryResult:
+        """Discover versions and select the best one.
+
+        Args:
+            requirement: The tool requirement
+
+        Returns:
+            Discovery result with versions and selection
+        """
+        try:
+            versions = await self.discover_versions(requirement)
+            selected = self.select_version(versions, requirement)
+
+            return DiscoveryResult(
+                requirement=requirement,
+                versions=versions,
+                selected=selected,
+            )
+        except Exception as e:
+            return DiscoveryResult(
+                requirement=requirement,
+                error=str(e),
+            )
+
+    async def process_metafile(
+        self,
+        metafile_path: Path,
+    ) -> DiscoveryReport:
+        """Process a template metafile and discover all tool versions.
+
+        Args:
+            metafile_path: Path to the template metafile
+
+        Returns:
+            Complete discovery report
+        """
+        metafile = self.parser.parse_file(metafile_path)
+        return await self.process_metafile_object(metafile, metafile_path)
+
+    async def process_metafile_object(
+        self,
+        metafile: TemplateMetafile,
+        metafile_path: Path | None = None,
+    ) -> DiscoveryReport:
+        """Process a parsed metafile and discover all tool versions.
+
+        Args:
+            metafile: Parsed template metafile
+            metafile_path: Optional path for reporting
+
+        Returns:
+            Complete discovery report
+        """
+        results: dict[str, DiscoveryResult] = {}
+
+        # Process all tools in parallel
+        tasks = []
+        tool_names = []
+
+        for name, requirement in metafile.tools.items():
+            tasks.append(self.discover_and_select(requirement))
+            tool_names.append(name)
+
+        task_results = await asyncio.gather(*tasks)
+
+        for name, result in zip(tool_names, task_results):
+            results[name] = result
+
+        return DiscoveryReport(
+            metafile_path=metafile_path,
+            results=results,
+        )
+
+    async def get_available_sources(self) -> list[VersionSourceBase]:
+        """Get list of currently available sources.
+
+        Returns:
+            List of sources that are available
+        """
+        available = []
+        for source in self.sources:
+            if await source.is_available():
+                available.append(source)
+        return available

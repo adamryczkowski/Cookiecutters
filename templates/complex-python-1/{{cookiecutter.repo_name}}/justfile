@@ -97,7 +97,8 @@ update-pre-commit:
     #!/usr/bin/env bash
     set -euo pipefail
     if command -v pre-commit &>/dev/null; then
-      pre-commit autoupdate
+      # Use --freeze to pin to commit hashes and avoid mutable tag warnings
+      pre-commit autoupdate --freeze
     else
       echo "pre-commit not found, run 'just setup' first" >&2
       exit 1

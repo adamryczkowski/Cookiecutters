@@ -15,6 +15,12 @@ repos:
       - id: check-useless-excludes
   - repo: local
     hooks:
+      - id: prettier-write
+        name: Prettier Write
+        language: system
+        pass_filenames: false
+        stages: [manual]
+        entry: bash -lc 'pnpm exec prettier --write "**/*.{json,yml,yaml,js,ts,css,html}" --ignore-path .prettierignore'
       - id: prettier-check
         name: Prettier Check
         language: system

@@ -1,0 +1,33 @@
+# Template metadata for version discovery
+# This file specifies the tool requirements for the simple-cpp23 template
+
+[template]
+name = "simple-cpp23"
+description = "A modern C++ project scaffold (CMake + Conan + GoogleTest + Spack + just + pre-commit)"
+
+# Tool requirements
+# Each tool specifies a name, version constraint, and optional spack package name
+
+[[tools]]
+name = "gcc"
+version_constraint = ">=14"
+spack_package = "gcc"
+description = "GCC compiler for C++23 support"
+
+[[tools]]
+name = "llvm"
+version_constraint = ">=18"
+spack_package = "llvm"
+description = "LLVM/Clang compiler for C++23 support"
+
+[[tools]]
+name = "cmake"
+version_constraint = ">=3.28"
+spack_package = "cmake"
+description = "CMake build system"
+
+[[tools]]
+name = "ninja"
+version_constraint = ">=1.11"
+spack_package = "ninja"
+description = "Ninja build tool"

@@ -31,50 +31,46 @@ install-deps:
 
     # Load machine-specific configuration if present
     NODE_PATH=""
-    USE_SPACK=""
     if [ -f ".project-config" ]; then
       source ./.project-config
     fi
 
-    # Bootstrap Spack if needed
-    # CRITICAL: Check USE_SPACK first, THEN check if spack command exists
-    # This ensures spack-ensure.sh runs even when Spack isn't installed yet
+    # Bootstrap Spack and install Node.js if spack.yaml exists
+    # This project uses Spack for Node.js management (no mise)
     if [ -f "spack.yaml" ]; then
-      if [ "$USE_SPACK" = "true" ] || command -v spack >/dev/null 2>&1; then
-        bash ./scripts/spack-ensure.sh
-        if [ -f ".spack-activate.sh" ]; then
-          source ./.spack-activate.sh
-        fi
+      bash ./scripts/spack-ensure.sh
+      if [ -f ".spack-activate.sh" ]; then
+        source ./.spack-activate.sh
       fi
     fi
 
     # Determine which Node.js to use
-    # Priority: NODE_PATH from config > Spack view Node > system Node
+    # Priority: NODE_PATH from config > Spack view Node
+    # Note: This project uses Spack for Node.js, not system/mise
     if [ -n "$NODE_PATH" ] && [ -x "$NODE_PATH" ]; then
       NODE_BIN="$NODE_PATH"
     elif [ -x ".spack-env/view/bin/node" ]; then
       NODE_BIN=".spack-env/view/bin/node"
       export PATH="$(pwd)/.spack-env/view/bin:$PATH"
-    elif command -v node >/dev/null 2>&1; then
-      NODE_BIN="$(command -v node)"
     else
-      echo "Node.js is not available. Please install Node.js >= 18 or run 'just setup' with Spack." >&2
+      echo "Node.js is not available. Spack environment not set up correctly." >&2
+      echo "Please run 'just setup' to bootstrap Spack and install Node.js." >&2
       exit 1
     fi
 
     echo "Using Node.js: $NODE_BIN ($(${NODE_BIN} --version))"
 
-    # Install pnpm if not available
+    # Install pnpm if not available in Spack view
     if ! command -v pnpm >/dev/null 2>&1; then
       echo "Installing pnpm via npm..."
-      npm install -g pnpm
+      "$NODE_BIN" "$(dirname "$NODE_BIN")/npm" install -g pnpm
     fi
 
     # Install Node dependencies
     pnpm install --frozen-lockfile=false --silent
 
 # Install pre-commit hooks
-install-hooks: format
+install-hooks:
     #!/usr/bin/env bash
     set -euo pipefail
 
@@ -111,7 +107,7 @@ test:
     echo "Smoke test passed."
 
 # Run formatting hooks (fixers that modify files)
-# Shows verbose output indicating which files were modified by each formatter.
+# Shows a line before each formatter and reports only if files were modified.
 format: install-deps
     #!/usr/bin/env bash
     set -euo pipefail
@@ -131,21 +127,28 @@ format: install-deps
       export PATH="$HOME/.local/bin:${PATH}"
     fi
 
+    # Helper function to run a formatter with clean output
+    run_fmt() {
+      local hook_id="$1"
+      local extra_args="${2:-}"
+      echo "Running $hook_id..."
+      local output
+      output=$(pre-commit run "$hook_id" --all-files $extra_args 2>&1) || true
+      # Check if hook exists
+      if echo "$output" | grep -q "No hook with id"; then
+        return 0
+      fi
+      # Show files that were modified
+      if echo "$output" | grep -qE "(Fixing|Fixed|files were modified)"; then
+        echo "$output" | grep -E "^Fixing" | head -20 || true
+      fi
+    }
+
     if [ -f .pre-commit-config.yaml ]; then
       echo "==> Running formatting hooks"
-      echo ""
-      echo "--- Running end-of-file-fixer ---"
-      pre-commit run end-of-file-fixer --all-files --verbose || true
-      echo ""
-      echo "--- Running trailing-whitespace ---"
-      pre-commit run trailing-whitespace --all-files --verbose || true
-      echo ""
-      echo "--- Running mixed-line-ending ---"
-      pre-commit run mixed-line-ending --all-files --verbose || true
-      echo ""
-      echo "--- Running prettier ---"
-      pre-commit run prettier-check --all-files --verbose || true
-      echo ""
+      run_fmt end-of-file-fixer
+      run_fmt trailing-whitespace
+      run_fmt prettier-write "--hook-stage manual"
       echo "==> Formatting complete"
     else
       echo "No .pre-commit-config.yaml found; skipping format." >&2
@@ -179,7 +182,8 @@ update-pre-commit:
     #!/usr/bin/env bash
     set -euo pipefail
     if command -v pre-commit >/dev/null 2>&1 && [ -f .pre-commit-config.yaml ]; then
-      pre-commit autoupdate
+      # Use --freeze to pin to commit hashes and avoid mutable tag warnings
+      pre-commit autoupdate --freeze
     else
       echo "pre-commit not configured; nothing to update."
     fi

@@ -83,7 +83,7 @@ install-deps: install-poetry
     poetry install --with dev,test
 
 # Install pre-commit hooks into .git/hooks (ensures hooks are fetched)
-install-hooks: install-deps format
+install-hooks: install-deps
     #!/usr/bin/env bash
     set -euo pipefail
     poetry run pre-commit install --install-hooks
@@ -108,33 +108,36 @@ typecheck:
     poetry run pyright
 
 # Run formatting hooks (fixers that modify files)
-# Shows verbose output indicating which files were modified by each formatter.
+# Shows a line before each formatter and reports only if files were modified.
 format: install-deps
     #!/usr/bin/env bash
     set -euo pipefail
+
+    # Helper function to run a formatter with clean output
+    run_fmt() {
+      local hook_id="$1"
+      local extra_args="${2:-}"
+      echo "Running $hook_id..."
+      local output
+      output=$(poetry run pre-commit run "$hook_id" --all-files $extra_args 2>&1) || true
+      # Check if hook exists
+      if echo "$output" | grep -q "No hook with id"; then
+        return 0
+      fi
+      # Show files that were modified
+      if echo "$output" | grep -qE "(Fixing|Fixed|files were modified)"; then
+        echo "$output" | grep -E "^Fixing" | head -20 || true
+      fi
+    }
+
     echo "==> Running formatting hooks"
-    echo ""
-    echo "--- Running end-of-file-fixer ---"
-    poetry run pre-commit run end-of-file-fixer --all-files --verbose || true
-    echo ""
-    echo "--- Running trailing-whitespace ---"
-    poetry run pre-commit run trailing-whitespace --all-files --verbose || true
-    echo ""
-    echo "--- Running mixed-line-ending ---"
-    poetry run pre-commit run mixed-line-ending --all-files --verbose || true
-    echo ""
-    echo "--- Running ruff (lint with fix) ---"
-    poetry run pre-commit run ruff --all-files --verbose || true
-    echo ""
-    echo "--- Running ruff-format ---"
-    poetry run pre-commit run ruff-format --all-files --verbose || true
-    echo ""
-    echo "--- Running yamlfix ---"
-    poetry run pre-commit run yamlfix --all-files --verbose || true
-    echo ""
-    echo "--- Running beautysh ---"
-    poetry run pre-commit run beautysh --all-files --verbose || true
-    echo ""
+    run_fmt end-of-file-fixer
+    run_fmt trailing-whitespace
+    run_fmt mixed-line-ending
+    run_fmt ruff
+    run_fmt ruff-format
+    run_fmt yamlfix
+    run_fmt beautysh
     echo "==> Formatting complete"
 
 # Run all pre-commit hooks on all files (runs format first)
@@ -149,7 +152,8 @@ validate: format
 update-pre-commit:
     #!/usr/bin/env bash
     set -euo pipefail
-    poetry run pre-commit autoupdate
+    # Use --freeze to pin to commit hashes and avoid mutable tag warnings
+    poetry run pre-commit autoupdate --freeze
 
 # Build wheel package into dist/
 package:

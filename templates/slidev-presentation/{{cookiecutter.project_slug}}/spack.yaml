@@ -3,7 +3,8 @@
 # Node.js for Slidev presentation development
 spack:
   specs:
-    - node-js@{{ cookiecutter._node_version }}
+    # Using @= for exact version matching to avoid Spack picking unexpected versions
+    - node-js@={{ cookiecutter._node_version }}
   view: true
   concretizer:
     unify: when_possible

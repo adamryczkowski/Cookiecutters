@@ -7,11 +7,12 @@ spack:
   # Root specs for this project
   specs:
     # Compilers for matrix builds (gcc/llvm × Debug/Release)
-    - "gcc@{{cookiecutter._gcc_version}}:"
-    - "llvm@{{cookiecutter._llvm_version}}:"
-    # Build tools
-    - "cmake@{{cookiecutter._cmake_version}}:"
-    - "ninja@{{cookiecutter._ninja_version}}:"
+    # Using @= for exact version matching to avoid Spack picking unexpected versions
+    - "gcc@={{cookiecutter._gcc_version}}"
+    - "llvm@={{cookiecutter._llvm_version}}"
+    # Build tools - exact version matching
+    - "cmake@={{cookiecutter._cmake_version}}"
+    - "ninja@={{cookiecutter._ninja_version}}"
     # Static analysis and debugging tools
     - cppcheck
     - valgrind

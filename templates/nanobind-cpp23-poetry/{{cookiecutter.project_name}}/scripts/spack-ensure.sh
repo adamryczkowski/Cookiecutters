@@ -214,32 +214,33 @@ function ensure_build_tools() {
 	local cmake_version="$1"
 	local ninja_version="$2"
 
-	log_info "Checking for cmake@${cmake_version}+ in Spack..."
+	log_info "Checking for cmake@=${cmake_version} in Spack..."
 
-	# Check if cmake is already installed (any version >= requested)
-	if ! spack find "cmake@${cmake_version}:" >/dev/null 2>&1; then
-		log_info "Installing cmake@${cmake_version}: via Spack..."
-		if ! spack install "cmake@${cmake_version}:"; then
-			log_error "Failed to install cmake@${cmake_version}:"
+	# Check if cmake is already installed (exact version)
+	# Using @= for exact version matching to avoid Spack picking unexpected versions like @master
+	if ! spack find "cmake@=${cmake_version}" >/dev/null 2>&1; then
+		log_info "Installing cmake@=${cmake_version} via Spack..."
+		if ! spack install "cmake@=${cmake_version}"; then
+			log_error "Failed to install cmake@=${cmake_version}"
 			return 1
 		fi
-		log_info "cmake@${cmake_version}+ installed successfully"
+		log_info "cmake@=${cmake_version} installed successfully"
 	else
-		log_info "cmake@${cmake_version}+ is already installed in Spack"
+		log_info "cmake@=${cmake_version} is already installed in Spack"
 	fi
 
-	log_info "Checking for ninja@${ninja_version}+ in Spack..."
+	log_info "Checking for ninja@=${ninja_version} in Spack..."
 
-	# Check if ninja is already installed (any version >= requested)
-	if ! spack find "ninja@${ninja_version}:" >/dev/null 2>&1; then
-		log_info "Installing ninja@${ninja_version}: via Spack..."
-		if ! spack install "ninja@${ninja_version}:"; then
-			log_error "Failed to install ninja@${ninja_version}:"
+	# Check if ninja is already installed (exact version)
+	if ! spack find "ninja@=${ninja_version}" >/dev/null 2>&1; then
+		log_info "Installing ninja@=${ninja_version} via Spack..."
+		if ! spack install "ninja@=${ninja_version}"; then
+			log_error "Failed to install ninja@=${ninja_version}"
 			return 1
 		fi
-		log_info "ninja@${ninja_version}+ installed successfully"
+		log_info "ninja@=${ninja_version} installed successfully"
 	else
-		log_info "ninja@${ninja_version}+ is already installed in Spack"
+		log_info "ninja@=${ninja_version} is already installed in Spack"
 	fi
 
 	return 0

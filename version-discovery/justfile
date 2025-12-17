@@ -1,0 +1,154 @@
+# Strict shell for all recipes
+set shell := ["bash", "-euo", "pipefail", "-c"]
+
+# Default help
+[private]
+help:
+    just --list
+
+# Ensure pipx is available (user-local, no sudo)
+[private]
+install-pipx:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    if command -v pipx >/dev/null 2>&1; then
+      exit 0
+    fi
+    python3 -m pip install --user pipx
+    python3 -m pipx ensurepath 2>/dev/null || pipx ensurepath || true
+
+# Install a tool via pipx if not present
+[private]
+install-pipx-dependency name command_name="{{name}}": install-pipx
+    #!/usr/bin/env bash
+    set -euo pipefail
+    if command -v {{ command_name }} >/dev/null 2>&1; then
+      exit 0
+    fi
+    pipx install {{ name }}
+
+# Install Poetry if missing (prefers pipx, falls back to user pip in Docker)
+install-poetry:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    if command -v poetry >/dev/null 2>&1; then
+      exit 0
+    fi
+    if [ -f /.dockerenv ] && [ "$(whoami)" != "root" ]; then
+      python3 -m pip install --user poetry
+      if [[ ":$PATH:" != *":$HOME/.local/bin:"* ]]; then
+        export PATH="$HOME/.local/bin:$PATH"
+      fi
+      exit 0
+    fi
+    just install-pipx-dependency "poetry"
+
+# Install project dependencies inside an in-project venv
+[private]
+install-deps: install-poetry
+    #!/usr/bin/env bash
+    set -euo pipefail
+    # Deactivate any foreign venv to avoid confusion with Poetry's .venv
+    if [ -n "${VIRTUAL_ENV-}" ]; then
+      deactivate || true
+    fi
+    poetry install --with dev,test
+
+# Install pre-commit hooks into .git/hooks (ensures hooks are fetched)
+install-hooks: install-deps format
+    #!/usr/bin/env bash
+    set -euo pipefail
+    poetry run pre-commit install --install-hooks
+
+# Setup development environment: poetry deps + pre-commit hooks
+setup: install-deps install-hooks
+    #!/usr/bin/env bash
+    set -euo pipefail
+    echo "Setup complete."
+
+# Run unit tests with coverage report
+test:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    poetry run coverage run -m pytest -q
+    poetry run coverage report -m
+
+# Run unit tests with verbose output
+test-verbose:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    poetry run pytest -v
+
+# Run a specific test file or test
+test-one pattern:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    poetry run pytest -v -k "{{ pattern }}"
+
+# Static type checking
+typecheck:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    poetry run pyright
+
+# Run formatting hooks (fixers that modify files)
+format: install-deps
+    #!/usr/bin/env bash
+    set -euo pipefail
+    echo "==> Running formatting hooks"
+    echo ""
+    echo "--- Running end-of-file-fixer ---"
+    poetry run pre-commit run end-of-file-fixer --all-files --verbose || true
+    echo ""
+    echo "--- Running trailing-whitespace ---"
+    poetry run pre-commit run trailing-whitespace --all-files --verbose || true
+    echo ""
+    echo "--- Running mixed-line-ending ---"
+    poetry run pre-commit run mixed-line-ending --all-files --verbose || true
+    echo ""
+    echo "--- Running ruff (lint with fix) ---"
+    poetry run pre-commit run ruff --all-files --verbose || true
+    echo ""
+    echo "--- Running ruff-format ---"
+    poetry run pre-commit run ruff-format --all-files --verbose || true
+    echo ""
+    echo "--- Running yamlfix ---"
+    poetry run pre-commit run yamlfix --all-files --verbose || true
+    echo ""
+    echo "--- Running beautysh ---"
+    poetry run pre-commit run beautysh --all-files --verbose || true
+    echo ""
+    echo "==> Formatting complete"
+
+# Run all pre-commit hooks on all files (runs format first)
+validate: format
+    #!/usr/bin/env bash
+    set -euo pipefail
+    echo "==> Running all pre-commit hooks"
+    poetry run pre-commit run --all-files
+
+# Update pre-commit hooks to the latest versions
+update-pre-commit:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    poetry run pre-commit autoupdate
+
+# Build wheel package into dist/
+package:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    poetry check
+    poetry build -f wheel
+
+# Clean build artifacts and temporary files
+clean:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    rm -rf build/ dist/ .pytest_cache/ .coverage* htmlcov/ .ruff_cache/ .mypy_cache/
+    find . -name "__pycache__" -type d -prune -exec rm -rf {} +
+
+# Run the CLI tool
+run *args:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    poetry run spack-version-discovery {{ args }}

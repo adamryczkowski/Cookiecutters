@@ -7,13 +7,14 @@ spack:
   # Root specs for this project
   specs:
     # Python for nanobind bindings
-    - python@{{cookiecutter._python_version}}
+    # Using @= for exact version matching to avoid Spack picking unexpected versions
+    - python@={{cookiecutter._python_version}}
     # Compilers for C++23 builds (gcc/llvm × Debug/Release matrix)
-    - 'gcc@{{cookiecutter._gcc_version}}:'
-    - 'llvm@{{cookiecutter._llvm_version}}:'
-    # Build tools
-    - 'cmake@{{cookiecutter._cmake_version}}:'
-    - 'ninja@{{cookiecutter._ninja_version}}:'
+    - 'gcc@={{cookiecutter._gcc_version}}'
+    - 'llvm@={{cookiecutter._llvm_version}}'
+    # Build tools - exact version matching
+    - 'cmake@={{cookiecutter._cmake_version}}'
+    - 'ninja@={{cookiecutter._ninja_version}}'
     # Static analysis and debugging tools
     - cppcheck
     - valgrind

@@ -1,10 +1,9 @@
 #!/usr/bin/env python3
 from __future__ import annotations
 
+import stat
 import subprocess
 from pathlib import Path
-from shutil import which
-import stat
 
 
 # Cookiecutter context variables
@@ -40,23 +39,9 @@ def main() -> None:
         else:
             lines.append(f"git init: FAILED: {out}")
 
-    # Try to update pre-commit hooks automatically.
-    # Prefer 'just update-pre-commit' if available in this project, otherwise fallback to plain pre-commit.
-    ran_update = False
-    if which("just") is not None:
-        code_sum, out_sum = run(["just", "--summary"])
-        names = set(out_sum.split()) if code_sum == 0 else set()
-        if "update-pre-commit" in names:
-            code_up, out_up = run(["just", "update-pre-commit"])
-            lines.append(f"auto: just update-pre-commit: {'OK' if code_up == 0 else 'FAILED'}")
-            if code_up != 0 and out_up:
-                lines.append(out_up)
-            ran_update = (code_up == 0)
-    if not ran_update:
-        code_pc, out_pc = run(["pre-commit", "autoupdate"])
-        lines.append(f"auto: pre-commit autoupdate fallback: {'OK' if code_pc == 0 else 'FAILED'}")
-        if code_pc != 0 and out_pc:
-            lines.append(out_pc)
+    # Note: pre-commit autoupdate is NOT run automatically here because it's slow
+    # (requires network access to check GitHub for latest versions).
+    # The root justfile will prompt the user to run 'just update-pre-commit' after generation.
 
     # Ensure shell scripts are executable (shebang checkers expect +x)
     scripts_dir = root / "scripts"

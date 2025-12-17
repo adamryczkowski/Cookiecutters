@@ -1,0 +1,346 @@
+"""Tests for the service module."""
+
+from pathlib import Path
+from unittest.mock import AsyncMock, MagicMock, patch
+
+import pytest
+
+from spack_version_discovery.models import (
+    TemplateMetadata,
+    TemplateMetafile,
+    ToolRequirement,
+    VersionInfo,
+    VersionSource,
+)
+from spack_version_discovery.service import VersionDiscoveryService
+from spack_version_discovery.sources.base import VersionSourceBase
+
+
+class MockSource(VersionSourceBase):
+    """Mock version source for testing."""
+
+    def __init__(
+        self,
+        source_type: VersionSource,
+        priority: int,
+        versions: list[VersionInfo] | None = None,
+        available: bool = True,
+    ) -> None:
+        self._source_type = source_type
+        self._priority = priority
+        self._versions = versions or []
+        self._available = available
+
+    @property
+    def source_type(self) -> VersionSource:
+        return self._source_type
+
+    @property
+    def priority(self) -> int:
+        return self._priority
+
+    async def is_available(self) -> bool:
+        return self._available
+
+    async def discover(self, requirement: ToolRequirement) -> list[VersionInfo]:
+        return self._versions
+
+
+class TestVersionDiscoveryService:
+    """Tests for VersionDiscoveryService class."""
+
+    @pytest.fixture
+    def service(self) -> VersionDiscoveryService:
+        """Create a VersionDiscoveryService instance with mock sources."""
+        return VersionDiscoveryService(sources=[])
+
+    @pytest.fixture
+    def mock_sources(self) -> list[MockSource]:
+        """Create mock sources for testing."""
+        return [
+            MockSource(
+                VersionSource.SYSTEM_PATH,
+                100,
+                [
+                    VersionInfo(
+                        version="3.10.0",
+                        source=VersionSource.SYSTEM_PATH,
+                        path=Path("/usr/bin/python3"),
+                        is_installed=True,
+                        priority=100,
+                    ),
+                ],
+            ),
+            MockSource(
+                VersionSource.SPACK_INSTALLED,
+                90,
+                [
+                    VersionInfo(
+                        version="3.11.0",
+                        source=VersionSource.SPACK_INSTALLED,
+                        is_installed=True,
+                        priority=90,
+                    ),
+                ],
+            ),
+        ]
+
+    @pytest.mark.asyncio
+    async def test_discover_versions(
+        self, service: VersionDiscoveryService, mock_sources: list[MockSource]
+    ) -> None:
+        """Test discovering versions from all sources."""
+        service.sources = mock_sources
+        requirement = ToolRequirement(name="python", version_constraint=">=3.10")
+
+        versions = await service.discover_versions(requirement)
+
+        assert len(versions) == 2
+        assert any(v.version == "3.10.0" for v in versions)
+        assert any(v.version == "3.11.0" for v in versions)
+
+    @pytest.mark.asyncio
+    async def test_discover_versions_filters_unavailable_sources(
+        self, service: VersionDiscoveryService
+    ) -> None:
+        """Test that unavailable sources are skipped."""
+        service.sources = [
+            MockSource(
+                VersionSource.SYSTEM_PATH,
+                100,
+                [VersionInfo(version="3.10.0", source=VersionSource.SYSTEM_PATH, is_installed=True, priority=100)],
+                available=True,
+            ),
+            MockSource(
+                VersionSource.SPACK_INSTALLED,
+                90,
+                [VersionInfo(version="3.11.0", source=VersionSource.SPACK_INSTALLED, is_installed=True, priority=90)],
+                available=False,  # Not available
+            ),
+        ]
+        requirement = ToolRequirement(name="python")
+
+        versions = await service.discover_versions(requirement)
+
+        assert len(versions) == 1
+        assert versions[0].version == "3.10.0"
+
+    @pytest.mark.asyncio
+    async def test_select_version(
+        self, service: VersionDiscoveryService, mock_sources: list[MockSource]
+    ) -> None:
+        """Test selecting best version based on requirement."""
+        service.sources = mock_sources
+
+        requirement = ToolRequirement(
+            name="python",
+            version_constraint=">=3.10",
+            prefer_installed=True,
+        )
+
+        versions = await service.discover_versions(requirement)
+        selected = service.select_version(versions, requirement)
+
+        assert selected is not None
+        # Both are installed, so highest priority wins (3.10.0 with priority 100)
+        assert selected.version == "3.10.0"
+
+    @pytest.mark.asyncio
+    async def test_discover_and_select(
+        self, service: VersionDiscoveryService, mock_sources: list[MockSource]
+    ) -> None:
+        """Test combined discover and select operation."""
+        service.sources = mock_sources
+
+        requirement = ToolRequirement(
+            name="python",
+            version_constraint=">=3.10",
+        )
+
+        result = await service.discover_and_select(requirement)
+
+        assert result.requirement.name == "python"
+        assert len(result.versions) == 2
+        assert result.selected is not None
+
+    @pytest.mark.asyncio
+    async def test_discover_and_select_no_match(
+        self, service: VersionDiscoveryService, mock_sources: list[MockSource]
+    ) -> None:
+        """Test discover and select when no versions match constraint."""
+        service.sources = mock_sources
+
+        requirement = ToolRequirement(
+            name="python",
+            version_constraint=">=4.0",  # No versions match
+        )
+
+        result = await service.discover_and_select(requirement)
+
+        assert result.selected is None
+        assert len(result.versions) == 2  # Versions still discovered
+
+    @pytest.mark.asyncio
+    async def test_process_metafile_object(
+        self, service: VersionDiscoveryService, mock_sources: list[MockSource]
+    ) -> None:
+        """Test processing a complete metafile."""
+        service.sources = mock_sources
+
+        metafile = TemplateMetafile(
+            template=TemplateMetadata(name="test-template"),
+            tools={
+                "python": ToolRequirement(
+                    name="python",
+                    version_constraint=">=3.10",
+                ),
+            },
+        )
+
+        report = await service.process_metafile_object(metafile)
+
+        assert len(report.results) == 1
+        assert "python" in report.results
+        assert report.all_satisfied is True
+
+    @pytest.mark.asyncio
+    async def test_process_metafile_multiple_tools(
+        self, service: VersionDiscoveryService
+    ) -> None:
+        """Test processing metafile with multiple tools."""
+        service.sources = [
+            MockSource(
+                VersionSource.SYSTEM_PATH,
+                100,
+                [
+                    VersionInfo(version="3.10.0", source=VersionSource.SYSTEM_PATH, is_installed=True, priority=100),
+                ],
+            ),
+        ]
+
+        metafile = TemplateMetafile(
+            template=TemplateMetadata(name="test-template"),
+            tools={
+                "python": ToolRequirement(
+                    name="python",
+                    version_constraint=">=3.10",
+                ),
+                "cmake": ToolRequirement(
+                    name="cmake",
+                    version_constraint=">=3.20",
+                    required=False,
+                ),
+            },
+        )
+
+        report = await service.process_metafile_object(metafile)
+
+        assert len(report.results) == 2
+
+    @pytest.mark.asyncio
+    async def test_process_metafile_required_tool_missing(
+        self, service: VersionDiscoveryService
+    ) -> None:
+        """Test that missing required tool causes failure."""
+        service.sources = [
+            MockSource(
+                VersionSource.SYSTEM_PATH,
+                100,
+                [],  # No versions found
+            ),
+        ]
+
+        metafile = TemplateMetafile(
+            template=TemplateMetadata(name="test-template"),
+            tools={
+                "python": ToolRequirement(
+                    name="python",
+                    version_constraint=">=3.10",
+                    required=True,
+                ),
+            },
+        )
+
+        report = await service.process_metafile_object(metafile)
+
+        assert report.all_satisfied is False
+        assert "python" in report.unsatisfied_requirements
+
+    @pytest.mark.asyncio
+    async def test_process_metafile_optional_tool_missing(
+        self, service: VersionDiscoveryService
+    ) -> None:
+        """Test that missing optional tool does not cause failure."""
+        service.sources = [
+            MockSource(
+                VersionSource.SYSTEM_PATH,
+                100,
+                [],  # No versions found
+            ),
+        ]
+
+        metafile = TemplateMetafile(
+            template=TemplateMetadata(name="test-template"),
+            tools={
+                "cmake": ToolRequirement(
+                    name="cmake",
+                    version_constraint=">=3.20",
+                    required=False,  # Optional
+                ),
+            },
+        )
+
+        report = await service.process_metafile_object(metafile)
+
+        assert report.all_satisfied is True  # Still succeeds
+
+    @pytest.mark.asyncio
+    async def test_get_available_sources(
+        self, service: VersionDiscoveryService
+    ) -> None:
+        """Test getting available sources."""
+        service.sources = [
+            MockSource(VersionSource.SYSTEM_PATH, 100, [], available=True),
+            MockSource(VersionSource.SPACK_INSTALLED, 90, [], available=False),
+            MockSource(VersionSource.SPACK_BUILDCACHE, 70, [], available=True),
+        ]
+
+        available = await service.get_available_sources()
+
+        assert len(available) == 2
+        assert any(s.source_type == VersionSource.SYSTEM_PATH for s in available)
+        assert any(s.source_type == VersionSource.SPACK_BUILDCACHE for s in available)
+
+
+class TestVersionDiscoveryServiceIntegration:
+    """Integration tests for VersionDiscoveryService."""
+
+    @pytest.fixture
+    def service(self) -> VersionDiscoveryService:
+        """Create a service with default sources."""
+        return VersionDiscoveryService()
+
+    @pytest.mark.asyncio
+    async def test_default_sources_registered(
+        self, service: VersionDiscoveryService
+    ) -> None:
+        """Test that default sources are registered."""
+        # Service should have all four source types by default
+        source_types = {s.source_type for s in service.sources}
+        assert VersionSource.SYSTEM_PATH in source_types
+        assert VersionSource.SPACK_INSTALLED in source_types
+        assert VersionSource.SPACK_BUILDCACHE in source_types
+        assert VersionSource.SPACK_REPOSITORY in source_types
+
+    @pytest.mark.asyncio
+    async def test_process_metafile_from_file(
+        self, service: VersionDiscoveryService, sample_metafile: Path
+    ) -> None:
+        """Test processing metafile from file path."""
+        # Mock all sources to return empty lists (we're testing the flow)
+        for source in service.sources:
+            source.discover = AsyncMock(return_value=[])
+
+        report = await service.process_metafile(sample_metafile)
+
+        assert report.metafile_path == sample_metafile

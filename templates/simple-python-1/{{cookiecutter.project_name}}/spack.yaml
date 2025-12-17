@@ -5,7 +5,8 @@
 spack:
   # Root specs for this project
   specs:
-    - python@{{cookiecutter._python_version}}
+    # Using @= for exact version matching to avoid Spack picking unexpected versions
+    - python@={{cookiecutter._python_version}}
   # Create a unified view with symlinks for easy PATH integration
   view: true
   # Prefer to deduplicate dependency trees across root specs

@@ -1,0 +1,15 @@
+# Template metadata for version discovery
+# This file specifies the tool requirements for the slidev-presentation template
+
+[template]
+name = "slidev-presentation"
+description = "A Slidev presentation-as-code template showcasing features and best practices"
+
+# Tool requirements
+# Each tool specifies a name, version constraint, and optional spack package name
+
+[[tools]]
+name = "node-js"
+version_constraint = ">=18"
+spack_package = "node-js"
+description = "Node.js runtime for Slidev (LTS versions: 18, 20, 22, 24)"

@@ -219,7 +219,7 @@ main() {
     # Output results
     if [[ ${#NODE_OPTIONS[@]} -eq 0 ]]; then
         echo -e "${YELLOW}No Node.js $NODE_VERSION installations found.${NC}" >&2
-        echo "mise-install:mise-install"  # Default to mise installation
+        echo "spack-install:spack-install"  # Default to Spack installation
         return 0
     fi
 
@@ -283,12 +283,12 @@ main() {
             if [[ "$major_version" == "$NODE_VERSION" ]]; then
                 echo "$custom_path:custom"
             else
-                echo -e "${YELLOW}Version mismatch (got v$major_version, expected v$NODE_VERSION). Falling back to mise install.${NC}" >&2
-                echo "mise-install:mise-install"
+                echo -e "${YELLOW}Version mismatch (got v$major_version, expected v$NODE_VERSION). Falling back to Spack install.${NC}" >&2
+                echo "spack-install:spack-install"
             fi
         else
-            echo -e "${YELLOW}Invalid Node.js path. Falling back to mise install.${NC}" >&2
-            echo "mise-install:mise-install"
+            echo -e "${YELLOW}Invalid Node.js path. Falling back to Spack install.${NC}" >&2
+            echo "spack-install:spack-install"
         fi
     else
         echo "$selected_path:$selected_source"

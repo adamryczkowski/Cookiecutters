@@ -46,7 +46,7 @@ repos:
         files: \.(md|rst|adoc|txt)$
         args: [-L, thirdparty, --write-changes]
   - repo: https://github.com/crate-ci/typos
-    rev: v1.35.6
+    rev: 2d0ce569feab1f8752f1dde43cc2f2aa53236e06  # frozen: v1.40.0
     hooks:
       - id: typos
         name: typos verbose

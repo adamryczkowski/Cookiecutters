@@ -1,0 +1,15 @@
+# Template Metafile for simple-python-1
+# This file describes the tool requirements for this template.
+# Used by spack-version-discovery to find and validate tool versions.
+
+[template]
+name = "simple-python-1"
+version = "1.0.0"
+description = "A simple Python project template with poetry, pytest, and pre-commit"
+
+[tools.python]
+version = ">=3.12"
+required = true
+spack_package = "python"
+prefer_installed = true
+prefer_buildcache = true

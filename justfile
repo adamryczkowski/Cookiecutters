@@ -22,6 +22,21 @@ ensure-tools:
     #!/usr/bin/env bash
     set -euo pipefail
     export PATH="${HOME}/.local/bin:${PATH}"
+
+    # Warn about active Spack environments that could interfere
+    if [ -n "${SPACK_ENV:-}" ]; then
+      echo ""
+      echo "⚠️  WARNING: A Spack environment is currently active: $SPACK_ENV"
+      echo "   This may interfere with template generation."
+      echo "   Consider running 'despacktivate' or 'spack env deactivate' first."
+      echo ""
+      read -r -p "Continue anyway? [y/N]: " response
+      if [[ ! "$response" =~ ^[Yy]$ ]]; then
+        echo "Aborted. Please deactivate the Spack environment and try again."
+        exit 1
+      fi
+    fi
+
     if ! command -v pipx >/dev/null 2>&1; then
       echo "pipx is not installed. Install pipx first. On Ubuntu 24.04: sudo apt update && sudo apt install -y pipx && pipx ensurepath" >&2
       exit 1
@@ -34,6 +49,19 @@ ensure-tools:
     fi
     # Ensure pre-commit is present (align with template behavior)
     command -v pre-commit >/dev/null 2>&1 || pipx install pre-commit
+    # Install version-discovery package
+    # Always run poetry install to ensure the venv is properly set up
+    # This is fast if already installed (no-op) and fixes broken venvs
+    if [ -d "version-discovery" ]; then
+      echo "Installing spack-version-discovery..."
+      (cd version-discovery && poetry install --quiet)
+      # Verify the command is available
+      if ! (cd version-discovery && poetry run spack-version-discovery --help >/dev/null 2>&1); then
+        echo "ERROR: spack-version-discovery command not available after poetry install" >&2
+        echo "Try removing version-discovery/.venv and running 'just setup' again" >&2
+        exit 1
+      fi
+    fi
 
 [private]
 install-hooks: ensure-tools
@@ -89,7 +117,6 @@ apply-the-template template_name project_path:
     just setup
 
     # Template-specific pre-generation hooks
-    # Template-specific pre-generation hooks
     # For simple-python-1: ask for Python version first, then offer Python environment selection
     # For simple-cpp23: ask for both GCC and LLVM versions (both required for matrix builds)
     # For slidev-presentation: ask for Node.js version
@@ -105,111 +132,141 @@ apply-the-template template_name project_path:
 
     if [[ "$tmpl" == *"simple-cpp23"* ]]; then
       echo ""
-      echo "=== GCC Compiler Selection ==="
+      echo "=== C++23 Build Environment Selection ==="
       echo "This template requires BOTH GCC and LLVM/Clang for matrix builds (gcc/llvm × Debug/Release)."
+      echo ""
+
+      # Helper function to parse version discovery result (path:source:version)
+      parse_result() {
+        local result="$1"
+        echo "${result%%:*}"  # path
+      }
+      parse_source() {
+        local result="$1"
+        local rest="${result#*:}"
+        echo "${rest%%:*}"  # source
+      }
+      parse_version() {
+        local result="$1"
+        echo "${result##*:}"  # version
+      }
+
+      # GCC Selection
+      echo ""
+      echo "=== GCC Compiler Selection ==="
       echo "Minimum version for C++23: GCC 14+"
       echo ""
 
-      # Use discover-compiler.sh for GCC
-      gcc_result=$(./scripts/discover-compiler.sh gcc 14 interactive)
-      gcc_path="${gcc_result%:*}"
-      gcc_source="${gcc_result##*:}"
+      gcc_result_file=$(mktemp)
+      trap "rm -f '$gcc_result_file'" EXIT
+      (cd version-discovery && poetry run spack-version-discovery select gcc -c ">=14") | tail -1 > "$gcc_result_file"
+      gcc_result=$(cat "$gcc_result_file")
+      rm -f "$gcc_result_file"
 
-      # Extract version from path or use default for spack-install
-      if [[ "$gcc_source" == "spack-install" ]]; then
-        gcc_version="15"  # Latest stable version
-        echo ""
-        echo "GCC will be installed via Spack (version $gcc_version)."
-      elif [[ -n "$gcc_path" ]] && [[ -x "$gcc_path" ]]; then
-        gcc_version=$("$gcc_path" --version 2>&1 | head -1 | grep -oP '\d+\.\d+\.\d+' | head -1 | cut -d. -f1)
-        echo ""
-        echo "Selected GCC: $gcc_path (version $gcc_version, source: $gcc_source)"
-      else
-        gcc_version="15"
-        echo ""
-        echo "GCC will be installed via Spack (version $gcc_version)."
+      if [[ -z "$gcc_result" ]] || [[ "$gcc_result" == *"Cancelled"* ]]; then
+        echo "GCC selection cancelled." >&2
+        exit 6
       fi
 
+      gcc_path=$(parse_result "$gcc_result")
+      gcc_source=$(parse_source "$gcc_result")
+      gcc_version=$(parse_version "$gcc_result")
+
+      if [[ "$gcc_source" == "spack-install" ]]; then
+        echo ""
+        echo "GCC $gcc_version will be installed via Spack."
+      else
+        echo ""
+        echo "Selected GCC: $gcc_version ($gcc_source)"
+        [[ -n "$gcc_path" ]] && echo "Path: $gcc_path"
+      fi
+
+      # LLVM/Clang Selection
       echo ""
       echo "=== LLVM/Clang Compiler Selection ==="
       echo "Minimum version for C++23: LLVM/Clang 18+"
       echo ""
 
-      # Use discover-compiler.sh for LLVM
-      llvm_result=$(./scripts/discover-compiler.sh llvm 18 interactive)
-      llvm_path="${llvm_result%:*}"
-      llvm_source="${llvm_result##*:}"
+      llvm_result_file=$(mktemp)
+      trap "rm -f '$llvm_result_file'" EXIT
+      (cd version-discovery && poetry run spack-version-discovery select llvm -c ">=18") | tail -1 > "$llvm_result_file"
+      llvm_result=$(cat "$llvm_result_file")
+      rm -f "$llvm_result_file"
 
-      # Extract version from path or use default for spack-install
-      if [[ "$llvm_source" == "spack-install" ]]; then
-        llvm_version="21"  # Latest stable version
-        echo ""
-        echo "LLVM/Clang will be installed via Spack (version $llvm_version)."
-      elif [[ -n "$llvm_path" ]] && [[ -x "$llvm_path" ]]; then
-        llvm_version=$("$llvm_path" --version 2>&1 | head -1 | grep -oP 'version \K\d+' | head -1)
-        if [[ -z "$llvm_version" ]]; then
-          llvm_version=$("$llvm_path" --version 2>&1 | head -1 | grep -oP '\d+\.\d+' | head -1 | cut -d. -f1)
-        fi
-        echo ""
-        echo "Selected LLVM/Clang: $llvm_path (version $llvm_version, source: $llvm_source)"
-      else
-        llvm_version="21"
-        echo ""
-        echo "LLVM/Clang will be installed via Spack (version $llvm_version)."
+      if [[ -z "$llvm_result" ]] || [[ "$llvm_result" == *"Cancelled"* ]]; then
+        echo "LLVM selection cancelled." >&2
+        exit 6
       fi
 
+      llvm_path=$(parse_result "$llvm_result")
+      llvm_source=$(parse_source "$llvm_result")
+      llvm_version=$(parse_version "$llvm_result")
+
+      if [[ "$llvm_source" == "spack-install" ]]; then
+        echo ""
+        echo "LLVM/Clang $llvm_version will be installed via Spack."
+      else
+        echo ""
+        echo "Selected LLVM/Clang: $llvm_version ($llvm_source)"
+        [[ -n "$llvm_path" ]] && echo "Path: $llvm_path"
+      fi
+
+      # CMake Selection
       echo ""
       echo "=== CMake Selection ==="
       echo ""
 
-      # Use discover-build-tools.sh for CMake
-      cmake_result=$(./scripts/discover-build-tools.sh cmake 3.28 interactive)
-      cmake_path="${cmake_result%:*}"
-      cmake_source="${cmake_result##*:}"
+      cmake_result_file=$(mktemp)
+      trap "rm -f '$cmake_result_file'" EXIT
+      (cd version-discovery && poetry run spack-version-discovery select cmake -c ">=3.28") | tail -1 > "$cmake_result_file"
+      cmake_result=$(cat "$cmake_result_file")
+      rm -f "$cmake_result_file"
 
-      # Extract version from path or use default for spack-install
-      if [[ "$cmake_source" == "spack-install" ]]; then
-        cmake_version="4.2"  # Latest stable version
-        echo ""
-        echo "CMake will be installed via Spack (version $cmake_version)."
-      elif [[ -n "$cmake_path" ]] && [[ -x "$cmake_path" ]]; then
-        cmake_version=$("$cmake_path" --version 2>&1 | head -1 | grep -oP 'version \K[\d.]+' | head -1)
-        if [[ -z "$cmake_version" ]]; then
-          cmake_version=$("$cmake_path" --version 2>&1 | head -1 | grep -oP '[\d]+\.[\d]+' | head -1)
-        fi
-        echo ""
-        echo "Selected CMake: $cmake_path (version $cmake_version, source: $cmake_source)"
-      else
-        cmake_version="4.2"
-        echo ""
-        echo "CMake will be installed via Spack (version $cmake_version)."
+      if [[ -z "$cmake_result" ]] || [[ "$cmake_result" == *"Cancelled"* ]]; then
+        echo "CMake selection cancelled." >&2
+        exit 6
       fi
 
+      cmake_path=$(parse_result "$cmake_result")
+      cmake_source=$(parse_source "$cmake_result")
+      cmake_version=$(parse_version "$cmake_result")
+
+      if [[ "$cmake_source" == "spack-install" ]]; then
+        echo ""
+        echo "CMake $cmake_version will be installed via Spack."
+      else
+        echo ""
+        echo "Selected CMake: $cmake_version ($cmake_source)"
+        [[ -n "$cmake_path" ]] && echo "Path: $cmake_path"
+      fi
+
+      # Ninja Selection
       echo ""
       echo "=== Ninja Selection ==="
       echo ""
 
-      # Use discover-build-tools.sh for Ninja
-      ninja_result=$(./scripts/discover-build-tools.sh ninja 1.11 interactive)
-      ninja_path="${ninja_result%:*}"
-      ninja_source="${ninja_result##*:}"
+      ninja_result_file=$(mktemp)
+      trap "rm -f '$ninja_result_file'" EXIT
+      (cd version-discovery && poetry run spack-version-discovery select ninja -c ">=1.11") | tail -1 > "$ninja_result_file"
+      ninja_result=$(cat "$ninja_result_file")
+      rm -f "$ninja_result_file"
 
-      # Extract version from path or use default for spack-install
+      if [[ -z "$ninja_result" ]] || [[ "$ninja_result" == *"Cancelled"* ]]; then
+        echo "Ninja selection cancelled." >&2
+        exit 6
+      fi
+
+      ninja_path=$(parse_result "$ninja_result")
+      ninja_source=$(parse_source "$ninja_result")
+      ninja_version=$(parse_version "$ninja_result")
+
       if [[ "$ninja_source" == "spack-install" ]]; then
-        ninja_version="1.13"  # Latest stable version
         echo ""
-        echo "Ninja will be installed via Spack (version $ninja_version)."
-      elif [[ -n "$ninja_path" ]] && [[ -x "$ninja_path" ]]; then
-        ninja_version=$("$ninja_path" --version 2>&1 | head -1 | grep -oP '^[\d]+\.[\d]+' | head -1)
-        if [[ -z "$ninja_version" ]]; then
-          ninja_version=$("$ninja_path" --version 2>&1 | head -1 | grep -oP '[\d]+\.[\d]+' | head -1)
-        fi
-        echo ""
-        echo "Selected Ninja: $ninja_path (version $ninja_version, source: $ninja_source)"
+        echo "Ninja $ninja_version will be installed via Spack."
       else
-        ninja_version="1.13"
         echo ""
-        echo "Ninja will be installed via Spack (version $ninja_version)."
+        echo "Selected Ninja: $ninja_version ($ninja_source)"
+        [[ -n "$ninja_path" ]] && echo "Path: $ninja_path"
       fi
 
       echo ""
@@ -337,9 +394,9 @@ apply-the-template template_name project_path:
 
       # Extract version from path or use default for spack-install
       if [[ "$cmake_source" == "spack-install" ]]; then
-        cmake_version="4.2"  # Latest stable version
+        cmake_version="3.28"  # Minimum required version (Spack will pick latest available >= 3.28)
         echo ""
-        echo "CMake will be installed via Spack (version $cmake_version)."
+        echo "CMake will be installed via Spack (version >= $cmake_version)."
       elif [[ -n "$cmake_path" ]] && [[ -x "$cmake_path" ]]; then
         cmake_version=$("$cmake_path" --version 2>&1 | head -1 | grep -oP 'version \K[\d.]+' | head -1)
         if [[ -z "$cmake_version" ]]; then
@@ -348,9 +405,9 @@ apply-the-template template_name project_path:
         echo ""
         echo "Selected CMake: $cmake_path (version $cmake_version, source: $cmake_source)"
       else
-        cmake_version="4.2"
+        cmake_version="3.28"
         echo ""
-        echo "CMake will be installed via Spack (version $cmake_version)."
+        echo "CMake will be installed via Spack (version >= $cmake_version)."
       fi
 
       echo ""
@@ -394,97 +451,110 @@ apply-the-template template_name project_path:
       echo ""
     elif [[ "$tmpl" == *"simple-python-1"* ]]; then
       echo ""
-      echo "=== Python Version Selection ==="
-      echo "Supported Python versions: 3.12, 3.13, 3.14 (minimum: 3.12)"
+      echo "=== Python Environment Selection ==="
       echo ""
-      read -r -p "Enter Python version [3.12]: " python_version
-      python_version="${python_version:-3.12}"
 
-      # Validate Python version (must be >= 3.12)
-      major="${python_version%%.*}"
-      minor="${python_version#*.}"
-      minor="${minor%%.*}"
-      if [[ "$major" -lt 3 ]] || { [[ "$major" -eq 3 ]] && [[ "$minor" -lt 12 ]]; }; then
-        echo "Error: Python version must be >= 3.12. Got: $python_version" >&2
+      # Use the version discovery CLI to select Python interactively
+      # The CLI outputs the result to stdout in format: path:source:version
+      # We use a temp file to capture the result while keeping the terminal interactive
+      python_result_file=$(mktemp)
+      trap "rm -f '$python_result_file'" EXIT
+
+      # Run the select command interactively (stdin/stderr connected to terminal)
+      # and capture only the final line (the result) to the temp file
+      (cd version-discovery && poetry run spack-version-discovery select python -c ">=3.12") | tail -1 > "$python_result_file"
+
+      python_result=$(cat "$python_result_file")
+      rm -f "$python_result_file"
+
+      if [[ -z "$python_result" ]] || [[ "$python_result" == *"Cancelled"* ]]; then
+        echo "Python selection cancelled." >&2
         exit 6
       fi
 
-      echo ""
-      echo "=== Python Environment Selection ==="
-      python_result=$(./scripts/discover-python.sh "$python_version" interactive)
-
-      # Parse the result (format: path:source)
-      python_path="${python_result%:*}"
-      python_source="${python_result##*:}"
+      # Parse the result (format: path:source:version)
+      python_path="${python_result%%:*}"
+      rest="${python_result#*:}"
+      python_source="${rest%%:*}"
+      python_version="${rest##*:}"
 
       # Determine use_spack based on source
-      # Note: python_path is set above from discover-python.sh result
-      if [[ "$python_source" == "spack" ]] || [[ "$python_source" == "spack-install" ]]; then
+      if [[ "$python_source" == "spack_installed" ]] || [[ "$python_source" == "spack-install" ]]; then
         use_spack="true"
         if [[ "$python_source" == "spack-install" ]]; then
           echo ""
-          echo "You selected to use Spack for Python $python_version. The generated project will"
+          echo "You selected to install Python $python_version via Spack. The generated project will"
           echo "automatically install Python via Spack when you run 'just setup'."
           echo ""
           # For spack-install, python_path will be set by spack-ensure.sh later
           python_path=""
         else
           echo ""
-          echo "Selected Python: $python_path (Spack)"
+          echo "Selected Python: $python_version from Spack"
+          echo "Path: $python_path"
           echo "The project will use this Spack Python for the virtualenv."
           echo ""
         fi
       else
         use_spack="false"
         echo ""
-        echo "Selected Python: $python_path (${python_source})"
+        echo "Selected Python: $python_version (${python_source})"
+        echo "Path: $python_path"
         echo "The project will use this Python for the virtualenv."
         echo ""
       fi
     elif [[ "$tmpl" == *"slidev-presentation"* ]]; then
       echo ""
       echo "=== Node.js Version Selection ==="
-      echo "Supported Node.js versions: 20, 22, 24 (minimum: 18, recommended: 24 LTS)"
-      echo "  - v24 = Active LTS (Krypton)"
-      echo "  - v22 = Maintenance LTS (Jod)"
-      echo "  - v20 = Maintenance LTS (Iron)"
+      echo "Supported Node.js versions: 18+ (LTS versions: 18, 20, 22, 24)"
       echo ""
-      read -r -p "Enter Node.js major version [24]: " node_version
-      node_version="${node_version:-24}"
 
-      # Validate Node.js version (must be >= 18)
-      if [[ "$node_version" -lt 18 ]]; then
-        echo "Error: Node.js version must be >= 18. Got: $node_version" >&2
+      # Use the version discovery CLI to select Node.js interactively
+      # The CLI outputs the result to stdout in format: path:source:version
+      # We use a temp file to capture the result while keeping the terminal interactive
+      node_result_file=$(mktemp)
+      trap "rm -f '$node_result_file'" EXIT
+
+      # Run the select command interactively (stdin/stderr connected to terminal)
+      # and capture only the final line (the result) to the temp file
+      (cd version-discovery && poetry run spack-version-discovery select node-js -c ">=18") | tail -1 > "$node_result_file"
+
+      node_result=$(cat "$node_result_file")
+      rm -f "$node_result_file"
+
+      if [[ -z "$node_result" ]] || [[ "$node_result" == *"Cancelled"* ]]; then
+        echo "Node.js selection cancelled." >&2
         exit 6
       fi
 
-      echo ""
-      echo "=== Node.js Environment Selection ==="
-      node_result=$(./scripts/discover-nodejs.sh "$node_version" interactive)
-
-      # Parse the result (format: path:source)
-      node_path="${node_result%:*}"
-      node_source="${node_result##*:}"
+      # Parse the result (format: path:source:version)
+      node_path="${node_result%%:*}"
+      rest="${node_result#*:}"
+      node_source="${rest%%:*}"
+      node_version="${rest##*:}"
 
       # Determine use_spack based on source
-      if [[ "$node_source" == "spack" ]] || [[ "$node_source" == "spack-install" ]]; then
+      if [[ "$node_source" == "spack_installed" ]] || [[ "$node_source" == "spack-install" ]]; then
         use_spack="true"
         if [[ "$node_source" == "spack-install" ]]; then
           echo ""
-          echo "You selected to use Spack for Node.js $node_version. The generated project will"
+          echo "You selected to install Node.js $node_version via Spack. The generated project will"
           echo "automatically install Node.js via Spack when you run 'just setup'."
           echo ""
+          # For spack-install, node_path will be set by spack-ensure.sh later
           node_path=""
         else
           echo ""
-          echo "Selected Node.js: $node_path (Spack)"
+          echo "Selected Node.js: $node_version from Spack"
+          echo "Path: $node_path"
           echo "The project will use this Spack Node.js."
           echo ""
         fi
       else
         use_spack="false"
         echo ""
-        echo "Selected Node.js: $node_path (${node_source})"
+        echo "Selected Node.js: $node_version (${node_source})"
+        echo "Path: $node_path"
         echo "The project will use this Node.js installation."
         echo ""
       fi
@@ -615,16 +685,24 @@ apply-the-template template_name project_path:
       # Act only after both answers are collected
       (cd "$gen_dir" && env -u PROMPT_COMMAND just setup)
 
-      # Keep hooks fresh irrespective of the answers
-      (cd "$gen_dir" && just update-pre-commit || true)
+      # Run update-pre-commit only if user said yes
+      case "${_ans_update:-y}" in
+        [Yy]|[Yy][Ee][Ss]|"")
+          (cd "$gen_dir" && just update-pre-commit || true)
+          ;;
+      esac
 
-      # Always run validate, retry once if fixers changed files
-      if (cd "$gen_dir" && env -u PROMPT_COMMAND just validate); then
-        :
-      else
-        echo "Initial validate failed, retrying after fixer changes..." >&2
-        (cd "$gen_dir" && env -u PROMPT_COMMAND just validate)
-      fi
+      # Run validate only if user said yes, retry once if fixers changed files
+      case "${_ans_validate:-y}" in
+        [Yy]|[Yy][Ee][Ss]|"")
+          if (cd "$gen_dir" && env -u PROMPT_COMMAND just validate); then
+            :
+          else
+            echo "Initial validate failed, retrying after fixer changes..." >&2
+            (cd "$gen_dir" && env -u PROMPT_COMMAND just validate)
+          fi
+          ;;
+      esac
     else
       echo "Non-interactive shell detected; run inside the project:"
       echo "  (cd \"$gen_dir\" && just setup && just update-pre-commit && just validate)"
@@ -726,15 +804,35 @@ _precommit_bootstrap:
     pre-commit install --install-hooks >/dev/null 2>&1 || true
 
 # Run formatting hooks (fixers that modify files)
+
+# Shows a line before each formatter and reports only if files were modified.
 format: _precommit_bootstrap
     #!/usr/bin/env bash
     set -euo pipefail
     export PATH="${HOME}/.local/bin:${PATH}"
+
+    # Helper function to run a formatter with clean output
+    run_fmt() {
+      local hook_id="$1"
+      echo "Running $hook_id..."
+      local output
+      output=$(pre-commit run "$hook_id" --all-files 2>&1) || true
+      # Check if hook exists
+      if echo "$output" | grep -q "No hook with id"; then
+        return 0
+      fi
+      # Show files that were modified
+      if echo "$output" | grep -qE "(Fixing|Fixed|files were modified)"; then
+        echo "$output" | grep -E "^Fixing" | head -20 || true
+      fi
+    }
+
     echo "==> Running formatting hooks"
-    pre-commit run end-of-file-fixer --all-files || true
-    pre-commit run trailing-whitespace --all-files || true
-    pre-commit run yamlfix --all-files || true
-    pre-commit run format-justfiles --all-files || true
+    run_fmt end-of-file-fixer
+    run_fmt trailing-whitespace
+    run_fmt yamlfix
+    run_fmt format-justfiles
+    echo "==> Formatting complete"
 
 # Validate all files with pre-commit (runs format first, then all hooks once)
 validate: format
