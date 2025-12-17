@@ -53,6 +53,8 @@ ensure-tools: ensure-spack
     fi
     # Ensure pre-commit is present (align with template behavior)
     command -v pre-commit >/dev/null 2>&1 || pipx install pre-commit
+    # Ensure poetry is present (needed for version-discovery)
+    command -v poetry >/dev/null 2>&1 || pipx install poetry
     # Install version-discovery package
     # Always run poetry install to ensure the venv is properly set up
     # This is fast if already installed (no-op) and fixes broken venvs
@@ -159,6 +161,14 @@ apply-the-template template_name project_path:
     if [ -z "$tmpl" ] || [ -z "$dest" ]; then
       echo "Usage: just apply-the-template TEMPLATE_NAME PROJECT_PATH" >&2
       exit 2
+    fi
+
+    # Check if target folder exists and is not empty
+    if [ -d "$dest" ] && [ -n "$(ls -A "$dest" 2>/dev/null)" ]; then
+      echo "ERROR: Target folder '$dest' is not empty." >&2
+      echo "The target folder must be empty or non-existent to apply a template." >&2
+      echo "Please remove the contents or choose a different destination path." >&2
+      exit 3
     fi
 
     # Resolve template path after move to ./templates:
