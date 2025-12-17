@@ -76,6 +76,23 @@ ensure-spack:
     set -euo pipefail
     SPACK_DIR="{{ spack_dir }}"
 
+    # Pre-check: Verify Python has working ctypes (required by Spack)
+    if ! python3 -c 'import ctypes' 2>/dev/null; then
+      echo ""
+      echo "ERROR: Python's ctypes module is broken on this system." >&2
+      echo "" >&2
+      echo "This is typically caused by mixed Python packages from different sources" >&2
+      echo "(e.g., Ubuntu official repos + deadsnakes PPA)." >&2
+      echo "" >&2
+      echo "To fix, try one of these commands:" >&2
+      echo "  sudo apt install --reinstall python3 python3-minimal libpython3-stdlib" >&2
+      echo "  # or for Python 3.12 specifically:" >&2
+      echo "  sudo apt install --reinstall python3.12 python3.12-minimal libpython3.12-minimal libpython3.12-stdlib" >&2
+      echo "" >&2
+      echo "Spack requires a working Python installation to function." >&2
+      exit 1
+    fi
+
     if [ -d "$SPACK_DIR" ] && [ -x "$SPACK_DIR/bin/spack" ]; then
       echo "Spack is already installed at $SPACK_DIR"
       "$SPACK_DIR/bin/spack" --version
@@ -687,8 +704,31 @@ apply-the-template template_name project_path:
       rest="${ruby_result#*:}"
       ruby_source="${rest%%:*}"
       ruby_version="${rest##*:}"
-      # Extract major.minor for spack.yaml
-      ruby_major_minor=$(echo "$ruby_version" | grep -oE '^[0-9]+\.[0-9]+')
+      
+      # For Ruby, we need a version that Spack has a checksum for
+      # If user selected a system Ruby (not from spack_repository or spack_installed),
+      # we need to find the best matching Spack version
+      if [[ "$ruby_source" == "system_path" ]] || [[ "$ruby_source" == "mise" ]]; then
+        # Get the major.minor version
+        ruby_major_minor=$(echo "$ruby_version" | grep -oE '^[0-9]+\.[0-9]+')
+        # Query Spack for safe versions and find the best match
+        spack_ruby_version=$("{{ spack_dir }}/bin/spack" versions --safe ruby 2>/dev/null | grep -E "^\s*${ruby_major_minor}\." | head -1 | tr -d ' ' || true)
+        if [[ -z "$spack_ruby_version" ]]; then
+          # No matching version in same major.minor, use the latest safe version
+          spack_ruby_version=$("{{ spack_dir }}/bin/spack" versions --safe ruby 2>/dev/null | grep -E '^\s*[0-9]+\.[0-9]+\.[0-9]+$' | head -1 | tr -d ' ' || true)
+        fi
+        if [[ -n "$spack_ruby_version" ]]; then
+          echo "Note: System Ruby $ruby_version selected, but Spack will use $spack_ruby_version (closest version with checksum)"
+          ruby_full_version="$spack_ruby_version"
+        else
+          # Fallback to a known good version
+          ruby_full_version="3.3.5"
+          echo "Note: Using Ruby $ruby_full_version (default Spack version)"
+        fi
+      else
+        # Use full version for Ruby from Spack sources
+        ruby_full_version="$ruby_version"
+      fi
 
       echo ""
       echo "--- OpenJDK Version ---"
@@ -757,7 +797,7 @@ apply-the-template template_name project_path:
       echo "Spack will be installed automatically if not present."
       echo ""
       echo "Selected configuration:"
-      echo "  - Ruby $ruby_major_minor (from $ruby_version)"
+      echo "  - Ruby $ruby_full_version"
       echo "  - OpenJDK $openjdk_full_version"
       echo "  - Graphviz $graphviz_full_version"
       echo "  - PlantUML $plantuml_full_version"
@@ -813,7 +853,7 @@ apply-the-template template_name project_path:
       extra_args+=("_node_version=$node_version")
     fi
     if [[ "$tmpl" == *"asciidoc-framework"* ]]; then
-      extra_args+=("_ruby_version=$ruby_major_minor")
+      extra_args+=("_ruby_version=$ruby_full_version")
       extra_args+=("_openjdk_version=$openjdk_full_version")
       extra_args+=("_graphviz_version=$graphviz_full_version")
       extra_args+=("_plantuml_version=$plantuml_full_version")
