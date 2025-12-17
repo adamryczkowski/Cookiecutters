@@ -663,6 +663,104 @@ apply-the-template template_name project_path:
       echo "Selected configuration:"
       echo "  - Node.js $node_version (source: $node_source)"
       echo ""
+    elif [[ "$tmpl" == *"asciidoc-framework"* ]]; then
+      echo ""
+      echo "=== AsciiDoc Tool Version Selection ==="
+      echo "The asciidoc-framework template requires Ruby, OpenJDK, Graphviz, and PlantUML."
+      echo "These will be managed via Spack."
+      echo ""
+
+      # Ruby version selection
+      echo "--- Ruby Version ---"
+      ruby_result_file=$(mktemp)
+      trap "rm -f '$ruby_result_file'" EXIT
+      (cd version-discovery && poetry run spack-version-discovery select ruby -c ">=3.0") | tail -1 > "$ruby_result_file"
+      ruby_result=$(cat "$ruby_result_file")
+      rm -f "$ruby_result_file"
+
+      if [[ -z "$ruby_result" ]] || [[ "$ruby_result" == *"Cancelled"* ]]; then
+        echo "Ruby selection cancelled." >&2
+        exit 6
+      fi
+
+      ruby_path="${ruby_result%%:*}"
+      rest="${ruby_result#*:}"
+      ruby_source="${rest%%:*}"
+      ruby_version="${rest##*:}"
+      # Extract major.minor for spack.yaml
+      ruby_major_minor=$(echo "$ruby_version" | grep -oE '^[0-9]+\.[0-9]+')
+
+      echo ""
+      echo "--- OpenJDK Version ---"
+      openjdk_result_file=$(mktemp)
+      trap "rm -f '$openjdk_result_file'" EXIT
+      (cd version-discovery && poetry run spack-version-discovery select openjdk -c ">=11") | tail -1 > "$openjdk_result_file"
+      openjdk_result=$(cat "$openjdk_result_file")
+      rm -f "$openjdk_result_file"
+
+      if [[ -z "$openjdk_result" ]] || [[ "$openjdk_result" == *"Cancelled"* ]]; then
+        echo "OpenJDK selection cancelled." >&2
+        exit 6
+      fi
+
+      openjdk_path="${openjdk_result%%:*}"
+      rest="${openjdk_result#*:}"
+      openjdk_source="${rest%%:*}"
+      openjdk_version="${rest##*:}"
+      # Extract major version for spack.yaml
+      openjdk_major=$(echo "$openjdk_version" | grep -oE '^[0-9]+')
+
+      echo ""
+      echo "--- Graphviz Version ---"
+      graphviz_result_file=$(mktemp)
+      trap "rm -f '$graphviz_result_file'" EXIT
+      (cd version-discovery && poetry run spack-version-discovery select graphviz -c ">=2.0") | tail -1 > "$graphviz_result_file"
+      graphviz_result=$(cat "$graphviz_result_file")
+      rm -f "$graphviz_result_file"
+
+      if [[ -z "$graphviz_result" ]] || [[ "$graphviz_result" == *"Cancelled"* ]]; then
+        echo "Graphviz selection cancelled." >&2
+        exit 6
+      fi
+
+      graphviz_path="${graphviz_result%%:*}"
+      rest="${graphviz_result#*:}"
+      graphviz_source="${rest%%:*}"
+      graphviz_version="${rest##*:}"
+      # Extract major version for spack.yaml
+      graphviz_major=$(echo "$graphviz_version" | grep -oE '^[0-9]+')
+
+      echo ""
+      echo "--- PlantUML Version ---"
+      plantuml_result_file=$(mktemp)
+      trap "rm -f '$plantuml_result_file'" EXIT
+      (cd version-discovery && poetry run spack-version-discovery select plantuml -c ">=1.0") | tail -1 > "$plantuml_result_file"
+      plantuml_result=$(cat "$plantuml_result_file")
+      rm -f "$plantuml_result_file"
+
+      if [[ -z "$plantuml_result" ]] || [[ "$plantuml_result" == *"Cancelled"* ]]; then
+        echo "PlantUML selection cancelled." >&2
+        exit 6
+      fi
+
+      plantuml_path="${plantuml_result%%:*}"
+      rest="${plantuml_result#*:}"
+      plantuml_source="${rest%%:*}"
+      plantuml_version="${rest##*:}"
+      # Extract major.minor for spack.yaml (e.g., 1.2024 from 1.2024.8)
+      plantuml_major_minor=$(echo "$plantuml_version" | grep -oE '^[0-9]+\.[0-9]+')
+
+      echo ""
+      echo "=== Configuration Summary ==="
+      echo "The template will use Spack to manage AsciiDoc tools."
+      echo "Spack will be installed automatically if not present."
+      echo ""
+      echo "Selected configuration:"
+      echo "  - Ruby $ruby_major_minor (from $ruby_version)"
+      echo "  - OpenJDK $openjdk_major (from $openjdk_version)"
+      echo "  - Graphviz $graphviz_major (from $graphviz_version)"
+      echo "  - PlantUML $plantuml_major_minor (from $plantuml_version)"
+      echo ""
     fi
 
     parent="$(dirname "$dest")"
@@ -712,6 +810,12 @@ apply-the-template template_name project_path:
     fi
     if [[ "$tmpl" == *"slidev-presentation"* ]]; then
       extra_args+=("_node_version=$node_version")
+    fi
+    if [[ "$tmpl" == *"asciidoc-framework"* ]]; then
+      extra_args+=("_ruby_version=$ruby_major_minor")
+      extra_args+=("_openjdk_version=$openjdk_major")
+      extra_args+=("_graphviz_version=$graphviz_major")
+      extra_args+=("_plantuml_version=$plantuml_major_minor")
     fi
     # Generate project using config file for author defaults and extra args for template-specific values
     cookiecutter --config-file "$tmpcfg" "$tmpl" -o "$parent" project_name="$name" repo_name="$target_basename" "${extra_args[@]}"

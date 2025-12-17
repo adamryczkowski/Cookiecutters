@@ -15,5 +15,9 @@
     "None"
   ],
   "initialize_precommit": "n",
-  "typos_language": "en"
+  "typos_language": "en",
+  "_ruby_version": "3.3",
+  "_openjdk_version": "21",
+  "_graphviz_version": "12",
+  "_plantuml_version": "1.2025"
 }

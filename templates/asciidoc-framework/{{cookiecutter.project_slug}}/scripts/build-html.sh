@@ -9,9 +9,15 @@ PROMPT_COMMAND="${PROMPT_COMMAND-}"
 # Ensure output and cache directories exist
 mkdir -p build/html build/html/images .asciidoctor/diagram-cache
 
-# Activate mise if available (for ruby/java/graphviz)
-if command -v mise >/dev/null 2>&1; then
-  eval "$(mise activate bash)"
+# Activate Spack environment if available (for ruby/java/graphviz/plantuml)
+if [ -f ".spack-activate.sh" ]; then
+  # shellcheck disable=SC1091
+  source ./.spack-activate.sh
+fi
+
+# Ensure Spack view is on PATH
+if [ -d ".spack-env/view/bin" ]; then
+  export PATH="$(pwd)/.spack-env/view/bin:$PATH"
 fi
 
 # Verify required tools

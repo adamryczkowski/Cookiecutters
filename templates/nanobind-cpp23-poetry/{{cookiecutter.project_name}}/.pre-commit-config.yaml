@@ -100,13 +100,12 @@ repos:
       - id: beautysh
         args: [--indent-size=4, --tab, --force-function-style=fnpar]
 
-  # Local shellcheck runner to lint only the files passed by pre-commit
-  - repo: https://github.com/koalaman/shellcheck-precommit
-    rev: v0.10.0
+  # ShellCheck via shellcheck-py (no Docker required)
+  - repo: https://github.com/shellcheck-py/shellcheck-py
+    rev: v0.11.0.1
     hooks:
       - id: shellcheck
         args: [-x]
-        types: [shell]
 
   # .gitignore tidying (exclude top-level .gitignore by default)
   - repo: https://github.com/lorenzwalthert/gitignore-tidy

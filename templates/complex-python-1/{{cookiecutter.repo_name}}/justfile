@@ -26,47 +26,42 @@ test:
     done
 
 # Run formatting hooks (fixers that modify files)
-# Shows verbose output indicating which files were modified by each formatter.
+# Shows a line before each formatter and reports only if files were modified.
 format:
     #!/usr/bin/env bash
     set -euo pipefail
     just install
+
+    # Helper function to run a formatter with clean output
+    run_fmt() {
+      local hook_id="$1"
+      local extra_args="${2:-}"
+      echo "Running $hook_id..."
+      local output
+      output=$(pre-commit run "$hook_id" --all-files $extra_args 2>&1) || true
+      # Check if hook exists
+      if echo "$output" | grep -q "No hook with id"; then
+        return 0
+      fi
+      # Show files that were modified
+      if echo "$output" | grep -qE "(Fixing|Fixed|files were modified)"; then
+        echo "$output" | grep -E "^Fixing" | head -20 || true
+      fi
+    }
+
     if command -v pre-commit &>/dev/null; then
       echo "==> Running formatting hooks"
-      echo ""
-      echo "--- Running end-of-file-fixer ---"
-      pre-commit run end-of-file-fixer --all-files --verbose || true
-      echo ""
-      echo "--- Running trailing-whitespace ---"
-      pre-commit run trailing-whitespace --all-files --verbose || true
-      echo ""
-      echo "--- Running mixed-line-ending ---"
-      pre-commit run mixed-line-ending --all-files --verbose || true
-      echo ""
-      echo "--- Running fix-byte-order-marker ---"
-      pre-commit run fix-byte-order-marker --all-files --verbose || true
-      echo ""
-      echo "--- Running ruff (lint with fix) ---"
-      pre-commit run ruff --all-files --verbose || true
-      echo ""
-      echo "--- Running ruff-format ---"
-      pre-commit run ruff-format --all-files --verbose || true
-      echo ""
-      echo "--- Running yamlfix ---"
-      pre-commit run yamlfix --all-files --verbose || true
-      echo ""
-      echo "--- Running beautysh ---"
-      pre-commit run beautysh --all-files --verbose || true
-      echo ""
-      echo "--- Running format-justfiles ---"
-      pre-commit run format-justfiles --all-files --verbose || true
-      echo ""
-      echo "--- Running codespell ---"
-      pre-commit run codespell --all-files --verbose || true
-      echo ""
-      echo "--- Running typos ---"
-      pre-commit run typos --all-files --verbose || true
-      echo ""
+      run_fmt end-of-file-fixer
+      run_fmt trailing-whitespace
+      run_fmt mixed-line-ending
+      run_fmt fix-byte-order-marker
+      run_fmt ruff
+      run_fmt ruff-format
+      run_fmt yamlfix
+      run_fmt beautysh
+      run_fmt format-justfiles
+      run_fmt codespell
+      run_fmt typos
       echo "==> Formatting complete"
     else
       echo "pre-commit not found, skipping format"

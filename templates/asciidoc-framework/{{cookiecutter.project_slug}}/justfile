@@ -17,27 +17,155 @@ help:
 # ---------------------------------------
 
 # Setup dev environment:
-# - Provision runtimes via mise
+# - Bootstrap Spack and install Ruby, Java, Graphviz, PlantUML
 # - Configure Bundler to use vendor/bundle and install gems
 # - Optionally install pre-commit hooks (if config present and repo is a git repo)
-setup: ensure-tools bundle-install install-hooks
+setup: install-deps bundle-install install-hooks
 
-# Run formatting hooks (fixers that modify files)
-format:
+# Install dependencies (Spack for Ruby/Java/Graphviz/PlantUML)
+install-deps:
     #!/usr/bin/env bash
     set -euo pipefail
+
+    # Load machine-specific configuration if present
+    RUBY_PATH=""
+    if [ -f ".project-config" ]; then
+      source ./.project-config
+    fi
+
+    # Bootstrap Spack and install tools if spack.yaml exists
+    # This project uses Spack for toolchain management (no mise)
+    if [ -f "spack.yaml" ]; then
+      bash ./scripts/spack-ensure.sh
+      if [ -f ".spack-activate.sh" ]; then
+        source ./.spack-activate.sh
+      fi
+    fi
+
+    # Determine which Ruby to use
+    # Priority: RUBY_PATH from config > Spack view Ruby
+    if [ -n "$RUBY_PATH" ] && [ -x "$RUBY_PATH" ]; then
+      RUBY_BIN="$RUBY_PATH"
+    elif [ -x ".spack-env/view/bin/ruby" ]; then
+      RUBY_BIN=".spack-env/view/bin/ruby"
+      export PATH="$(pwd)/.spack-env/view/bin:$PATH"
+    else
+      echo "Ruby is not available. Spack environment not set up correctly." >&2
+      echo "Please run 'just setup' to bootstrap Spack and install Ruby." >&2
+      exit 1
+    fi
+
+    echo "Using Ruby: $RUBY_BIN ($(${RUBY_BIN} --version))"
+
+    # Verify Java is available (needed for PlantUML)
+    if command -v java >/dev/null 2>&1; then
+      echo "Using Java: $(java -version 2>&1 | head -1)"
+    else
+      echo "Warning: Java not found. PlantUML diagrams may not work." >&2
+    fi
+
+    # Verify Graphviz dot is available
+    if command -v dot >/dev/null 2>&1; then
+      echo "Using Graphviz: $(dot -V 2>&1)"
+    else
+      echo "Warning: Graphviz 'dot' not found. Graphviz diagrams may not work." >&2
+    fi
+
+    # Verify PlantUML is available
+    if command -v plantuml >/dev/null 2>&1; then
+      echo "PlantUML available"
+    else
+      echo "Warning: PlantUML not found. PlantUML diagrams may not work." >&2
+    fi
+
+# Install Ruby gems via Bundler
+[private]
+bundle-install:
+    #!/usr/bin/env bash
+    set -euo pipefail
+
+    # Activate Spack environment if available
+    if [ -f ".spack-activate.sh" ]; then
+      source ./.spack-activate.sh
+    fi
+
+    # Ensure Spack view is on PATH
+    if [ -d ".spack-env/view/bin" ]; then
+      export PATH="$(pwd)/.spack-env/view/bin:$PATH"
+    fi
+
+    # Install bundler if missing
+    if ! command -v bundle >/dev/null 2>&1; then
+      echo "Installing bundler gem..."
+      if ! gem install --user-install bundler; then
+        # Fallback (Spack ruby typically writes under user dir already)
+        gem install bundler
+      fi
+      # Ensure Gem.bindir is on PATH for this shell
+      if command -v ruby >/dev/null 2>&1; then
+        BINDIR="$(ruby -e 'require %q[rubygems]; print Gem.bindir' 2>/dev/null || true)"
+        [ -n "${BINDIR:-}" ] && export PATH="${BINDIR}:${PATH}"
+      fi
+    fi
+
+    # Use Bundler with a project-local vendor path
+    bundle config set --local path 'vendor/bundle'
+    bundle install
+
+# Install pre-commit hooks
+[private]
+install-hooks:
+    #!/usr/bin/env bash
+    set -euo pipefail
+
+    # Ensure pre-commit is available
+    if ! command -v pre-commit >/dev/null 2>&1; then
+      if command -v pipx >/dev/null 2>&1; then
+        pipx install pre-commit || true
+      else
+        python3 -m pip install --user pre-commit || true
+        export PATH="$HOME/.local/bin:${PATH}"
+      fi
+    fi
+
+    # Install pre-commit hooks if config exists and we're in a git repo
+    if [ -d .git ] && [ -f .pre-commit-config.yaml ]; then
+      pre-commit install --install-hooks || true
+    fi
+
+# Run formatting hooks (fixers that modify files)
+# Shows a line before each formatter and reports only if files were modified.
+format: install-deps
+    #!/usr/bin/env bash
+    set -euo pipefail
+
+    # Activate Spack environment if available
+    if [ -f ".spack-activate.sh" ]; then
+      source ./.spack-activate.sh
+    fi
+
+    # Helper function to run a formatter with clean output
+    run_fmt() {
+      local hook_id="$1"
+      local extra_args="${2:-}"
+      echo "Running $hook_id..."
+      local output
+      output=$(pre-commit run "$hook_id" --all-files $extra_args 2>&1) || true
+      # Check if hook exists
+      if echo "$output" | grep -q "No hook with id"; then
+        return 0
+      fi
+      # Show files that were modified
+      if echo "$output" | grep -qE "(Fixing|Fixed|files were modified)"; then
+        echo "$output" | grep -E "^Fixing" | head -20 || true
+      fi
+    }
+
     if command -v pre-commit >/dev/null 2>&1 && [ -f ".pre-commit-config.yaml" ]; then
       echo "==> Running formatting hooks"
-      echo ""
-      echo "--- Running end-of-file-fixer ---"
-      pre-commit run end-of-file-fixer --all-files --verbose || true
-      echo ""
-      echo "--- Running trailing-whitespace ---"
-      pre-commit run trailing-whitespace --all-files --verbose || true
-      echo ""
-      echo "--- Running mixed-line-ending ---"
-      pre-commit run mixed-line-ending --all-files --verbose || true
-      echo ""
+      run_fmt end-of-file-fixer
+      run_fmt trailing-whitespace
+      run_fmt mixed-line-ending
       echo "==> Formatting complete"
     else
       echo "pre-commit not available or no .pre-commit-config.yaml; skipping format" >&2
@@ -51,6 +179,12 @@ format:
 validate: format
     #!/usr/bin/env bash
     set -euo pipefail
+
+    # Activate Spack environment if available
+    if [ -f ".spack-activate.sh" ]; then
+      source ./.spack-activate.sh
+    fi
+
     if command -v pre-commit >/dev/null 2>&1 && [ -f ".pre-commit-config.yaml" ]; then
       echo "==> Running all pre-commit hooks"
       pre-commit run --all-files
@@ -122,79 +256,9 @@ clean:
     set -euo pipefail
     rm -rf build .asciidoctor .cache 2>/dev/null || true
 
-# Deep clean (also removes Bundler install dir)
+# Deep clean (also removes Bundler install dir and Spack env)
 clean-deep: clean
     #!/usr/bin/env bash
     set -euo pipefail
-    rm -rf vendor/bundle 2>/dev/null || true
-
-# ---------------------------------------
-# Private helpers
-# ---------------------------------------
-
-[private]
-ensure-tools:
-    #!/usr/bin/env bash
-    set -euo pipefail
-    # Avoid unbound PROMPT_COMMAND under 'set -u' in some environments
-    PROMPT_COMMAND="${PROMPT_COMMAND-}"
-    # Activate mise if available and install declared tools
-    if command -v mise >/dev/null 2>&1; then
-      eval "$(mise activate bash)"
-      # Trust local mise config to avoid interactive prompt/errors
-      mise trust -y . || true
-      mise plugins install -a || true
-      mise install || true
-    else
-      echo "mise not found; ensure it is installed to provision toolchain." >&2
-    fi
-    # Ensure pre-commit available for optional hooks management
-    export PATH="$HOME/.local/bin:${PATH}"
-    if ! command -v pre-commit >/dev/null 2>&1; then
-      if command -v pipx >/dev/null 2>&1; then
-        pipx install pre-commit || true
-      else
-        echo "pipx not found; pre-commit will not be installed automatically." >&2
-      fi
-    fi
-
-[private]
-bundle-install:
-    #!/usr/bin/env bash
-    set -euo pipefail
-    # Avoid unbound PROMPT_COMMAND under 'set -u' in some environments
-    PROMPT_COMMAND="${PROMPT_COMMAND-}"
-    # Ensure mise toolchain is active and trusted for this directory
-    if command -v mise >/dev/null 2>&1; then
-      eval "$(mise activate bash)"
-      mise trust -y . || true
-    fi
-
-    # Install bundler if missing (prefer user install to avoid system dirs)
-    if ! command -v bundle >/dev/null 2>&1; then
-      echo "Installing bundler gem (user-local) ..."
-      if ! gem install --user-install bundler; then
-        # Fallback (mise ruby typically writes under user dir already)
-        gem install bundler
-      fi
-      # Ensure Gem.bindir is on PATH for this shell
-      if command -v ruby >/dev/null 2>&1; then
-        BINDIR="$(ruby -e 'require %q[rubygems]; print Gem.bindir' 2>/dev/null || true)"
-        [ -n "${BINDIR:-}" ] && export PATH="${BINDIR}:${PATH}"
-      fi
-    fi
-
-    # Use Bundler with a project-local vendor path
-    bundle config set --local path 'vendor/bundle'
-    bundle install
-
-[private]
-install-hooks: format
-    #!/usr/bin/env bash
-    set -euo pipefail
-    if [ -d .git ] && command -v pre-commit >/dev/null 2>&1 && [ -f ".pre-commit-config.yaml" ]; then
-      pre-commit install --install-hooks || true
-    else
-      echo "Skipping hook installation (missing .git, pre-commit, or config)" >&2
-    fi
+    rm -rf vendor/bundle .spack-env spack.lock .spack-activate.sh 2>/dev/null || true
 {% endraw %}

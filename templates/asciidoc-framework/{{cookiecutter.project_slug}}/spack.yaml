@@ -1,0 +1,30 @@
+---
+# Spack environment for {{ cookiecutter.project_title }}
+# This file defines system-level dependencies managed by Spack.
+# See: https://spack.readthedocs.io/en/latest/environments.html
+spack:
+  # Root specs for this project
+  specs:
+    # Ruby runtime for Asciidoctor toolchain (asciidoctor, asciidoctor-pdf, asciidoctor-diagram)
+    # Using @= for exact version matching to avoid Spack picking unexpected versions
+    - ruby@={{ cookiecutter._ruby_version }}
+    # Java is needed by some asciidoctor-diagram processors (e.g., PlantUML, ditaa)
+    - openjdk@={{ cookiecutter._openjdk_version }}
+    # Graphviz provides the `dot` binary used by PlantUML and Graphviz diagrams
+    - graphviz@={{ cookiecutter._graphviz_version }}
+    # PlantUML CLI for UML diagrams (requires Java)
+    - plantuml@={{ cookiecutter._plantuml_version }}
+
+  # Create a unified view with symlinks for easy PATH integration
+  view: true
+
+  # Prefer to deduplicate dependency trees across root specs
+  concretizer:
+    unify: when_possible
+    reuse: true
+
+  # Package requirements to avoid broken/future versions
+  packages:
+    ncurses:
+      # Require exactly stable 6.5 release (avoid broken "current" snapshots with future dates)
+      require: '@=6.5'

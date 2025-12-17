@@ -8,6 +8,12 @@
 /vendor/bundle/
 /.bundle/
 
+# Spack environment (generated)
+/.spack-env/
+/spack.lock
+/.spack-activate.sh
+/.project-config
+
 # Editors/OS
 .DS_Store
 .idea/
