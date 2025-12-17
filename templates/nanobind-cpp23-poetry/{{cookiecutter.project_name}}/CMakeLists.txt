@@ -17,7 +17,7 @@ if(NOT SKBUILD)
 endif()
 
 # Python and nanobind
-find_package(Python {{ cookiecutter._python_version }} REQUIRED
+find_package(Python {{ cookiecutter._python_version.split('.')[:2] | join('.') }} REQUIRED
   COMPONENTS Interpreter Development.Module
   OPTIONAL_COMPONENTS Development.SABIModule
 )

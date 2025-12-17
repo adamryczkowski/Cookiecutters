@@ -357,158 +357,180 @@ apply-the-template template_name project_path:
     elif [[ "$tmpl" == *"nanobind-cpp23-poetry"* ]]; then
       # This template needs BOTH Python and C++ compilers/build tools
       echo ""
-      echo "=== Python Version Selection ==="
-      echo "Supported Python versions: 3.12, 3.13, 3.14 (minimum: 3.12)"
+      echo "=== Nanobind C++23 Poetry Build Environment Selection ==="
+      echo "This template requires Python, GCC, LLVM/Clang, CMake, and Ninja."
       echo ""
-      read -r -p "Enter Python version [3.12]: " python_version
-      python_version="${python_version:-3.12}"
 
-      # Validate Python version (must be >= 3.12)
-      major="${python_version%%.*}"
-      minor="${python_version#*.}"
-      minor="${minor%%.*}"
-      if [[ "$major" -lt 3 ]] || { [[ "$major" -eq 3 ]] && [[ "$minor" -lt 12 ]]; }; then
-        echo "Error: Python version must be >= 3.12. Got: $python_version" >&2
+      # Helper function to parse version discovery result (path:source:version)
+      parse_result() {
+        local result="$1"
+        echo "${result%%:*}"  # path
+      }
+      parse_source() {
+        local result="$1"
+        local rest="${result#*:}"
+        echo "${rest%%:*}"  # source
+      }
+      parse_version() {
+        local result="$1"
+        echo "${result##*:}"  # version
+      }
+
+      # Python Selection
+      echo ""
+      echo "=== Python Selection ==="
+      echo "Minimum version: Python 3.12+"
+      echo ""
+
+      python_result_file=$(mktemp)
+      trap "rm -f '$python_result_file'" EXIT
+      (cd version-discovery && poetry run spack-version-discovery select python -c ">=3.12") | tail -1 > "$python_result_file"
+      python_result=$(cat "$python_result_file")
+      rm -f "$python_result_file"
+
+      if [[ -z "$python_result" ]] || [[ "$python_result" == *"Cancelled"* ]]; then
+        echo "Python selection cancelled." >&2
         exit 6
       fi
 
-      echo ""
-      echo "=== Python Environment Selection ==="
-      python_result=$(./scripts/discover-python.sh "$python_version" interactive)
-
-      # Parse the result (format: path:source)
-      python_path="${python_result%:*}"
-      python_source="${python_result##*:}"
+      python_path=$(parse_result "$python_result")
+      python_source=$(parse_source "$python_result")
+      python_version=$(parse_version "$python_result")
 
       # Determine use_spack based on source
-      if [[ "$python_source" == "spack" ]] || [[ "$python_source" == "spack-install" ]]; then
+      if [[ "$python_source" == "spack_installed" ]] || [[ "$python_source" == "spack-install" ]]; then
         use_spack="true"
         if [[ "$python_source" == "spack-install" ]]; then
           echo ""
-          echo "You selected to use Spack for Python $python_version. The generated project will"
-          echo "automatically install Python via Spack when you run 'just setup'."
-          echo ""
-          python_path=""
+          echo "Python $python_version will be installed via Spack."
         else
           echo ""
-          echo "Selected Python: $python_path (Spack)"
-          echo "The project will use this Spack Python for the virtualenv."
-          echo ""
+          echo "Selected Python: $python_version (spack_installed)"
+          [[ -n "$python_path" ]] && echo "Path: $python_path"
         fi
       else
         use_spack="false"
         echo ""
-        echo "Selected Python: $python_path (${python_source})"
-        echo "The project will use this Python for the virtualenv."
-        echo ""
+        echo "Selected Python: $python_version ($python_source)"
+        [[ -n "$python_path" ]] && echo "Path: $python_path"
       fi
 
+      # GCC Selection
       echo ""
       echo "=== GCC Compiler Selection ==="
-      echo "This template requires BOTH GCC and LLVM/Clang for matrix builds (gcc/llvm × Debug/Release)."
       echo "Minimum version for C++23: GCC 14+"
       echo ""
 
-      # Use discover-compiler.sh for GCC
-      gcc_result=$(./scripts/discover-compiler.sh gcc 14 interactive)
-      gcc_path="${gcc_result%:*}"
-      gcc_source="${gcc_result##*:}"
+      gcc_result_file=$(mktemp)
+      trap "rm -f '$gcc_result_file'" EXIT
+      (cd version-discovery && poetry run spack-version-discovery select gcc -c ">=14") | tail -1 > "$gcc_result_file"
+      gcc_result=$(cat "$gcc_result_file")
+      rm -f "$gcc_result_file"
 
-      # Extract version from path or use default for spack-install
-      if [[ "$gcc_source" == "spack-install" ]]; then
-        gcc_version="15"  # Latest stable version
-        echo ""
-        echo "GCC will be installed via Spack (version $gcc_version)."
-      elif [[ -n "$gcc_path" ]] && [[ -x "$gcc_path" ]]; then
-        gcc_version=$("$gcc_path" --version 2>&1 | head -1 | grep -oP '\d+\.\d+\.\d+' | head -1 | cut -d. -f1)
-        echo ""
-        echo "Selected GCC: $gcc_path (version $gcc_version, source: $gcc_source)"
-      else
-        gcc_version="15"
-        echo ""
-        echo "GCC will be installed via Spack (version $gcc_version)."
+      if [[ -z "$gcc_result" ]] || [[ "$gcc_result" == *"Cancelled"* ]]; then
+        echo "GCC selection cancelled." >&2
+        exit 6
       fi
 
+      gcc_path=$(parse_result "$gcc_result")
+      gcc_source=$(parse_source "$gcc_result")
+      gcc_version=$(parse_version "$gcc_result")
+
+      if [[ "$gcc_source" == "spack-install" ]]; then
+        echo ""
+        echo "GCC $gcc_version will be installed via Spack."
+      else
+        echo ""
+        echo "Selected GCC: $gcc_version ($gcc_source)"
+        [[ -n "$gcc_path" ]] && echo "Path: $gcc_path"
+      fi
+
+      # LLVM/Clang Selection
       echo ""
       echo "=== LLVM/Clang Compiler Selection ==="
       echo "Minimum version for C++23: LLVM/Clang 18+"
       echo ""
 
-      # Use discover-compiler.sh for LLVM
-      llvm_result=$(./scripts/discover-compiler.sh llvm 18 interactive)
-      llvm_path="${llvm_result%:*}"
-      llvm_source="${llvm_result##*:}"
+      llvm_result_file=$(mktemp)
+      trap "rm -f '$llvm_result_file'" EXIT
+      (cd version-discovery && poetry run spack-version-discovery select llvm -c ">=18") | tail -1 > "$llvm_result_file"
+      llvm_result=$(cat "$llvm_result_file")
+      rm -f "$llvm_result_file"
 
-      # Extract version from path or use default for spack-install
-      if [[ "$llvm_source" == "spack-install" ]]; then
-        llvm_version="21"  # Latest stable version
-        echo ""
-        echo "LLVM/Clang will be installed via Spack (version $llvm_version)."
-      elif [[ -n "$llvm_path" ]] && [[ -x "$llvm_path" ]]; then
-        llvm_version=$("$llvm_path" --version 2>&1 | head -1 | grep -oP 'version \K\d+' | head -1)
-        if [[ -z "$llvm_version" ]]; then
-          llvm_version=$("$llvm_path" --version 2>&1 | head -1 | grep -oP '\d+\.\d+' | head -1 | cut -d. -f1)
-        fi
-        echo ""
-        echo "Selected LLVM/Clang: $llvm_path (version $llvm_version, source: $llvm_source)"
-      else
-        llvm_version="21"
-        echo ""
-        echo "LLVM/Clang will be installed via Spack (version $llvm_version)."
+      if [[ -z "$llvm_result" ]] || [[ "$llvm_result" == *"Cancelled"* ]]; then
+        echo "LLVM selection cancelled." >&2
+        exit 6
       fi
 
+      llvm_path=$(parse_result "$llvm_result")
+      llvm_source=$(parse_source "$llvm_result")
+      llvm_version=$(parse_version "$llvm_result")
+
+      if [[ "$llvm_source" == "spack-install" ]]; then
+        echo ""
+        echo "LLVM/Clang $llvm_version will be installed via Spack."
+      else
+        echo ""
+        echo "Selected LLVM/Clang: $llvm_version ($llvm_source)"
+        [[ -n "$llvm_path" ]] && echo "Path: $llvm_path"
+      fi
+
+      # CMake Selection
       echo ""
       echo "=== CMake Selection ==="
       echo ""
 
-      # Use discover-build-tools.sh for CMake
-      cmake_result=$(./scripts/discover-build-tools.sh cmake 3.28 interactive)
-      cmake_path="${cmake_result%:*}"
-      cmake_source="${cmake_result##*:}"
+      cmake_result_file=$(mktemp)
+      trap "rm -f '$cmake_result_file'" EXIT
+      (cd version-discovery && poetry run spack-version-discovery select cmake -c ">=3.28") | tail -1 > "$cmake_result_file"
+      cmake_result=$(cat "$cmake_result_file")
+      rm -f "$cmake_result_file"
 
-      # Extract version from path or use default for spack-install
-      if [[ "$cmake_source" == "spack-install" ]]; then
-        cmake_version="3.28"  # Minimum required version (Spack will pick latest available >= 3.28)
-        echo ""
-        echo "CMake will be installed via Spack (version >= $cmake_version)."
-      elif [[ -n "$cmake_path" ]] && [[ -x "$cmake_path" ]]; then
-        cmake_version=$("$cmake_path" --version 2>&1 | head -1 | grep -oP 'version \K[\d.]+' | head -1)
-        if [[ -z "$cmake_version" ]]; then
-          cmake_version=$("$cmake_path" --version 2>&1 | head -1 | grep -oP '[\d]+\.[\d]+' | head -1)
-        fi
-        echo ""
-        echo "Selected CMake: $cmake_path (version $cmake_version, source: $cmake_source)"
-      else
-        cmake_version="3.28"
-        echo ""
-        echo "CMake will be installed via Spack (version >= $cmake_version)."
+      if [[ -z "$cmake_result" ]] || [[ "$cmake_result" == *"Cancelled"* ]]; then
+        echo "CMake selection cancelled." >&2
+        exit 6
       fi
 
+      cmake_path=$(parse_result "$cmake_result")
+      cmake_source=$(parse_source "$cmake_result")
+      cmake_version=$(parse_version "$cmake_result")
+
+      if [[ "$cmake_source" == "spack-install" ]]; then
+        echo ""
+        echo "CMake $cmake_version will be installed via Spack."
+      else
+        echo ""
+        echo "Selected CMake: $cmake_version ($cmake_source)"
+        [[ -n "$cmake_path" ]] && echo "Path: $cmake_path"
+      fi
+
+      # Ninja Selection
       echo ""
       echo "=== Ninja Selection ==="
       echo ""
 
-      # Use discover-build-tools.sh for Ninja
-      ninja_result=$(./scripts/discover-build-tools.sh ninja 1.11 interactive)
-      ninja_path="${ninja_result%:*}"
-      ninja_source="${ninja_result##*:}"
+      ninja_result_file=$(mktemp)
+      trap "rm -f '$ninja_result_file'" EXIT
+      (cd version-discovery && poetry run spack-version-discovery select ninja -c ">=1.11") | tail -1 > "$ninja_result_file"
+      ninja_result=$(cat "$ninja_result_file")
+      rm -f "$ninja_result_file"
 
-      # Extract version from path or use default for spack-install
+      if [[ -z "$ninja_result" ]] || [[ "$ninja_result" == *"Cancelled"* ]]; then
+        echo "Ninja selection cancelled." >&2
+        exit 6
+      fi
+
+      ninja_path=$(parse_result "$ninja_result")
+      ninja_source=$(parse_source "$ninja_result")
+      ninja_version=$(parse_version "$ninja_result")
+
       if [[ "$ninja_source" == "spack-install" ]]; then
-        ninja_version="1.13"  # Latest stable version
         echo ""
-        echo "Ninja will be installed via Spack (version $ninja_version)."
-      elif [[ -n "$ninja_path" ]] && [[ -x "$ninja_path" ]]; then
-        ninja_version=$("$ninja_path" --version 2>&1 | head -1 | grep -oP '^[\d]+\.[\d]+' | head -1)
-        if [[ -z "$ninja_version" ]]; then
-          ninja_version=$("$ninja_path" --version 2>&1 | head -1 | grep -oP '[\d]+\.[\d]+' | head -1)
-        fi
-        echo ""
-        echo "Selected Ninja: $ninja_path (version $ninja_version, source: $ninja_source)"
+        echo "Ninja $ninja_version will be installed via Spack."
       else
-        ninja_version="1.13"
         echo ""
-        echo "Ninja will be installed via Spack (version $ninja_version)."
+        echo "Selected Ninja: $ninja_version ($ninja_source)"
+        [[ -n "$ninja_path" ]] && echo "Path: $ninja_path"
       fi
 
       echo ""
