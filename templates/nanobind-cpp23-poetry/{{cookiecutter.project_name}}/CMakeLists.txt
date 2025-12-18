@@ -16,6 +16,15 @@ if(NOT SKBUILD)
   )
 endif()
 
+# Enable Position Independent Code globally for all targets.
+# This is required because:
+# 1. Python extension modules are shared libraries (.so)
+# 2. Static libraries linked into shared libraries must be compiled with -fPIC
+# 3. This applies to all code in this project, including the cpp/ subdirectory
+# Note: This is a fundamental requirement for Python extensions on x86_64 Linux,
+# regardless of how Python itself was compiled.
+set(CMAKE_POSITION_INDEPENDENT_CODE ON)
+
 # Python and nanobind
 find_package(Python {{ cookiecutter._python_version.split('.')[:2] | join('.') }} REQUIRED
   COMPONENTS Interpreter Development.Module

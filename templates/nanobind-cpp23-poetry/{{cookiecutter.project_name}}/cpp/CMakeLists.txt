@@ -81,6 +81,12 @@ add_library(mylib
 )
 target_include_directories(mylib PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
 target_compile_features(mylib PUBLIC cxx_std_23)
+# Note: POSITION_INDEPENDENT_CODE is set globally in the top-level CMakeLists.txt
+# when building for Python bindings. When building standalone (STANDALONE=TRUE),
+# we also need -fPIC if the library will be linked into a shared library.
+if(STANDALONE)
+  set_target_properties(mylib PROPERTIES POSITION_INDEPENDENT_CODE ON)
+endif()
 
 # Testing
 include(CTest)

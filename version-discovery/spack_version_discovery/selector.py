@@ -176,15 +176,29 @@ class VersionSelector:
     ) -> VersionInfo | None:
         """Auto-select the best version for testing/CI purposes.
 
-        Algorithm prioritizes AVAILABILITY over version freshness:
-        1. If available in spack_installed, use the highest stable version
-           (already installed via Spack, ready to use)
-        2. If available in system_path, use the highest stable version
-           (can be registered as Spack external via _external_prefix variable)
-        3. If available in spack_buildcache, use the highest stable version
-           (can be installed quickly without building)
-        4. If available in spack_repository, use the highest stable version
-           (can be built from source)
+        Algorithm (depends on use_system flag):
+
+        When use_system=True (endpoint tools like node-js, ruby):
+        1. Prefer system_path versions (can be symlinked to deps/bin)
+        2. Then spack_installed versions
+        3. Then buildcache versions
+        4. Last resort: repository versions (safe, older versions)
+
+        When use_system=False (dependency tools like gcc, python):
+        1. Prefer spack_installed versions (for Spack environment consistency)
+        2. Then system_path versions (may not be usable by Spack)
+        3. Then buildcache versions
+        4. Last resort: repository versions (safe, older versions)
+
+        Compatibility rules are tool-specific:
+        - gcc/llvm/clang: major version match is enough
+        - python: major.minor must match
+        - node/openjdk: major version match
+        - cmake/ninja/ruby: major.minor match
+        - others: major.minor match (default)
+
+        This algorithm is different from the interactive selection algorithm which
+        shows all versions sorted by preference for user choice.
 
         Args:
             versions: List of discovered versions
@@ -207,12 +221,12 @@ class VersionSelector:
         if not stable_matching:
             stable_matching = matching  # Fall back to all if no stable versions
 
-        # Categorize versions by source (using stable versions)
-        spack_installed = [
+        # Categorize versions by source
+        spack_installed_versions = [
             v for v in stable_matching
             if v.source == VersionSource.SPACK_INSTALLED
         ]
-        system_path = [
+        system_path_versions = [
             v for v in stable_matching
             if v.source == VersionSource.SYSTEM_PATH
         ]
@@ -225,24 +239,49 @@ class VersionSelector:
             if v.source == VersionSource.SPACK_REPOSITORY
         ]
 
-        # Step 1: Prefer spack_installed versions (already installed via Spack)
-        if spack_installed:
-            return max(spack_installed, key=lambda v: self._version_tuple(v.version))
+        # Selection order depends on use_system flag
+        if requirement.use_system:
+            # Endpoint tools: prefer system PATH versions
+            # These can be symlinked to deps/bin without Spack installation
+            ordered_sources = [
+                system_path_versions,
+                spack_installed_versions,
+                buildcache_versions,
+            ]
+        else:
+            # Dependency tools: prefer Spack-managed versions
+            # System PATH versions may not be usable by Spack environment
+            ordered_sources = [
+                spack_installed_versions,
+                system_path_versions,
+                buildcache_versions,
+            ]
 
-        # Step 2: Prefer system_path versions (can be registered as Spack external)
-        # The auto-select script will output the external prefix for these
-        if system_path:
-            return max(system_path, key=lambda v: self._version_tuple(v.version))
+        # Try each source in order
+        for source_versions in ordered_sources:
+            if source_versions:
+                target_version = self._find_target_stable_version(source_versions, tool_name)
+                if target_version:
+                    return target_version
 
-        # Step 3: Prefer buildcache versions (quick install, no build needed)
-        if buildcache_versions:
-            return max(buildcache_versions, key=lambda v: self._version_tuple(v.version))
-
-        # Step 4: Fall back to repository versions (requires building from source)
+        # Fall back to repository versions
+        # IMPORTANT: Prefer older stable versions to avoid checksum issues
+        # The newest versions often don't have checksums yet
         if repository_versions:
-            return max(repository_versions, key=lambda v: self._version_tuple(v.version))
+            safe_repo_version = self._find_safe_repository_version(
+                repository_versions, tool_name
+            )
+            if safe_repo_version:
+                return safe_repo_version
 
-        return None
+        # Last resort - return any matching version
+        # Sort by priority and version, prefer installed
+        sorted_versions = sorted(
+            stable_matching,
+            key=lambda v: (v.is_installed, v.priority, self._version_tuple(v.version)),
+            reverse=True,
+        )
+        return sorted_versions[0] if sorted_versions else None
 
     def _find_target_stable_version(
         self,
@@ -361,6 +400,88 @@ class VersionSelector:
 
         # Return the oldest compatible version
         return min(compatible, key=lambda v: self._version_tuple(v.version))
+
+    def _find_safe_repository_version(
+        self,
+        versions: list[VersionInfo],
+        tool_name: str,
+    ) -> VersionInfo | None:
+        """Find a safe repository version that's likely to have a checksum.
+
+        The newest versions in Spack's repository often don't have checksums yet,
+        which causes Spack to prompt for confirmation (failing in non-interactive mode).
+
+        Strategy (tool-specific grouping):
+        - For gcc/llvm/clang/node-js: group by major version (skip highest major)
+        - For python/ruby: group by major.minor (skip highest major.minor)
+        - Default: group by major.minor
+
+        1. Group versions by the appropriate key (major or major.minor)
+        2. Skip the highest group (most likely to lack checksums)
+        3. Return the highest version from the second-highest group
+        4. If only one group exists, return the second-highest version
+
+        Args:
+            versions: Repository versions to consider
+            tool_name: Tool name for tool-specific grouping
+
+        Returns:
+            A safe repository version, or None
+        """
+        if not versions:
+            return None
+
+        # Filter out pre-release versions
+        stable = [v for v in versions if not self._is_prerelease(v.version)]
+        if not stable:
+            stable = versions
+
+        # Sort by version descending
+        sorted_versions = sorted(
+            stable,
+            key=lambda v: self._version_tuple(v.version),
+            reverse=True
+        )
+
+        if len(sorted_versions) == 1:
+            # Only one version available, use it
+            return sorted_versions[0]
+
+        # Determine grouping strategy based on tool
+        # Tools where only major version matters for compatibility
+        major_only_tools = ('gcc', 'llvm', 'clang', 'node', 'node-js', 'nodejs', 'openjdk', 'java', 'jdk')
+        use_major_only = tool_name in major_only_tools
+
+        # Group versions by appropriate key
+        by_group: dict[tuple[int, ...], list[VersionInfo]] = {}
+        for v in sorted_versions:
+            v_tuple = self._version_tuple(v.version)
+            if use_major_only:
+                # Group by major version only
+                key = (v_tuple[0],) if v_tuple else (0,)
+            else:
+                # Group by major.minor
+                if len(v_tuple) >= 2:
+                    key = (v_tuple[0], v_tuple[1])
+                else:
+                    key = (v_tuple[0], 0) if v_tuple else (0, 0)
+            if key not in by_group:
+                by_group[key] = []
+            by_group[key].append(v)
+
+        # Sort groups by version descending
+        sorted_groups = sorted(by_group.keys(), reverse=True)
+
+        if len(sorted_groups) == 1:
+            # Only one group - return second-highest version if available
+            group_versions = by_group[sorted_groups[0]]
+            if len(group_versions) > 1:
+                return group_versions[1]  # Second-highest
+            return group_versions[0]  # Only one version
+
+        # Multiple groups - skip the highest, use second-highest group
+        second_group = sorted_groups[1]
+        return by_group[second_group][0]  # Highest version in second group
 
     def _is_version_compatible(
         self,

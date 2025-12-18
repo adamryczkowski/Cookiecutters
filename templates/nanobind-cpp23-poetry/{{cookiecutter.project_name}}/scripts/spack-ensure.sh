@@ -2,6 +2,32 @@
 # spack-ensure.sh - Ensure Spack is installed and the project environment is ready
 # This script is called by the justfile to bootstrap Spack if needed.
 # For nanobind projects, this ensures Python, C++ compilers, and build tools are available.
+#
+# ARCHITECTURE NOTE:
+# This script contains bash-based version compatibility logic that mirrors the Python
+# implementation in the Cookiecutters repository's version-discovery module.
+#
+# The version selection architecture has two phases:
+# 1. TEMPLATE INSTANTIATION TIME: The Python-based spack-version-discovery module
+#    (in the Cookiecutters repo) uses sophisticated algorithms to select optimal
+#    tool versions based on what's available locally, in buildcaches, and in the
+#    Spack repository. This runs when `cookiecutter` generates a new project.
+#
+# 2. RUNTIME (this script): Generated projects need self-contained bash logic for
+#    runtime checks because they don't have access to the version-discovery module.
+#    This script handles:
+#    - Checking if compatible versions are already installed
+#    - Installing missing packages via Spack
+#    - Setting up the project environment
+#
+# The compatibility rules implemented here should match those in:
+#   version-discovery/spack_version_discovery/selector.py::_is_version_compatible()
+#
+# Tool-specific compatibility rules:
+#   - gcc/llvm/clang: major version match is enough (e.g., 21.x matches 21)
+#   - python: major.minor must match (e.g., 3.12.x matches 3.12)
+#   - cmake/ninja: major.minor must match
+#   - node/openjdk: major version match is enough
 
 set -euo pipefail
 
@@ -174,10 +200,30 @@ function ensure_compiler() {
 
 	log_info "Checking for $spack_pkg in Spack..."
 
-	# Check if compiler is already installed
+	# Extract package name and version (e.g., "llvm@20.1.8" -> "llvm" and "20.1.8")
+	local pkg_name="${spack_pkg%%@*}"
+	local pkg_version="${spack_pkg#*@}"
+
+	# Extract major version for compatibility check (e.g., "20.1.8" -> "20")
+	local major_version="${pkg_version%%.*}"
+
+	# First, check if exact version is already installed
 	if spack find "$spack_pkg" >/dev/null 2>&1; then
 		log_info "$spack_pkg is already installed in Spack"
 		return 0
+	fi
+
+	# For compilers (gcc, llvm), check if a compatible version (same major or higher) is installed
+	# This allows reusing llvm@21.1.4 when llvm@20.1.8 is requested
+	if [[ "$pkg_name" == "gcc" ]] || [[ "$pkg_name" == "llvm" ]]; then
+		local compatible_spec="${pkg_name}@${major_version}:"
+		if spack find "$compatible_spec" >/dev/null 2>&1; then
+			local installed_version
+			installed_version=$(spack find --format "{version}" "$compatible_spec" 2>/dev/null | head -1)
+			log_info "Found compatible $pkg_name version: $installed_version (requested: $pkg_version)"
+			log_info "Reusing installed $pkg_name@$installed_version instead of building $spack_pkg"
+			return 0
+		fi
 	fi
 
 	log_info "Installing $spack_pkg via Spack (this may take a while)..."
@@ -350,9 +396,45 @@ EOF
 	log_info "Generated activation script: $activate_script"
 }
 
+# Check if environment is already fully set up (fast path)
+# This avoids running any Spack commands if everything is already in place
+function is_environment_ready() {
+	local project_dir
+	project_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+
+	# All these files/directories must exist
+	if [[ ! -d "$project_dir/.spack-env" ]] || \
+	   [[ ! -f "$project_dir/spack.lock" ]] || \
+	   [[ ! -f "$project_dir/.spack-activate.sh" ]]; then
+		return 1
+	fi
+
+	# Check if the view directory exists and has content
+	# Note: External packages (like system LLVM) are NOT symlinked into the view,
+	# so we can't check for clang++ in the view. Instead, we check for:
+	# 1. Python (always from Spack, so should be in view)
+	# 2. The view/bin directory exists and has executables
+	local view_bin="$project_dir/.spack-env/view/bin"
+	local python_bin="$view_bin/python3"
+
+	if [[ -d "$view_bin" ]] && [[ -x "$python_bin" ]]; then
+		# The environment is set up - spack.lock exists, view is populated
+		# External packages are handled by spack env activate
+		return 0
+	fi
+
+	return 1
+}
+
 # Main entry point
 function main() {
 	local spack_location
+
+	# Fast path: if environment is already fully set up, skip everything
+	if is_environment_ready; then
+		log_info "Spack environment already fully configured, skipping setup"
+		return 0
+	fi
 
 	# Validate Python version
 	if [[ -n "$PYTHON_VERSION" ]]; then

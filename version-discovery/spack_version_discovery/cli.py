@@ -459,6 +459,83 @@ def check(
         raise typer.Exit(1)
 
 
+@app.command(name="find-compatible")
+def find_compatible(
+    tool: Annotated[
+        str,
+        typer.Argument(help="Tool name to find compatible version for."),
+    ],
+    requested_version: Annotated[
+        str,
+        typer.Argument(help="Requested version (e.g., '3.12', '15.2.0', '21')."),
+    ],
+    installed_only: Annotated[
+        bool,
+        typer.Option("--installed-only", "-i", help="Only check installed versions."),
+    ] = True,
+) -> None:
+    """Find a compatible installed version for a tool.
+
+    This command checks if a compatible version is already installed.
+    Compatibility rules are tool-specific:
+    - gcc/llvm/clang: major version match is enough (e.g., 21.1.4 is compatible with 21)
+    - python: major.minor must match (e.g., 3.12.5 is compatible with 3.12)
+    - node/openjdk: major version match is enough
+    - others: major.minor must match
+
+    Exit codes:
+    - 0: Compatible version found (outputs version info)
+    - 1: No compatible version found
+
+    Output format (stdout): version:source:path
+    """
+    import sys
+
+    service = VersionDiscoveryService()
+    requirement = ToolRequirement(name=tool, version_constraint=f">={requested_version}")
+
+    with stderr_console.status(f"[bold green]Finding compatible {tool} version..."):
+        versions = asyncio.run(service.discover_versions(requirement))
+
+    # Filter to installed versions only if requested
+    if installed_only:
+        versions = [v for v in versions if v.is_installed]
+
+    if not versions:
+        stderr_console.print(f"[red]No installed {tool} versions found[/red]")
+        raise typer.Exit(1)
+
+    # Parse requested version tuple
+    requested_tuple = service.selector._version_tuple(requested_version)
+
+    # Find compatible version using the selector's compatibility logic
+    compatible = None
+    for v in versions:
+        v_tuple = service.selector._version_tuple(v.version)
+        if service.selector._is_version_compatible(v_tuple, requested_tuple, tool):
+            if compatible is None:
+                compatible = v
+            else:
+                # Prefer higher version among compatible ones
+                if service.selector._version_tuple(v.version) > service.selector._version_tuple(compatible.version):
+                    compatible = v
+
+    if not compatible:
+        stderr_console.print(f"[red]No compatible {tool} version found for {requested_version}[/red]")
+        raise typer.Exit(1)
+
+    # Output in parseable format
+    path = str(compatible.path) if compatible.path else ""
+    source = compatible.source.value
+
+    stderr_console.print(f"[green]Found compatible:[/green] {compatible.version} ({source})", highlight=False)
+    if path:
+        stderr_console.print(f"[green]Path:[/green] {path}", highlight=False)
+
+    # Print to stdout in parseable format
+    print(f"{compatible.version}:{source}:{path}")
+
+
 @app.command(name="auto-select")
 def auto_select(
     tool: Annotated[
@@ -472,18 +549,25 @@ def auto_select(
 ) -> None:
     """Auto-select a tool version for testing/CI purposes.
 
-    This command implements an algorithm optimized for CI/testing:
+    This command implements an algorithm optimized for CI/testing that prioritizes
+    using already-available versions to minimize build time:
 
+    Algorithm:
     1. Find the most stable recent version compatible with the constraint
-    2. Version matching rules:
-       - gcc/llvm: major version match is enough
-       - python: major.minor must match
-       - other tools: prefer stable versions
-    3. If a compatible version is available locally (system or spack-installed),
-       use it regardless of minor version differences
-    4. Otherwise, find from spack-installed + buildcache, pick the oldest
-       compatible one (to minimize build time/issues)
-    5. If none found, use the latest stable from spack repository
+    2. Compatibility rules are tool-specific:
+       - gcc/llvm/clang: major version match is enough (e.g., 21.x matches 21)
+       - python: major.minor must match (e.g., 3.12.x matches 3.12)
+       - node/openjdk: major version match is enough
+       - cmake/ninja/ruby: major.minor must match
+       - others: major.minor must match (default)
+    3. If a compatible version is available locally (system_path or spack_installed),
+       use it regardless of minor/patch version differences
+    4. Otherwise, find from spack_installed + buildcache combined, pick the newest
+       compatible one (quick install without building)
+    5. If none found, use the latest stable from spack_repository (requires build)
+
+    This algorithm is different from the interactive selection which shows all
+    versions sorted by preference for user choice.
 
     Outputs the selected version in format: path:source:version
     This can be parsed by shell scripts. All interactive output goes to stderr.
@@ -525,6 +609,193 @@ def auto_select(
 
     # Print to stdout in parseable format (for shell scripts)
     print(f"{path}:{source}:{selected.version}")
+
+
+@app.command(name="template-versions")
+def template_versions(
+    template_path: Annotated[
+        Path,
+        typer.Argument(
+            help="Path to the template directory containing cookiecutter.json.",
+            exists=True,
+            file_okay=False,
+            dir_okay=True,
+            readable=True,
+        ),
+    ],
+    output_format: Annotated[
+        str,
+        typer.Option("--format", "-f", help="Output format: 'shell' (default), 'json', or 'full'."),
+    ] = "shell",
+    include_source: Annotated[
+        bool,
+        typer.Option("--include-source", "-s", help="Include source info in shell output (always true for shell format)."),
+    ] = False,
+) -> None:
+    """Auto-select versions for all tools in a cookiecutter template.
+
+    Reads the template's cookiecutter.json and finds the best available versions
+    for all _*_version variables. Uses tool-specific compatibility rules.
+
+    The command also reads _*_use_system variables to determine if a tool should
+    prefer system PATH versions (for endpoint tools like node-js, ruby) or
+    Spack-managed versions (for dependency tools like gcc, python).
+
+    Additionally outputs:
+    - _*_source: The source of each selected version (system_path, spack_installed, etc.)
+    - _use_spack: Boolean indicating whether Spack is needed for any tool
+
+    When _use_spack=false, the generated project can skip Spack setup entirely
+    and use system tools via deps/bin symlinks.
+
+    Output formats:
+    - shell: Space-separated key=value pairs for cookiecutter extra_context
+    - json: JSON object with version selections
+    - full: JSON object with version, source, path, and use_spack info
+
+    Example:
+        spack-version-discovery template-versions templates/simple-cpp23
+        # Output: _gcc_version=15.2.0 _gcc_source=spack_installed _use_spack=true ...
+
+        spack-version-discovery template-versions templates/slidev-presentation
+        # Output: _node_version=25.2.1 _node_source=system_path _use_spack=false
+    """
+    import json as json_module
+
+    cookiecutter_json = template_path / "cookiecutter.json"
+    if not cookiecutter_json.exists():
+        stderr_console.print(f"[red]Error: {cookiecutter_json} not found[/red]")
+        raise typer.Exit(1)
+
+    # Read cookiecutter.json
+    with open(cookiecutter_json) as f:
+        config = json_module.load(f)
+
+    # Find all _*_version variables
+    version_vars = {k: v for k, v in config.items() if k.startswith("_") and k.endswith("_version")}
+
+    if not version_vars:
+        stderr_console.print("[yellow]No version variables found in cookiecutter.json[/yellow]")
+        raise typer.Exit(0)
+
+    # Find all _*_use_system variables (for endpoint tools)
+    use_system_vars = {k: v for k, v in config.items() if k.startswith("_") and k.endswith("_use_system")}
+
+    # Map variable names to tool names and settings
+    # e.g., _gcc_version -> gcc, _python_version -> python
+    tool_mapping = {}
+    for var_name, default_version in version_vars.items():
+        # Extract tool name: _gcc_version -> gcc
+        tool_name = var_name[1:-8]  # Remove leading _ and trailing _version
+
+        # Check if there's a corresponding _*_use_system variable
+        use_system_var = f"_{tool_name}_use_system"
+        use_system = use_system_vars.get(use_system_var, False)
+        if isinstance(use_system, str):
+            use_system = use_system.lower() in ("true", "yes", "1")
+
+        tool_mapping[var_name] = {
+            "tool_name": tool_name,
+            "default_version": default_version,
+            "use_system": use_system,
+        }
+
+    service = VersionDiscoveryService()
+    results = {}
+
+    for var_name, tool_info in tool_mapping.items():
+        tool_name = tool_info["tool_name"]
+        default_version = tool_info["default_version"]
+        use_system = tool_info["use_system"]
+
+        use_system_marker = " [use_system]" if use_system else ""
+        stderr_console.print(f"[dim]Selecting {tool_name} version (default: {default_version}){use_system_marker}...[/dim]")
+
+        # Create requirement with constraint based on default version
+        # For partial versions like "3.12", use >= constraint
+        constraint = f">={default_version}"
+        requirement = ToolRequirement(
+            name=tool_name,
+            version_constraint=constraint,
+            use_system=use_system,
+        )
+
+        try:
+            versions = asyncio.run(service.discover_versions(requirement))
+            versions = service.selector.filter_by_constraint(versions, constraint)
+
+            if versions:
+                # Use auto_select algorithm
+                selected = service.selector.auto_select(versions, requirement, tool_name)
+                if selected:
+                    results[var_name] = {
+                        "version": selected.version,
+                        "source": selected.source.value,
+                        "path": str(selected.path) if selected.path else None,
+                        "use_system": use_system,
+                    }
+                    stderr_console.print(f"  [green]✓[/green] {tool_name}: {selected.version} ({selected.source.value})")
+                else:
+                    # Fall back to default
+                    results[var_name] = {
+                        "version": default_version,
+                        "source": "default",
+                        "path": None,
+                        "use_system": use_system,
+                    }
+                    stderr_console.print(f"  [yellow]![/yellow] {tool_name}: using default {default_version}")
+            else:
+                # No versions found, use default
+                results[var_name] = {
+                    "version": default_version,
+                    "source": "default",
+                    "path": None,
+                    "use_system": use_system,
+                }
+                stderr_console.print(f"  [yellow]![/yellow] {tool_name}: no versions found, using default {default_version}")
+        except Exception as e:
+            stderr_console.print(f"  [red]✗[/red] {tool_name}: error - {e}")
+            results[var_name] = {
+                "version": default_version,
+                "source": "default",
+                "path": None,
+                "use_system": use_system,
+            }
+
+    # Determine if Spack is needed for any tool
+    # Spack is needed if any tool's source is spack_installed, spack_buildcache, or spack_repository
+    spack_sources = {"spack_installed", "spack_buildcache", "spack_repository"}
+    use_spack = any(info["source"] in spack_sources for info in results.values())
+
+    # Log the decision
+    if use_spack:
+        stderr_console.print(f"\n[blue]Spack required:[/blue] Some tools need Spack installation")
+    else:
+        stderr_console.print(f"\n[green]Spack not required:[/green] All tools available from system PATH")
+
+    # Output results
+    if output_format == "json":
+        output = {k: v["version"] for k, v in results.items()}
+        output["_use_spack"] = use_spack
+        print(json_module.dumps(output, indent=2))
+    elif output_format == "full":
+        full_output = {
+            "tools": results,
+            "_use_spack": use_spack,
+        }
+        print(json_module.dumps(full_output, indent=2))
+    else:
+        # Shell format: space-separated key=value pairs
+        # Always include source info for shell format (needed for downstream decisions)
+        pairs = [f"{k}={v['version']}" for k, v in results.items()]
+        # Also output source variables
+        for var_name, info in results.items():
+            # _gcc_version -> _gcc_source
+            source_var = var_name.replace("_version", "_source")
+            pairs.append(f"{source_var}={info['source']}")
+        # Add _use_spack flag
+        pairs.append(f"_use_spack={'true' if use_spack else 'false'}")
+        print(" ".join(pairs))
 
 
 if __name__ == "__main__":

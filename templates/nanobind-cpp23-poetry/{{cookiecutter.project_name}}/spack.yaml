@@ -3,18 +3,27 @@
 # This file defines system-level dependencies managed by Spack.
 # Includes Python for bindings, GCC/LLVM for C++23 compilation, and build tools.
 # See: https://spack.readthedocs.io/en/latest/environments.html
+#
+# VERSION MATCHING STRATEGY:
+# - Compilers (gcc, llvm): Use @ (version range) to allow reusing compatible installed versions
+#   For compilers, major version compatibility is sufficient (e.g., llvm@21 can use llvm@21.1.8)
+# - Python: Use @ with major.minor to match any patch version (e.g., 3.12 matches 3.12.12)
+# - Build tools (cmake, ninja): Use @ for version range matching
+# The spack-ensure.sh script pre-checks for compatible versions before concretization
 spack:
   # Root specs for this project
   specs:
     # Python for nanobind bindings
-    # Using @= for exact version matching to avoid Spack picking unexpected versions
-    - python@={{cookiecutter._python_version}}
+    # Using @X.Y to match any patch version (e.g., 3.12 matches 3.12.12)
+    # This allows Spack to pick a version with a valid checksum
+    - python@{{cookiecutter._python_version}}
     # Compilers for C++23 builds (gcc/llvm × Debug/Release matrix)
-    - 'gcc@={{cookiecutter._gcc_version}}'
-    - 'llvm@={{cookiecutter._llvm_version}}'
-    # Build tools - exact version matching
-    - 'cmake@={{cookiecutter._cmake_version}}'
-    - 'ninja@={{cookiecutter._ninja_version}}'
+    # Using @ (version range) to allow reusing compatible installed versions
+    - 'gcc@{{cookiecutter._gcc_version}}'
+    - 'llvm@{{cookiecutter._llvm_version}}'
+    # Build tools - version range matching
+    - 'cmake@{{cookiecutter._cmake_version}}'
+    - 'ninja@{{cookiecutter._ninja_version}}'
     # Static analysis and debugging tools
     - cppcheck
     - valgrind

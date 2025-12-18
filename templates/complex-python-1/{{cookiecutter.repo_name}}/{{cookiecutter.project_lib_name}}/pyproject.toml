@@ -6,7 +6,7 @@ packages = [{ include = "{{cookiecutter.project_lib_name}}" }]
 readme = "README.adoc"
 
 [tool.poetry.dependencies]
-python = "^{{cookiecutter.python_version}}"
+python = "^{{cookiecutter._python_version}}"
 
 [tool.poetry.group.testing.dependencies]
 pytest = "^8.3.5"

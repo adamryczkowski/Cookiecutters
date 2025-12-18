@@ -24,43 +24,60 @@ setup: install-deps install-hooks
     echo
     echo "Setup complete."
 
-# Install dependencies (Spack for Node.js, npm packages)
+# Install dependencies (Node.js via system PATH or Spack, npm packages)
 install-deps:
     #!/usr/bin/env bash
     set -euo pipefail
 
-    # Load machine-specific configuration if present
+    # Configuration from cookiecutter (baked at generation time)
+    USE_SPACK="{{ cookiecutter._use_spack }}"
+    NODE_SOURCE="{{ cookiecutter._node_source }}"
+
+    # Load machine-specific configuration if present (can override)
     NODE_PATH=""
     if [ -f ".project-config" ]; then
       source ./.project-config
+      # .project-config can override USE_SPACK
+      USE_SPACK="${USE_SPACK:-$USE_SPACK}"
     fi
 
-    # Bootstrap Spack and install Node.js if spack.yaml exists
-    # This project uses Spack for Node.js management (no mise)
-    if [ -f "spack.yaml" ]; then
-      bash ./scripts/spack-ensure.sh
-      if [ -f ".spack-activate.sh" ]; then
-        source ./.spack-activate.sh
+    # Determine Node.js source based on configuration
+    if [ "$USE_SPACK" = "true" ] || [ "$USE_SPACK" = "True" ]; then
+      # Use Spack for Node.js management
+      if [ -f "spack.yaml" ]; then
+        bash ./scripts/spack-ensure.sh
+        if [ -f ".spack-activate.sh" ]; then
+          source ./.spack-activate.sh
+        fi
       fi
-    fi
 
-    # Determine which Node.js to use
-    # Priority: NODE_PATH from config > Spack view Node
-    # Note: This project uses Spack for Node.js, not system/mise
-    if [ -n "$NODE_PATH" ] && [ -x "$NODE_PATH" ]; then
-      NODE_BIN="$NODE_PATH"
-    elif [ -x ".spack-env/view/bin/node" ]; then
-      NODE_BIN=".spack-env/view/bin/node"
-      export PATH="$(pwd)/.spack-env/view/bin:$PATH"
+      # Use Spack-installed Node.js
+      if [ -x ".spack-env/view/bin/node" ]; then
+        NODE_BIN=".spack-env/view/bin/node"
+        export PATH="$(pwd)/.spack-env/view/bin:$PATH"
+      else
+        echo "Node.js is not available. Spack environment not set up correctly." >&2
+        echo "Please run 'just setup' to bootstrap Spack and install Node.js." >&2
+        exit 1
+      fi
     else
-      echo "Node.js is not available. Spack environment not set up correctly." >&2
-      echo "Please run 'just setup' to bootstrap Spack and install Node.js." >&2
-      exit 1
+      # Use system Node.js (from PATH, mise, nvm, etc.)
+      # Priority: NODE_PATH from config > system PATH
+      if [ -n "$NODE_PATH" ] && [ -x "$NODE_PATH" ]; then
+        NODE_BIN="$NODE_PATH"
+      elif command -v node >/dev/null 2>&1; then
+        NODE_BIN="$(command -v node)"
+      else
+        echo "Node.js is not available in system PATH." >&2
+        echo "Please install Node.js via mise, nvm, or your package manager." >&2
+        echo "Alternatively, set USE_SPACK=true in .project-config to use Spack." >&2
+        exit 1
+      fi
     fi
 
     echo "Using Node.js: $NODE_BIN ($(${NODE_BIN} --version))"
 
-    # Install pnpm if not available in Spack view
+    # Install pnpm if not available
     if ! command -v pnpm >/dev/null 2>&1; then
       echo "Installing pnpm via npm..."
       "$NODE_BIN" "$(dirname "$NODE_BIN")/npm" install -g pnpm

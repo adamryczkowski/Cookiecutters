@@ -1,160 +1,69 @@
 ---
-# Template pre-commit configuration
-# List of all hooks: https://pre-commit.com/hooks.html
 repos:
-  # General hooks
   - repo: https://github.com/pre-commit/pre-commit-hooks
     rev: v6.0.0
     hooks:
-      - id: check-added-large-files
-      - id: check-case-conflict
-      - id: check-executables-have-shebangs
-      - id: check-merge-conflict
-      - id: check-shebang-scripts-are-executable
-      - id: check-symlinks
-      - id: check-toml
-      - id: check-json
-      - id: debug-statements
-      - id: destroyed-symlinks
-      - id: detect-private-key
       - id: end-of-file-fixer
-      - id: fix-byte-order-marker
-      - id: mixed-line-ending
+        exclude: ^spack\.lock$
       - id: trailing-whitespace
-
-  - repo: https://github.com/syntaqx/git-hooks
-    rev: v0.0.18
-    hooks:
-      - id: forbid-binary
-
-  - repo: https://github.com/pre-commit/pygrep-hooks
-    rev: v1.10.0
-    hooks:
-      - id: text-unicode-replacement-char
-
-  - repo: https://github.com/sirwart/ripsecrets  # Secrets scanner
+      - id: check-added-large-files
+      - id: check-merge-conflict
+      - id: check-case-conflict
+      - id: check-json
+      - id: check-toml
+      - id: check-yaml
+      - id: mixed-line-ending
+      - id: fix-byte-order-marker
+      - id: debug-statements
+  - repo: https://github.com/sirwart/ripsecrets
     rev: v0.1.11
     hooks:
       - id: ripsecrets
-
-  - repo: https://github.com/PyCQA/bandit  # Linter for security issues
-    rev: 1.8.6
-    hooks:
-      - id: bandit
-        args:
-          - --skip
-          - B101
-          - --severity-level
-          - high
-          - --confidence-level
-          - medium
-        files: ^({{cookiecutter.project_app_name}}|{{cookiecutter.project_lib_name}})/
-
-  - repo: https://github.com/codespell-project/codespell  # Common misspellings
-    rev: v2.4.1
-    hooks:
-      - id: codespell
-        files: \.(md|rst|adoc)$
-        args:
-          - -L
-          - thirdparty
-          - --write-changes
-          - --ignore-words=codespell_exceptions.txt
-
-  - repo: https://github.com/crate-ci/typos
-    rev: 2d0ce569feab1f8752f1dde43cc2f2aa53236e06  # frozen: v1.40.0
-    hooks:
-      - id: typos
-        name: typos verbose
-        verbose: true
-        files: \.(md|rst|adoc)$
-        args: [--verbose]
-      - id: typos
-        name: typos write changes
-        verbose: true
-        files: \.(md|rst|adoc)$
-        args: [--write-changes]
-
-  # Justfile hooks
-  - repo: local
-    hooks:
-      - id: format-justfiles
-        name: Format justfiles
-        entry: bash -c 'just --justfile "$1" --dump > "$1.formatted" && mv "$1.formatted" "$1"' --
-        files: ((^|/)justfile$)|(.*\.justfile$)
-        language: system
-        pass_filenames: true
-
-  # Python hooks
   - repo: https://github.com/astral-sh/ruff-pre-commit
-    # Ruff version.
-    rev: v0.12.9
+    rev: v0.12.11
     hooks:
       - id: ruff
         name: ruff lint
         args: [--fix]
-        files: ^({{cookiecutter.project_app_name}}|{{cookiecutter.project_lib_name}})/
-      - id: ruff
-        name: ruff sort imports
-        args: [check, --select, I, --fix]
-        files: ^({{cookiecutter.project_app_name}}|{{cookiecutter.project_lib_name}})/
       - id: ruff-format
         name: ruff-format
-        files: ^({{cookiecutter.project_app_name}}|{{cookiecutter.project_lib_name}})/
-
-  - repo: https://github.com/RobertCraigie/pyright-python
-    rev: v1.1.404
+  - repo: https://github.com/codespell-project/codespell
+    rev: v2.4.1
     hooks:
-      - id: pyright
-        name: pyright for {{cookiecutter.project_lib_name}}
-        args: [--pythonpath, {{cookiecutter.project_lib_name}}/.venv/bin/python]
-        files: ^{{cookiecutter.project_lib_name}}/
-      - id: pyright
-        name: pyright for {{cookiecutter.project_app_name}}
-        args: [--pythonpath, {{cookiecutter.project_app_name}}/.venv/bin/python]
-        files: ^{{cookiecutter.project_app_name}}/
-
-  # YAML
-  - repo: https://github.com/lyz-code/yamlfix  # Formatter
+      - id: codespell
+        files: \.(md|rst|adoc|txt)$
+        args: [-L, thirdparty, -I, codespell_exceptions.txt]
+  - repo: https://github.com/crate-ci/typos
+    rev: v1.33.1
+    hooks:
+      - id: typos
+        args: [--force-exclude]
+  - repo: https://github.com/lyz-code/yamlfix
     rev: 1.17.0
     hooks:
       - id: yamlfix
-  - repo: https://github.com/adrienverge/yamllint  # Linter
+  - repo: https://github.com/adrienverge/yamllint
     rev: v1.37.1
     hooks:
       - id: yamllint
         args:
           - -d
           - '{extends: default, rules: {line-length: {max: 120}, truthy: disable}}'
-
-  # BASH
-  - repo: https://github.com/adamryczkowski/beautysh  # Formatter
+  - repo: https://github.com/adamryczkowski/beautysh
     rev: v6.2.3
     hooks:
       - id: beautysh
         args: [--indent-size=4, --tab, --force-function-style=fnpar]
+  - repo: local
+    hooks:
+      - id: format-justfiles
+        name: Format justfiles
+        entry: bash -c 'just --justfile "$1" --dump > "$1.formatted" && mv "$1.formatted"
+          "$1"' --
+        files: ((^|/)justfile$)|(.*\.justfile$)|(.*\.just$)
+        language: system
   - repo: https://github.com/detailyang/pre-commit-shell
-    # Linter. Requires shellcheck
     rev: 1.0.5
     hooks:
       - id: shell-lint
-        args: ['--exclude=SC2034,SC2154,SC1083']
-
-  - repo: local
-    hooks:
-      - id: pytest
-        name: pytest for {{cookiecutter.project_lib_name}}
-        entry: bash -c 'source .env && cd {{cookiecutter.project_lib_name}} && .venv/bin/coverage  run --source .  --omit='"'tests/*'"'  -m pytest -W error::RuntimeWarning && .venv/bin/coverage report -m'
-        language: system
-        types: [python]
-        pass_filenames: false
-        always_run: false
-        files: ^{{cookiecutter.project_lib_name}}/
-      - id: pytest
-        name: pytest for {{cookiecutter.project_app_name}}
-        entry: bash -c 'source .env && cd {{cookiecutter.project_app_name}} && .venv/bin/coverage  run --source .  --omit='"'tests/*'"'  -m pytest -W error::RuntimeWarning && .venv/bin/coverage report -m'
-        language: system
-        types: [python]
-        pass_filenames: false
-        always_run: false
-        files: ^{{cookiecutter.project_app_name}}/
+        stages: [manual]

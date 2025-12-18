@@ -27,10 +27,9 @@ test:
 
 # Run formatting hooks (fixers that modify files)
 # Shows a line before each formatter and reports only if files were modified.
-format:
+format: install
     #!/usr/bin/env bash
     set -euo pipefail
-    just install
 
     # Helper function to run a formatter with clean output
     run_fmt() {
@@ -49,34 +48,27 @@ format:
       fi
     }
 
-    if command -v pre-commit &>/dev/null; then
-      echo "==> Running formatting hooks"
-      run_fmt end-of-file-fixer
-      run_fmt trailing-whitespace
-      run_fmt mixed-line-ending
-      run_fmt fix-byte-order-marker
-      run_fmt ruff
-      run_fmt ruff-format
-      run_fmt yamlfix
-      run_fmt beautysh
-      run_fmt format-justfiles
-      run_fmt codespell
-      run_fmt typos
-      echo "==> Formatting complete"
-    else
-      echo "pre-commit not found, skipping format"
-    fi
+    echo "==> Running formatting hooks"
+    run_fmt end-of-file-fixer
+    run_fmt trailing-whitespace
+    run_fmt mixed-line-ending
+    run_fmt fix-byte-order-marker
+    run_fmt ruff
+    run_fmt ruff-format
+    run_fmt yamlfix
+    run_fmt beautysh
+    run_fmt format-justfiles
+    run_fmt codespell
+    run_fmt typos
+    echo "==> Formatting complete"
 
-# Validate everything (format + pre-commit + test)
+# Run all pre-commit hooks on all files (runs format first)
+# Fails with non-zero exit code if any hook fails.
 validate: format
     #!/usr/bin/env bash
     set -euo pipefail
-    if command -v pre-commit &>/dev/null; then
-      echo "==> Running pre-commit hooks on all files"
-      pre-commit run --all-files --show-diff-on-failure
-    else
-      echo "pre-commit not found, skipping pre-commit run"
-    fi
+    echo "==> Running all pre-commit hooks"
+    pre-commit run --all-files
 
 # Clean build artifacts and virtualenvs
 clean:
@@ -87,17 +79,12 @@ clean:
       (cd "$p" && rm -rf .venv .pytest_cache .mypy_cache .ruff_cache dist build .coverage htmlcov)
     done
 
-# Update pre-commit hooks to the latest versions for this monorepo
+# Update pre-commit hooks to the latest versions
 update-pre-commit:
     #!/usr/bin/env bash
     set -euo pipefail
-    if command -v pre-commit &>/dev/null; then
-      # Use --freeze to pin to commit hashes and avoid mutable tag warnings
-      pre-commit autoupdate --freeze
-    else
-      echo "pre-commit not found, run 'just setup' first" >&2
-      exit 1
-    fi
+    # Use --freeze to pin to commit hashes and avoid mutable tag warnings
+    pre-commit autoupdate --freeze
 
 # Create/update poetry.lock in each project
 poetry-lock:
@@ -108,13 +95,14 @@ poetry-lock:
       (cd "$p" && poetry lock)
     done
 
-# Setup repository: install deps, format, and pre-commit hooks
-setup: format
+# Install pre-commit hooks into .git/hooks (ensures hooks are fetched)
+install-hooks: install
     #!/usr/bin/env bash
     set -euo pipefail
-    if command -v pre-commit &>/dev/null; then
-      echo "==> Setting up pre-commit hooks"
-      pre-commit install -t pre-commit -t commit-msg -t pre-push || true
-    else
-      echo "pre-commit not found, skipping hook installation"
-    fi
+    pre-commit install --install-hooks
+
+# Setup development environment: install deps + pre-commit hooks
+setup: install install-hooks
+    #!/usr/bin/env bash
+    set -euo pipefail
+    echo "Setup complete."

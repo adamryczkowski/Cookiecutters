@@ -78,6 +78,15 @@ class ToolRequirement(BaseModel):
     prefer_buildcache: bool = Field(
         True, description="Prefer buildcache versions over building from source"
     )
+    use_system: bool = Field(
+        False,
+        description=(
+            "Prefer system PATH versions over Spack-managed versions. "
+            "Use for 'endpoint' tools (node-js, ruby) that are not dependencies "
+            "of other Spack packages. When True, system PATH versions are preferred "
+            "and can be symlinked to deps/bin instead of installing via Spack."
+        ),
+    )
 
     @field_validator("name")
     @classmethod
