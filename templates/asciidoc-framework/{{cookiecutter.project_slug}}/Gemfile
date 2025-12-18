@@ -7,9 +7,6 @@
 
 source "https://rubygems.org"
 
-# Ruby 3.4+ removed base64 from default gems - required by mathematical gem
-gem "base64"
-
 gem "asciidoctor", "~> 2.0"
 gem "asciidoctor-pdf", "~> 2.3"
 gem "asciidoctor-diagram", "~> 2.2"
@@ -26,4 +23,6 @@ gem "rouge", "~> 4.0"
 # libgdk-pixbuf2.0-dev, libcairo2-dev, libpango1.0-dev, fonts-lyx, cmake
 # On Ubuntu: sudo apt install bison flex libffi-dev libxml2-dev libgdk-pixbuf2.0-dev libcairo2-dev libpango1.0-dev fonts-lyx cmake libzstd-dev libwebp-dev
 gem "asciidoctor-mathematical", "~> 0.3"
+# Ruby 3.4+ removed base64 from default gems - required by mathematical gem
+gem "base64"
 {% endif %}

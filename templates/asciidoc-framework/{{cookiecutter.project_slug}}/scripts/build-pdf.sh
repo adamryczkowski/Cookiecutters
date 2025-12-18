@@ -7,7 +7,7 @@ set -euo pipefail
 PROMPT_COMMAND="${PROMPT_COMMAND-}"
 
 # Ensure output and cache directories exist
-mkdir -p build/pdf .asciidoctor/diagram-cache
+mkdir -p build/pdf .asciidoctor/diagram-cache docs/images
 
 # Load machine-specific configuration if present (external tool paths)
 RUBY_EXTERNAL_PREFIX=""
@@ -120,6 +120,7 @@ CMD_ARGS=(
   -a experimental
   -a diagram-on-error=warn
   -a "diagram-cachedir=.asciidoctor/diagram-cache"
+  -a imagesdir=images
 {% if cookiecutter.enable_math == 'y' %}
   -a stem
   -a mathematical-format=svg

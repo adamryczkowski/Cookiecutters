@@ -19,9 +19,9 @@
 ifdef::backend-pdf[:pdf-theme: default-with-fallback-font]
 
 // STEM / math
-{% raw %}{% if cookiecutter.enable_math == 'y' %}{% endraw %}
+{% if cookiecutter.enable_math == 'y' %}
 :stem:
-{% raw %}{% endif %}{% endraw %}
+{% endif %}
 
 // Diagram configuration (offline via asciidoctor-diagram)
 // The build scripts set a cache dir via CLI: -a diagram-cachedir=.asciidoctor/diagram-cache
