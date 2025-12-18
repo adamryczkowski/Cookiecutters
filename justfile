@@ -146,6 +146,82 @@ upgrade-spack:
     echo "Spack upgraded successfully!"
     "$SPACK_DIR/bin/spack" --version
 
+# Clean up Spack disk usage by pushing packages to cache, running garbage collection, and cleaning temp files
+spack-cleanup *args:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    SPACK_DIR="{{ spack_dir }}"
+
+    if [ ! -d "$SPACK_DIR" ]; then
+      echo "Spack is not installed at $SPACK_DIR"
+      echo "Run 'just setup' first to install Spack."
+      exit 1
+    fi
+
+    # Source Spack environment
+    . "$SPACK_DIR/share/spack/setup-env.sh"
+
+    # Run the cleanup script
+    ./scripts/spack-cleanup.sh {{ args }}
+
+# Completely remove Spack and all its downloaded/built artifacts
+spack-purge:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    SPACK_DIR="{{ spack_dir }}"
+
+    echo "=== Spack Purge ==="
+    echo ""
+    echo "This will COMPLETELY REMOVE Spack and all installed packages."
+    echo ""
+    echo "The following directories will be deleted:"
+    echo "  - $SPACK_DIR (Spack installation)"
+    if [ -d "$HOME/.spack" ]; then
+      echo "  - $HOME/.spack (Spack user configuration and caches)"
+    fi
+    echo ""
+    echo "WARNING: This action is IRREVERSIBLE!"
+    echo "All Spack-installed packages will need to be rebuilt from scratch."
+    echo ""
+    read -r -p "Are you sure you want to continue? [y/N]: " response
+    if [[ ! "$response" =~ ^[Yy]$ ]]; then
+      echo "Aborted."
+      exit 0
+    fi
+
+    # Second confirmation for safety
+    echo ""
+    read -r -p "Type 'PURGE' to confirm deletion: " confirm
+    if [[ "$confirm" != "PURGE" ]]; then
+      echo "Confirmation failed. Aborted."
+      exit 0
+    fi
+
+    echo ""
+    echo "Removing Spack..."
+
+    # Remove Spack installation directory
+    if [ -d "$SPACK_DIR" ]; then
+      echo "Removing $SPACK_DIR..."
+      rm -rf "$SPACK_DIR"
+      echo "  Done."
+    else
+      echo "Spack installation not found at $SPACK_DIR"
+    fi
+
+    # Remove Spack user configuration and caches
+    if [ -d "$HOME/.spack" ]; then
+      echo "Removing $HOME/.spack..."
+      rm -rf "$HOME/.spack"
+      echo "  Done."
+    fi
+
+    echo ""
+    echo "=== Spack Purge Complete ==="
+    echo ""
+    echo "Spack and all its artifacts have been removed."
+    echo "Run 'just setup' to reinstall Spack."
+
 [private]
 install-hooks: ensure-tools
     #!/usr/bin/env bash
@@ -706,7 +782,7 @@ apply-the-template template_name project_path:
       ruby_version="${rest##*:}"
       ruby_full_version="$ruby_version"
       ruby_external_prefix=""
-      
+
       # If user selected a system Ruby, register it as an external package in Spack
       if [[ "$ruby_source" == "system_path" ]] || [[ "$ruby_source" == "mise" ]]; then
         # Extract prefix from path (e.g., /path/to/ruby/bin/ruby -> /path/to/ruby)
@@ -735,7 +811,7 @@ apply-the-template template_name project_path:
       openjdk_version="${rest##*:}"
       openjdk_full_version="$openjdk_version"
       openjdk_external_prefix=""
-      
+
       # If user selected a system OpenJDK, register it as an external package in Spack
       if [[ "$openjdk_source" == "system_path" ]] || [[ "$openjdk_source" == "mise" ]]; then
         if [[ -n "$openjdk_path" ]]; then
@@ -767,7 +843,7 @@ apply-the-template template_name project_path:
       graphviz_version="${rest##*:}"
       graphviz_full_version="$graphviz_version"
       graphviz_external_prefix=""
-      
+
       # If user selected a system Graphviz, register it as an external package in Spack
       if [[ "$graphviz_source" == "system_path" ]] || [[ "$graphviz_source" == "mise" ]]; then
         if [[ -n "$graphviz_path" ]]; then
@@ -1012,7 +1088,19 @@ test-the-template template_name:
     cleanup() { rm -rf "$tmp"; }
     trap cleanup EXIT
     echo "Generating into temp dir: $tmp"
-    cookiecutter "$tmpl" --no-input -o "$tmp"
+
+    # Auto-select tool versions for Spack-based templates
+    extra_context=""
+    if [ -x "scripts/auto-select-versions.sh" ]; then
+      versions=$(./scripts/auto-select-versions.sh "$tmpl" 2>/dev/null || true)
+      if [ -n "$versions" ]; then
+        extra_context="$versions"
+        echo "Auto-selected versions: $extra_context"
+      fi
+    fi
+
+    # shellcheck disable=SC2086
+    cookiecutter "$tmpl" --no-input -o "$tmp" $extra_context
     projdir="$(find "$tmp" -mindepth 1 -maxdepth 1 -type d | head -n1 || true)"
     if [ -z "$projdir" ]; then
       echo "Failed to locate generated project directory under $tmp" >&2

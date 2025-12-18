@@ -173,6 +173,34 @@ EOF
 	log_info "Generated activation script: $activate_script"
 }
 
+# Ensure system compilers are registered with Spack
+function ensure_compilers() {
+	log_info "Checking Spack compiler configuration..."
+	
+	# Get list of registered compilers
+	local compilers
+	compilers=$(spack compilers 2>/dev/null | grep -E '^\s+gcc@' || true)
+	
+	# Check if we have GCC 14.x registered (needed for C23-incompatible packages like cairo)
+	if echo "$compilers" | grep -qE 'gcc@14\.'; then
+		log_info "GCC 14.x compiler already registered"
+		return 0
+	fi
+	
+	# Try to find and register system GCC
+	log_info "Registering system compilers with Spack..."
+	spack compiler find 2>/dev/null || true
+	
+	# Check again
+	compilers=$(spack compilers 2>/dev/null | grep -E '^\s+gcc@' || true)
+	if echo "$compilers" | grep -qE 'gcc@14\.'; then
+		log_info "GCC 14.x compiler registered successfully"
+	else
+		log_warn "GCC 14.x not found. Some packages (cairo, ncurses) may fail to build with GCC 15+."
+		log_warn "Install GCC 14 and run 'spack compiler find' to register it."
+	fi
+}
+
 # Main entry point
 function main() {
 	local spack_location
@@ -188,6 +216,9 @@ function main() {
 
 	# Set up Spack environment
 	setup_spack_env "$spack_location"
+
+	# Ensure compilers are registered (needed for packages.all.compiler constraint)
+	ensure_compilers
 
 	# Ensure project environment
 	ensure_project_env

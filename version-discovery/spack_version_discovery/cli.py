@@ -459,5 +459,73 @@ def check(
         raise typer.Exit(1)
 
 
+@app.command(name="auto-select")
+def auto_select(
+    tool: Annotated[
+        str,
+        typer.Argument(help="Tool name to auto-select version for."),
+    ],
+    constraint: Annotated[
+        str,
+        typer.Option("--constraint", "-c", help="Version constraint to filter by."),
+    ] = "",
+) -> None:
+    """Auto-select a tool version for testing/CI purposes.
+
+    This command implements an algorithm optimized for CI/testing:
+
+    1. Find the most stable recent version compatible with the constraint
+    2. Version matching rules:
+       - gcc/llvm: major version match is enough
+       - python: major.minor must match
+       - other tools: prefer stable versions
+    3. If a compatible version is available locally (system or spack-installed),
+       use it regardless of minor version differences
+    4. Otherwise, find from spack-installed + buildcache, pick the oldest
+       compatible one (to minimize build time/issues)
+    5. If none found, use the latest stable from spack repository
+
+    Outputs the selected version in format: path:source:version
+    This can be parsed by shell scripts. All interactive output goes to stderr.
+    """
+    import sys
+
+    service = VersionDiscoveryService()
+    requirement = ToolRequirement(name=tool, version_constraint=constraint)
+
+    with stderr_console.status(f"[bold green]Auto-selecting {tool} version..."):
+        versions = asyncio.run(service.discover_versions(requirement))
+
+    if constraint:
+        versions = service.selector.filter_by_constraint(versions, constraint)
+
+    if not versions:
+        stderr_console.print(f"[red]No {tool} versions found matching constraint '{constraint}'[/red]")
+        raise typer.Exit(1)
+
+    # Use the auto-select algorithm
+    selected = service.selector.auto_select(versions, requirement, tool)
+
+    if not selected:
+        stderr_console.print(f"[red]Could not auto-select a {tool} version[/red]")
+        raise typer.Exit(1)
+
+    # Output in parseable format: path:source:version
+    path = str(selected.path) if selected.path else ""
+    source = selected.source.value
+
+    # For spack_repository, indicate it needs installation
+    if selected.source == VersionSource.SPACK_REPOSITORY:
+        source = "spack-install"
+
+    # Print to stderr for human-readable output
+    stderr_console.print(f"\n[green]Auto-selected:[/green] {selected.version} from {source}", highlight=False)
+    if path:
+        stderr_console.print(f"[green]Path:[/green] {path}", highlight=False)
+
+    # Print to stdout in parseable format (for shell scripts)
+    print(f"{path}:{source}:{selected.version}")
+
+
 if __name__ == "__main__":
     app()

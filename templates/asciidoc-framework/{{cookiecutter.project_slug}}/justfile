@@ -20,15 +20,19 @@ help:
 # - Bootstrap Spack and install Ruby, Java, Graphviz, PlantUML
 # - Configure Bundler to use vendor/bundle and install gems
 # - Optionally install pre-commit hooks (if config present and repo is a git repo)
-setup: install-deps bundle-install install-hooks
+# - Setup math fonts if math support is enabled
+setup: install-deps bundle-install install-hooks setup-math-fonts
 
 # Install dependencies (Spack for Ruby/Java/Graphviz/PlantUML)
 install-deps:
     #!/usr/bin/env bash
     set -euo pipefail
 
-    # Load machine-specific configuration if present
-    RUBY_PATH=""
+    # Load machine-specific configuration if present (external tool paths)
+    RUBY_EXTERNAL_PREFIX=""
+    OPENJDK_EXTERNAL_PREFIX=""
+    GRAPHVIZ_EXTERNAL_PREFIX=""
+    PLANTUML_EXTERNAL_PREFIX=""
     if [ -f ".project-config" ]; then
       source ./.project-config
     fi
@@ -42,13 +46,38 @@ install-deps:
       fi
     fi
 
+    # Build PATH from external prefixes and Spack view
+    EXTRA_PATH=""
+    # Add external tool paths to PATH (external packages are not symlinked into Spack view)
+    if [ -n "$RUBY_EXTERNAL_PREFIX" ] && [ -d "$RUBY_EXTERNAL_PREFIX/bin" ]; then
+      EXTRA_PATH="$RUBY_EXTERNAL_PREFIX/bin:$EXTRA_PATH"
+    fi
+    if [ -n "$OPENJDK_EXTERNAL_PREFIX" ] && [ -d "$OPENJDK_EXTERNAL_PREFIX/bin" ]; then
+      EXTRA_PATH="$OPENJDK_EXTERNAL_PREFIX/bin:$EXTRA_PATH"
+    fi
+    if [ -n "$GRAPHVIZ_EXTERNAL_PREFIX" ] && [ -d "$GRAPHVIZ_EXTERNAL_PREFIX/bin" ]; then
+      EXTRA_PATH="$GRAPHVIZ_EXTERNAL_PREFIX/bin:$EXTRA_PATH"
+    fi
+    if [ -n "$PLANTUML_EXTERNAL_PREFIX" ] && [ -d "$PLANTUML_EXTERNAL_PREFIX/bin" ]; then
+      EXTRA_PATH="$PLANTUML_EXTERNAL_PREFIX/bin:$EXTRA_PATH"
+    fi
+    # Add Spack view to PATH (for non-external packages)
+    if [ -d ".spack-env/view/bin" ]; then
+      EXTRA_PATH="$(pwd)/.spack-env/view/bin:$EXTRA_PATH"
+    fi
+    if [ -n "$EXTRA_PATH" ]; then
+      export PATH="$EXTRA_PATH$PATH"
+    fi
+
     # Determine which Ruby to use
-    # Priority: RUBY_PATH from config > Spack view Ruby
-    if [ -n "$RUBY_PATH" ] && [ -x "$RUBY_PATH" ]; then
-      RUBY_BIN="$RUBY_PATH"
+    # Priority: External Ruby > Spack view Ruby > system Ruby
+    RUBY_BIN=""
+    if [ -n "$RUBY_EXTERNAL_PREFIX" ] && [ -x "$RUBY_EXTERNAL_PREFIX/bin/ruby" ]; then
+      RUBY_BIN="$RUBY_EXTERNAL_PREFIX/bin/ruby"
     elif [ -x ".spack-env/view/bin/ruby" ]; then
       RUBY_BIN=".spack-env/view/bin/ruby"
-      export PATH="$(pwd)/.spack-env/view/bin:$PATH"
+    elif command -v ruby >/dev/null 2>&1; then
+      RUBY_BIN="$(command -v ruby)"
     else
       echo "Ruby is not available. Spack environment not set up correctly." >&2
       echo "Please run 'just setup' to bootstrap Spack and install Ruby." >&2
@@ -84,14 +113,38 @@ bundle-install:
     #!/usr/bin/env bash
     set -euo pipefail
 
+    # Load machine-specific configuration if present (external tool paths)
+    RUBY_EXTERNAL_PREFIX=""
+    if [ -f ".project-config" ]; then
+      source ./.project-config
+    fi
+
     # Activate Spack environment if available
     if [ -f ".spack-activate.sh" ]; then
       source ./.spack-activate.sh
     fi
 
-    # Ensure Spack view is on PATH
+    # Build PATH from external Ruby prefix and Spack view
+    EXTRA_PATH=""
+    if [ -n "$RUBY_EXTERNAL_PREFIX" ] && [ -d "$RUBY_EXTERNAL_PREFIX/bin" ]; then
+      EXTRA_PATH="$RUBY_EXTERNAL_PREFIX/bin:$EXTRA_PATH"
+    fi
     if [ -d ".spack-env/view/bin" ]; then
-      export PATH="$(pwd)/.spack-env/view/bin:$PATH"
+      EXTRA_PATH="$(pwd)/.spack-env/view/bin:$EXTRA_PATH"
+    fi
+    if [ -n "$EXTRA_PATH" ]; then
+      export PATH="$EXTRA_PATH$PATH"
+    fi
+
+    # Set LD_LIBRARY_PATH and PKG_CONFIG_PATH for Spack-provided libraries
+    # This is needed for gems with native extensions (e.g., mathematical gem needs libjpeg, cairo, pango)
+    if [ -d ".spack-env/view/lib" ]; then
+      export LD_LIBRARY_PATH="$(pwd)/.spack-env/view/lib${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
+      export PKG_CONFIG_PATH="$(pwd)/.spack-env/view/lib/pkgconfig${PKG_CONFIG_PATH:+:$PKG_CONFIG_PATH}"
+    fi
+    if [ -d ".spack-env/view/lib64" ]; then
+      export LD_LIBRARY_PATH="$(pwd)/.spack-env/view/lib64${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
+      export PKG_CONFIG_PATH="$(pwd)/.spack-env/view/lib64/pkgconfig${PKG_CONFIG_PATH:+:$PKG_CONFIG_PATH}"
     fi
 
     # Install bundler if missing
@@ -110,6 +163,13 @@ bundle-install:
 
     # Use Bundler with a project-local vendor path
     bundle config set --local path 'vendor/bundle'
+    
+    # Set CMAKE_POLICY_VERSION_MINIMUM to allow building gems with native extensions
+    # that have outdated CMakeLists.txt files (e.g., mathematical gem's mtex2MML)
+    # CMake 4.0+ removed compatibility with cmake_minimum_required < 3.5
+    # See: https://stackoverflow.com/questions/79534856/
+    export CMAKE_POLICY_VERSION_MINIMUM=3.5
+    
     bundle install
 
 # Install pre-commit hooks
@@ -255,6 +315,16 @@ clean:
     #!/usr/bin/env bash
     set -euo pipefail
     rm -rf build .asciidoctor .cache 2>/dev/null || true
+
+# Setup math fonts (Computer Modern fonts for asciidoctor-mathematical)
+[private]
+setup-math-fonts:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    # Only run if math fonts setup script exists (generated when enable_math == 'y')
+    if [ -f "scripts/setup-math-fonts.sh" ]; then
+      bash ./scripts/setup-math-fonts.sh
+    fi
 
 # Deep clean (also removes Bundler install dir and Spack env)
 clean-deep: clean

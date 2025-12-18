@@ -8,6 +8,9 @@
 :sectnums:
 :icons: font
 :source-highlighter: rouge
+{% if cookiecutter.enable_math == 'y' %}
+:stem:
+{% endif %}
 ifdef::backend-pdf[:pdf-theme: default-with-fallback-font]
 
 include::includes/attributes.adoc[]
@@ -51,14 +54,12 @@ def hello(name: str) -> None:
 
 === Math (STEM)
 
-{% raw %}{% if cookiecutter.enable_math == 'y' %}{% endraw %}
-:stem:
-
+{% if cookiecutter.enable_math == 'y' %}
 [stem]
 ++++
 sqrt(2) = 1.4142
 ++++
-{% raw %}{% endif %}{% endraw %}
+{% endif %}
 
 === Diagram (offline via asciidoctor-diagram)
 

@@ -4,8 +4,16 @@
 spack:
   specs:
     # Using @= for exact version matching to avoid Spack picking unexpected versions
-    - node-js@={{ cookiecutter._node_version }}
+    # Node.js build requires Python < 3.14 due to removed FancyURLopener
+    # (fixed in Node.js 24.3.0+, but Spack may not have it yet)
+    - node-js@={{ cookiecutter._node_version }} ^python@:3.13
   view: true
   concretizer:
     unify: when_possible
     reuse: true
+  packages:
+    python:
+      # Constrain Python to < 3.14 for Node.js build compatibility
+      # Node.js 24.2.0 and earlier use deprecated urllib.FancyURLopener
+      # which was removed in Python 3.14
+      require: "@:3.13"
