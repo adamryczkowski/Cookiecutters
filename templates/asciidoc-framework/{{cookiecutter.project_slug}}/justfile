@@ -150,14 +150,20 @@ bundle-install:
     # Install bundler if missing
     if ! command -v bundle >/dev/null 2>&1; then
       echo "Installing bundler gem..."
+      # Add user gem bin directory to PATH before installing
+      # This is where --user-install places gem executables
+      if command -v ruby >/dev/null 2>&1; then
+        USER_GEM_BINDIR="$(ruby -e 'require %q[rubygems]; print File.join(Gem.user_dir, %q[bin])' 2>/dev/null || true)"
+        if [ -n "${USER_GEM_BINDIR:-}" ] && [ -d "${USER_GEM_BINDIR}" ]; then
+          export PATH="${USER_GEM_BINDIR}:${PATH}"
+        elif [ -n "${USER_GEM_BINDIR:-}" ]; then
+          # Directory may not exist yet, but will after gem install
+          export PATH="${USER_GEM_BINDIR}:${PATH}"
+        fi
+      fi
       if ! gem install --user-install bundler; then
         # Fallback (Spack ruby typically writes under user dir already)
         gem install bundler
-      fi
-      # Ensure Gem.bindir is on PATH for this shell
-      if command -v ruby >/dev/null 2>&1; then
-        BINDIR="$(ruby -e 'require %q[rubygems]; print Gem.bindir' 2>/dev/null || true)"
-        [ -n "${BINDIR:-}" ] && export PATH="${BINDIR}:${PATH}"
       fi
     fi
 
