@@ -26,12 +26,18 @@ spack:
     - valgrind
 
   # Create a unified view with symlinks for easy PATH integration
-  view: true
+  # Using link:roots to only include root specs in the view, avoiding
+  # conflicts from duplicate dependencies built with different compilers
+  view:
+    default:
+      root: .spack-env/view
+      link: roots
 
-  # Prefer to deduplicate dependency trees across root specs
+  # Allow duplicate dependencies built with different compilers
+  # This is necessary because gcc@15.2.0 and llvm@21.1.4 were built with gcc@13.3.0
+  # and their dependencies use gcc@13.3.0, while other packages may use gcc@15.2.0
   concretizer:
     unify: when_possible
-    reuse: true
 
   # Package requirements to avoid broken/future versions
   packages:

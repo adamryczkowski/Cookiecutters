@@ -996,6 +996,7 @@ apply-the-template template_name project_path:
       extra_args+=("_ninja_version=$ninja_version")
     fi
     if [[ "$tmpl" == *"simple-python-1"* ]]; then
+      extra_args+=("_project_slug=$target_basename")
       extra_args+=("_python_version=$python_version")
     fi
     if [[ "$tmpl" == *"complex-python-1"* ]]; then

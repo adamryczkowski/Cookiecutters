@@ -300,11 +300,18 @@ function detect_external_packages() {
 	# Run spack external find to detect common packages
 	# This will add entries to packages.yaml for packages found on the system
 	# The --not-buildable flag marks them as preferred over building from source
-	if spack external find --not-buildable cppcheck valgrind cmake ninja 2>/dev/null; then
+	# NOTE: We do NOT use --not-buildable for cmake and ninja because the templates
+	# request specific versions that may differ from system-installed versions.
+	# If cmake/ninja are marked as non-buildable, Spack cannot build the requested
+	# version when the external doesn't match.
+	if spack external find --not-buildable cppcheck valgrind 2>/dev/null; then
 		log_info "External packages detected and registered"
 	else
 		log_warn "Some external packages could not be detected (this is normal if they're not installed)"
 	fi
+	# Detect cmake and ninja without --not-buildable so Spack can still build
+	# specific versions if the system version doesn't match
+	spack external find cmake ninja 2>/dev/null || true
 }
 
 # Ensure project environment exists and is concretized
@@ -342,8 +349,9 @@ function ensure_project_env() {
 	if [[ ! -f "spack.lock" ]]; then
 		log_info "Setting up Spack environment..."
 
-		# Concretize the environment with reuse enabled
-		# This will prefer external packages detected above
+		# Concretize the environment with --reuse to leverage existing installed packages
+		# The view is configured with link:roots to only include root specs, avoiding
+		# conflicts from duplicate dependencies built with different compilers.
 		if ! spack -e . concretize --reuse 2>&1; then
 			log_error "Failed to concretize Spack environment"
 			return 1
@@ -354,7 +362,7 @@ function ensure_project_env() {
 
 	# Install packages if not already installed
 	log_info "Installing Spack packages (this may take a while on first run)..."
-	if ! spack -e . install --reuse 2>&1; then
+	if ! spack -e . install 2>&1; then
 		log_error "Failed to install Spack packages"
 		return 1
 	fi
