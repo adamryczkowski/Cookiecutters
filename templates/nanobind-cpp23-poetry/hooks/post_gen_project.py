@@ -1,15 +1,25 @@
 #!/usr/bin/env python3
 from __future__ import annotations
 
+import os
 import shutil
 import subprocess
 from pathlib import Path
 import stat
 
 
-def run(cmd: list[str]) -> tuple[int, str]:
+def run(cmd: list[str], env: dict[str, str] | None = None) -> tuple[int, str]:
+    """Run a command and return (returncode, combined stdout+stderr).
+    
+    Args:
+        cmd: Command and arguments to run.
+        env: Optional environment variables to set (merged with os.environ).
+    """
     try:
-        p = subprocess.run(cmd, check=False, capture_output=True, text=True)
+        run_env = os.environ.copy()
+        if env:
+            run_env.update(env)
+        p = subprocess.run(cmd, check=False, capture_output=True, text=True, env=run_env)
         out = (p.stdout or "").strip()
         err = (p.stderr or "").strip()
         combined = "\n".join(x for x in [out, err] if x)
@@ -58,8 +68,12 @@ def main() -> None:
     else:
         lines.append("WARNING: spack-ensure.sh not found")
 
+    # Disable keyring to prevent hangs when D-Bus/SecretService is unavailable
+    # See: https://github.com/python-poetry/poetry/issues/9416
+    poetry_env = {"PYTHON_KEYRING_BACKEND": "keyring.backends.null.Keyring"}
+
     if shutil.which("poetry") is not None:
-        code_pi, out_pi = run(["poetry", "install"])
+        code_pi, out_pi = run(["poetry", "install"], env=poetry_env)
         lines.append(f"poetry install: {'OK' if code_pi == 0 else 'FAILED'}")
         if out_pi:
             lines.append(out_pi)

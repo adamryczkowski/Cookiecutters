@@ -26,6 +26,8 @@ ensure-tools: ensure-spack
     #!/usr/bin/env bash
     set -euo pipefail
     export PATH="${HOME}/.local/bin:${PATH}"
+    # Disable keyring to avoid hangs on systems with misconfigured keyring
+    export POETRY_KEYRING_ENABLED=false
 
     # Warn about active Spack environments that could interfere
     if [ -n "${SPACK_ENV:-}" ]; then

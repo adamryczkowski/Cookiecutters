@@ -48,6 +48,8 @@ install-poetry:
 install-deps: install-poetry
     #!/usr/bin/env bash
     set -euo pipefail
+    # Disable keyring to avoid hangs on systems with misconfigured keyring
+    export POETRY_KEYRING_ENABLED=false
     # Deactivate any foreign venv to avoid confusion with Poetry's .venv
     if [ -n "${VIRTUAL_ENV-}" ]; then
       deactivate || true

@@ -71,6 +71,8 @@ install-poetry:
 install-deps: install-poetry ensure-spack
     #!/usr/bin/env bash
     set -euo pipefail
+    # Disable keyring to avoid hangs on systems with misconfigured keyring
+    export POETRY_KEYRING_ENABLED=false
     # Load project configuration if present (contains PYTHON_PATH and USE_SPACK)
     PYTHON_PATH=""
     USE_SPACK=""
