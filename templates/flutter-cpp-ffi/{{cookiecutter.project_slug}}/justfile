@@ -1,0 +1,403 @@
+{% raw %}
+# justfile for {{ cookiecutter.project_name }} (Flutter + C++ FFI)
+# See docs: https://just.systems/man/en
+#
+# Tool responsibilities:
+# - mise: Flutter, Java, Android SDK (mobile development tools)
+# - Spack: C++ toolchain (gcc, llvm, cmake, ninja)
+
+set shell := ["bash", "-eu", "-o", "pipefail", "-c"]
+set dotenv-load := true
+
+# Default task prints available recipes
+default: help
+
+help:
+    just --list
+
+# ---------------------------------------
+# Mise (Flutter, Java, Android SDK)
+# ---------------------------------------
+
+# Install mise tools (Flutter, Java, Android SDK)
+mise-install:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    if ! command -v mise &>/dev/null; then
+        echo "❌ mise not found. Install it first:"
+        echo "   curl https://mise.run | sh"
+        echo "   # or: pipx install mise"
+        exit 1
+    fi
+    echo "📦 Installing mise tools (Flutter, Java, Android SDK)..."
+    mise install
+
+# Install Android SDK components (NDK, platform, build-tools)
+mise-android-sdk:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    echo "📱 Installing Android SDK components..."
+    sdkmanager --install "platforms;android-{% endraw %}{{ cookiecutter.target_android_sdk }}{% raw %}"
+    sdkmanager --install "build-tools;35.0.0"
+    sdkmanager --install "ndk;{% endraw %}{{ cookiecutter.android_ndk_version }}{% raw %}"
+    sdkmanager --install "cmdline-tools;latest"
+    sdkmanager --install "platform-tools"
+    echo "📝 Accepting Android SDK licenses..."
+    yes | sdkmanager --licenses || true
+
+# Check mise tool versions and health
+mise-doctor:
+    mise doctor
+    mise list
+
+# Activate mise in current shell (prints activation command)
+mise-activate:
+    @echo "Run this command to activate mise in your shell:"
+    @echo '  eval "$(mise activate bash)"'
+    @echo ""
+    @echo "Or add to ~/.bashrc for permanent activation."
+
+# ---------------------------------------
+# Spack (C++ Toolchain)
+# ---------------------------------------
+
+# Provision Spack environment with C++ toolchain (gcc, llvm, cmake, ninja)
+[private]
+ensure-spack:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    if [ -f "scripts/spack-ensure.sh" ]; then
+      echo "🔨 Provisioning Spack environment for C++ toolchain..."
+      bash scripts/spack-ensure.sh
+      # Source the activation script if it was generated
+      if [ -f ".spack-activate.sh" ]; then
+        # shellcheck disable=SC1091
+        source .spack-activate.sh
+      fi
+    else
+      echo "Warning: spack-ensure.sh not found, skipping Spack provisioning" >&2
+    fi
+
+# Check Spack environment status
+spack-doctor:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    echo "=== Spack Environment ==="
+    if [ -f ".spack-activate.sh" ]; then
+        source .spack-activate.sh
+        echo "CMake: $(cmake --version 2>/dev/null | head -1 || echo 'not found')"
+        echo "Ninja: $(ninja --version 2>/dev/null || echo 'not found')"
+        echo "GCC: $(g++ --version 2>/dev/null | head -1 || echo 'not found')"
+        echo "Clang: $(clang++ --version 2>/dev/null | head -1 || echo 'not found')"
+        echo "Clang-Format: $(clang-format --version 2>/dev/null || echo 'not found')"
+        echo ""
+        if command -v spack >/dev/null 2>&1; then
+            echo "=== Spack Packages ==="
+            spack find 2>/dev/null || echo "No packages found"
+        fi
+    else
+        echo "Spack environment not set up. Run 'just setup' first."
+    fi
+
+# ---------------------------------------
+# Setup and Dependencies
+# ---------------------------------------
+
+# Full setup: mise tools + Spack C++ + Android SDK + Flutter deps + pre-commit
+setup-full: mise-install ensure-spack mise-android-sdk install-deps install-hooks
+    #!/usr/bin/env bash
+    set -euo pipefail
+    echo "🐦 Accepting Flutter/Android licenses..."
+    mise exec -- flutter doctor --android-licenses || true
+    echo "✅ Full development environment ready!"
+    echo ""
+    echo "Run 'just doctor' to verify your setup."
+
+# Setup development environment (mise tools + Spack C++ + deps + hooks)
+setup: mise-install ensure-spack install-deps install-hooks
+    @echo "Development environment ready!"
+
+# Install Flutter dependencies
+install-deps:
+    mise exec -- flutter pub get
+
+# Install pre-commit hooks
+install-hooks:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    if [ -d .git ]; then
+      pre-commit install --install-hooks
+    else
+      echo "Not a git repository; skipping pre-commit hook install"
+    fi
+
+# Ensure required tools are available
+ensure-tools:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    # Check mise tools (Flutter, Java)
+    mise exec -- flutter --version >/dev/null 2>&1 || { echo "Flutter not found. Run 'just mise-install' first."; exit 1; }
+    mise exec -- dart --version >/dev/null 2>&1 || { echo "Dart not found. Run 'just mise-install' first."; exit 1; }
+    mise exec -- java -version >/dev/null 2>&1 || { echo "Java not found. Run 'just mise-install' first."; exit 1; }
+    command -v pre-commit >/dev/null 2>&1 || { echo "pre-commit not found. Install via pipx."; exit 1; }
+    # Check Spack tools (cmake)
+    if [ -f ".spack-activate.sh" ]; then
+        source .spack-activate.sh
+    fi
+    cmake --version >/dev/null 2>&1 || { echo "CMake not found. Run 'just ensure-spack' first."; exit 1; }
+
+# Check development environment health
+doctor:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    echo "🩺 Checking development environment..."
+    echo ""
+    echo "=== Mise Tools (Flutter, Java, Android SDK) ==="
+    mise list 2>/dev/null || echo "mise not active"
+    echo ""
+    echo "=== Flutter Doctor ==="
+    mise exec -- flutter doctor -v
+    echo ""
+    echo "=== Java Version ==="
+    mise exec -- java -version 2>&1 | head -3 || echo "Java not found"
+    echo ""
+    echo "=== Spack C++ Toolchain ==="
+    if [ -f ".spack-activate.sh" ]; then
+        source .spack-activate.sh
+        echo "CMake: $(cmake --version 2>/dev/null | head -1 || echo 'not found')"
+        echo "Ninja: $(ninja --version 2>/dev/null || echo 'not found')"
+        echo "GCC: $(g++ --version 2>/dev/null | head -1 || echo 'not found')"
+        echo "Clang: $(clang++ --version 2>/dev/null | head -1 || echo 'not found')"
+        echo "Clang-Format: $(clang-format --version 2>/dev/null || echo 'not found')"
+    else
+        echo "Spack environment not set up. Run 'just setup' first."
+    fi
+
+# ---------------------------------------
+# Native C++ Build (using Spack toolchain)
+# ---------------------------------------
+
+# Build native C++ library for host platform
+build-native:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    # Activate Spack environment for C++ tools
+    if [ -f ".spack-activate.sh" ]; then
+        source .spack-activate.sh
+    fi
+    mkdir -p native/build
+    cmake -S native -B native/build -DCMAKE_BUILD_TYPE=Debug
+    cmake --build native/build -j$(nproc 2>/dev/null || echo 4)
+
+# Build native C++ library for Android
+build-native-android arch="arm64-v8a":
+    #!/usr/bin/env bash
+    set -euo pipefail
+    # Activate Spack environment for C++ tools
+    if [ -f ".spack-activate.sh" ]; then
+        source .spack-activate.sh
+    fi
+    if [ -z "${ANDROID_NDK_HOME:-}" ]; then
+      echo "ANDROID_NDK_HOME not set" >&2
+      exit 1
+    fi
+    mkdir -p native/build-android-{{ arch }}
+    cmake -S native -B native/build-android-{{ arch }} \
+      -DCMAKE_TOOLCHAIN_FILE=$ANDROID_NDK_HOME/build/cmake/android.toolchain.cmake \
+      -DANDROID_ABI={{ arch }} \
+      -DANDROID_PLATFORM=android-{% endraw %}{{ cookiecutter.min_android_sdk }}{% raw %} \
+      -DCMAKE_BUILD_TYPE=Release
+    cmake --build native/build-android-{{ arch }} -j$(nproc 2>/dev/null || echo 4)
+
+# ---------------------------------------
+# Testing
+# ---------------------------------------
+
+# Run C++ tests
+test-native: build-native
+    #!/usr/bin/env bash
+    set -euo pipefail
+    # Activate Spack environment for C++ tools
+    if [ -f ".spack-activate.sh" ]; then
+        source .spack-activate.sh
+    fi
+    ctest --test-dir native/build --output-on-failure
+
+# Run Flutter unit tests
+test:
+    mise exec -- flutter test
+
+# Run Flutter unit tests with coverage
+test-coverage:
+    mise exec -- flutter test --coverage
+    @echo "Coverage report: coverage/lcov.info"
+
+# Run widget tests
+test-widget:
+    mise exec -- flutter test test/widget/
+
+# Run golden tests
+test-golden:
+    mise exec -- flutter test golden_test/
+
+# Update golden files
+update-goldens:
+    mise exec -- flutter test --update-goldens golden_test/
+
+# Run integration tests
+test-integration:
+    mise exec -- flutter test integration_test/
+
+# Run all tests
+test-all: test-native test test-widget test-golden
+
+# ---------------------------------------
+# Formatting
+# ---------------------------------------
+
+# Format Dart code
+format-dart:
+    mise exec -- dart format .
+
+# Format C++ code (using Spack clang-format)
+format-cpp:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    # Activate Spack environment for clang-format
+    if [ -f ".spack-activate.sh" ]; then
+        source .spack-activate.sh
+    fi
+    find native -name "*.cpp" -o -name "*.hpp" -o -name "*.h" | xargs clang-format -i
+
+# Format all code (runs pre-commit formatting hooks)
+format: format-dart format-cpp
+    #!/usr/bin/env bash
+    export PATH="${HOME}/.local/bin:${PATH}"
+
+    # Helper function to run a formatter with clean output
+    run_fmt() {
+      local hook_id="$1"
+      local extra_args="${2:-}"
+      echo "Running $hook_id..."
+      local output
+      output=$(pre-commit run "$hook_id" --all-files $extra_args 2>&1) || true
+      # Check if hook exists
+      if echo "$output" | grep -q "No hook with id"; then
+        return 0
+      fi
+      # Show files that were modified
+      if echo "$output" | grep -qE "(Fixing|Fixed|files were modified)"; then
+        echo "$output" | grep -E "^Fixing" | head -20 || true
+      fi
+    }
+
+    echo "==> Running formatting hooks"
+    run_fmt end-of-file-fixer
+    run_fmt trailing-whitespace
+    run_fmt mixed-line-ending
+    run_fmt fix-byte-order-marker
+    run_fmt yamlfix
+    run_fmt beautysh
+    run_fmt format-justfiles
+    run_fmt cmake-format
+    echo "==> Formatting complete"
+
+# ---------------------------------------
+# Analysis and Validation
+# ---------------------------------------
+
+# Analyze Dart code
+analyze:
+    mise exec -- dart analyze --fatal-infos
+
+# Run all pre-commit hooks
+validate: format
+    #!/usr/bin/env bash
+    export PATH="${HOME}/.local/bin:${PATH}"
+    echo "==> Running all pre-commit hooks"
+    pre-commit run --all-files
+
+# Update pre-commit hooks
+update-pre-commit:
+    pre-commit autoupdate --freeze
+
+# ---------------------------------------
+# FFI Bindings
+# ---------------------------------------
+
+# Generate FFI bindings
+generate-ffi:
+    mise exec -- dart run ffigen
+
+# ---------------------------------------
+# Android Build
+# ---------------------------------------
+
+# Build Android APK (debug)
+build-android-debug:
+    mise exec -- flutter build apk --debug
+
+# Build Android APK (release)
+build-android-release:
+    mise exec -- flutter build apk --release
+
+# Build Android App Bundle
+build-android-bundle:
+    mise exec -- flutter build appbundle
+
+# Run the app on connected device
+run:
+    mise exec -- flutter run
+
+# ---------------------------------------
+# Cleanup
+# ---------------------------------------
+
+# Clean build artifacts
+clean:
+    mise exec -- flutter clean
+    rm -rf native/build native/build-android-* coverage/
+    find . -type d -name ".dart_tool" -prune -exec rm -rf {} + 2>/dev/null || true
+
+# Clean Spack environment (removes .spack-env and spack.lock)
+clean-spack:
+    rm -rf .spack-env spack.lock .spack-activate.sh
+
+# ---------------------------------------
+# Sanitizers and Coverage
+# ---------------------------------------
+
+# Run C++ tests with AddressSanitizer
+asan-ubsan:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    # Activate Spack environment for C++ tools
+    if [ -f ".spack-activate.sh" ]; then
+        source .spack-activate.sh
+    fi
+    mkdir -p native/build-asan
+    cmake -S native -B native/build-asan \
+      -DCMAKE_BUILD_TYPE=Debug \
+      -DENABLE_ASAN=ON \
+      -DENABLE_UBSAN=ON
+    cmake --build native/build-asan -j$(nproc 2>/dev/null || echo 4)
+    ctest --test-dir native/build-asan --output-on-failure
+
+# Generate C++ coverage report
+coverage-native:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    # Activate Spack environment for C++ tools
+    if [ -f ".spack-activate.sh" ]; then
+        source .spack-activate.sh
+    fi
+    mkdir -p native/build-coverage
+    cmake -S native -B native/build-coverage \
+      -DCMAKE_BUILD_TYPE=Debug \
+      -DENABLE_COVERAGE=ON
+    cmake --build native/build-coverage -j$(nproc 2>/dev/null || echo 4)
+    ctest --test-dir native/build-coverage --output-on-failure
+    gcovr --object-directory native/build-coverage -r native \
+      --html --html-details -o native/coverage/index.html
+    @echo "Coverage report: native/coverage/index.html"
+{% endraw %}

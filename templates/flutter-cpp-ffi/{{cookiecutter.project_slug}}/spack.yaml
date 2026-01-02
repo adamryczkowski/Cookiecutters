@@ -1,0 +1,46 @@
+---
+# Spack environment for {{cookiecutter.project_name}}
+# This file defines C++ toolchain dependencies managed by Spack.
+# See: https://spack.readthedocs.io/en/latest/environments.html
+#
+# Tool responsibilities:
+# - Spack: C++ toolchain (gcc, llvm, cmake, ninja, clang-format)
+# - mise: Flutter, Java, Android SDK (see mise.toml)
+#
+# VERSION MATCHING STRATEGY:
+# - Compilers (gcc, llvm): Use @ (version range) to allow reusing compatible installed versions
+#   For compilers, major version compatibility is sufficient (e.g., llvm@21 can use llvm@21.1.8)
+# - Build tools (cmake, ninja): Use @= for exact version matching
+# The spack-ensure.sh script pre-checks for compatible versions before concretization
+spack:
+  # Root specs for this project
+  specs:
+    # Compilers - using @ (version range) for flexibility
+    # GCC and LLVM provide C++ compilers for native code
+    - "gcc@{{cookiecutter._gcc_version}}"
+    - "llvm@{{cookiecutter._llvm_version}}"
+    # Build tools - exact version matching with @=
+    - "cmake@={{cookiecutter._cmake_version}}"
+    - "ninja@={{cookiecutter._ninja_version}}"
+    # Static analysis and debugging tools
+    - cppcheck
+    - valgrind
+
+  # Create a unified view with symlinks for easy PATH integration
+  # Using link:roots to only include root specs in the view, avoiding
+  # conflicts from duplicate dependencies built with different compilers
+  view:
+    default:
+      root: .spack-env/view
+      link: roots
+
+  # Allow duplicate dependencies built with different compilers
+  # This is necessary because gcc and llvm may have been built with different compilers
+  concretizer:
+    unify: when_possible
+
+  # Package requirements to avoid broken/future versions
+  packages:
+    ncurses:
+      # Require exactly stable 6.5 release (avoid broken "current" snapshots with future dates)
+      require: '@=6.5'

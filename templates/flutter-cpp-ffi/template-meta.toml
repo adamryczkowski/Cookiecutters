@@ -1,0 +1,20 @@
+# Template metadata for flutter-cpp-ffi
+
+[template]
+name = "flutter-cpp-ffi"
+description = "Flutter + C++23 FFI template for Android"
+version = "0.1.0"
+author = "Cookiecutter Templates"
+
+[requirements]
+flutter = ">=3.27.0"
+dart = ">=3.6.0"
+cmake = ">=3.22"
+ndk = ">=r27"
+
+[features]
+platforms = ["android"]
+cpp_standard = "C++23"
+state_management = ["riverpod"]
+routing = ["go_router"]
+testing = ["unit", "widget", "golden", "integration"]

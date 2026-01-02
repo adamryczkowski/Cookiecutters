@@ -1,0 +1,23 @@
+{
+  "project_name": "My Flutter App",
+  "project_slug": "{{ cookiecutter.project_name|lower|replace(' ', '_')|replace('-', '_') }}",
+  "project_description": "A Flutter application with C++ native code",
+  "author_name": "Your Name",
+  "author_email": "your.email@example.com",
+  "min_android_sdk": "24",
+  "target_android_sdk": "35",
+  "android_ndk_version": "27.0.12077973",
+  "flutter_version": "3.38.5",
+  "dart_version": "3.8.0",
+  "java_version": "21",
+  "use_riverpod": ["y", "n"],
+  "use_go_router": ["y", "n"],
+  "_flutter_riverpod_version": "3.1.0",
+  "_go_router_version": "17.0.0",
+  "_ffigen_version": "19.0.0",
+  "_ffi_version": "2.1.3",
+  "_gcc_version": "15.2.0",
+  "_llvm_version": "20.1.8",
+  "_cmake_version": "3.28.3",
+  "_ninja_version": "1.11.1"
+}
