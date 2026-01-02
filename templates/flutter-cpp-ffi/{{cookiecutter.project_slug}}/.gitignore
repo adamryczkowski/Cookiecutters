@@ -95,3 +95,11 @@ Thumbs.db
 *.pem
 *.key
 *.p12
+
+# Spack environment
+.spack-env/
+spack.lock
+.spack-activate.sh
+
+# Android SDK activation
+.android-sdk-activate.sh

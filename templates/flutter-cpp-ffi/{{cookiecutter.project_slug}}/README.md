@@ -25,6 +25,13 @@ This is a Flutter application with C++23 native code integration via FFI (Foreig
 
 This project uses [mise-en-place](https://mise.jdx.dev/) for project-local tool version management. Mise installs all required tools locally to the project, similar to Python venv or Node's nvm.
 
+**Mise provisions everything you need:**
+- Flutter SDK {{ cookiecutter.flutter_version }}
+- Android SDK (command-line tools 13.0)
+- Android NDK r27
+- CMake 3.22+
+- LLVM/Clang 17+ (for C++23 support and ffigen)
+
 **Install mise first:**
 ```bash
 curl https://mise.run | sh
@@ -54,13 +61,8 @@ If you prefer to manage tools manually:
 ### With mise (Recommended)
 
 ```bash
-# Install all tools via mise (Flutter, Android SDK, CMake, etc.)
-just mise-install
-
-# Install Android SDK components (NDK, platform, build-tools)
-just mise-android-sdk
-
-# Full setup: tools + deps + pre-commit hooks
+# Full setup: mise tools + Android SDK + Flutter deps + pre-commit
+# This single command does everything!
 just setup-full
 
 # Check environment health
@@ -69,6 +71,14 @@ just doctor
 # Run the app
 just run
 ```
+
+**What `just setup-full` does:**
+1. Installs all tools via mise (Flutter, Android SDK command-line tools, CMake, etc.)
+2. Installs Android SDK components (NDK r27, platform {{ cookiecutter.target_android_sdk }}, build-tools)
+3. Installs Flutter dependencies
+4. Sets up pre-commit hooks
+
+**Note:** Android SDK components are cached in `~/.local/share/mise/installs/android-sdk/13.0/` and shared across all projects using this template. First-time setup downloads ~2GB; subsequent projects reuse the cached components instantly.
 
 ### Without mise
 
@@ -132,9 +142,10 @@ Run `just --list` to see all available commands:
 
 ### Mise (Tool Version Management)
 - `just mise-install` - Install all tools via mise (Flutter, Android SDK, CMake, etc.)
-- `just mise-android-sdk` - Install Android SDK components (NDK, platform, build-tools)
+- `just mise-android-sdk` - Install Android SDK components (NDK, platform, build-tools) with caching
 - `just mise-doctor` - Check mise tool versions and health
 - `just mise-activate` - Print mise activation command for your shell
+- `just clean-android-sdk` - Remove local Android SDK activation script
 
 ### Setup & Dependencies
 - `just setup-full` - Full setup: mise tools + Android SDK + Flutter deps + pre-commit
@@ -198,6 +209,50 @@ The native C++ library is located in `native/`. It uses C++23 and includes:
 The Android build uses the NDK's CMake toolchain. The configuration is in:
 - `android/app/build.gradle.kts` - Gradle configuration
 - `android/app/src/main/cpp/CMakeLists.txt` - CMake configuration
+
+## Android SDK Management
+
+This project provisions the Android SDK automatically via mise, eliminating the need for a system-wide Android Studio installation.
+
+### How It Works
+
+1. **mise installs Android SDK command-line tools** (version 13.0) which includes `sdkmanager`
+2. **`scripts/android-sdk-ensure.sh`** uses `sdkmanager` to install required components:
+   - `platforms;android-{{ cookiecutter.target_android_sdk }}` - Target platform
+   - `build-tools;35.0.0` - Latest build tools
+   - `build-tools;28.0.3` - Required by Flutter
+   - `ndk;27.2.12479018` - NDK r27 for C++ compilation
+   - `cmdline-tools;latest` - Latest command-line tools
+   - `platform-tools` - ADB and other tools
+
+### Caching
+
+SDK components are installed to `~/.local/share/mise/installs/android-sdk/13.0/` and shared across all projects. This means:
+- First project setup downloads ~2GB of SDK components
+- Subsequent projects detect existing components and skip downloads
+- The `just doctor` command shows Android SDK status
+
+### Manual SDK Management
+
+```bash
+# Install/update SDK components
+just mise-android-sdk
+
+# Check what's installed
+just doctor
+
+# Clean local activation script (components remain cached)
+just clean-android-sdk
+```
+
+### Troubleshooting
+
+If `flutter doctor` reports Android SDK issues:
+
+1. Ensure mise is activated: `eval "$(mise activate bash)"`
+2. Re-run SDK setup: `just mise-android-sdk`
+3. Source the activation script: `source .android-sdk-activate.sh`
+4. Check `just doctor` output for detailed status
 
 ## Testing
 

@@ -36,14 +36,34 @@ mise-install:
 mise-android-sdk:
     #!/usr/bin/env bash
     set -euo pipefail
-    echo "📱 Installing Android SDK components..."
-    sdkmanager --install "platforms;android-{% endraw %}{{ cookiecutter.target_android_sdk }}{% raw %}"
-    sdkmanager --install "build-tools;35.0.0"
-    sdkmanager --install "ndk;{% endraw %}{{ cookiecutter.android_ndk_version }}{% raw %}"
-    sdkmanager --install "cmdline-tools;latest"
-    sdkmanager --install "platform-tools"
-    echo "📝 Accepting Android SDK licenses..."
-    yes | sdkmanager --licenses || true
+    if [ -f "scripts/android-sdk-ensure.sh" ]; then
+      echo "📱 Installing Android SDK components..."
+      bash scripts/android-sdk-ensure.sh
+      # Source the activation script if it was generated
+      if [ -f ".android-sdk-activate.sh" ]; then
+        # shellcheck disable=SC1091
+        source .android-sdk-activate.sh
+      fi
+    else
+      echo "Warning: android-sdk-ensure.sh not found, skipping Android SDK provisioning" >&2
+    fi
+
+# Provision Android SDK environment (private helper)
+[private]
+ensure-android-sdk:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    if [ -f "scripts/android-sdk-ensure.sh" ]; then
+      echo "📱 Provisioning Android SDK environment..."
+      bash scripts/android-sdk-ensure.sh
+      # Source the activation script if it was generated
+      if [ -f ".android-sdk-activate.sh" ]; then
+        # shellcheck disable=SC1091
+        source .android-sdk-activate.sh
+      fi
+    else
+      echo "Warning: android-sdk-ensure.sh not found, skipping Android SDK provisioning" >&2
+    fi
 
 # Check mise tool versions and health
 mise-doctor:
@@ -104,7 +124,7 @@ spack-doctor:
 # ---------------------------------------
 
 # Full setup: mise tools + Spack C++ + Android SDK + Flutter deps + pre-commit
-setup-full: mise-install ensure-spack mise-android-sdk install-deps install-hooks
+setup-full: mise-install ensure-spack ensure-android-sdk install-deps install-hooks
     #!/usr/bin/env bash
     set -euo pipefail
     echo "🐦 Accepting Flutter/Android licenses..."
@@ -113,9 +133,9 @@ setup-full: mise-install ensure-spack mise-android-sdk install-deps install-hook
     echo ""
     echo "Run 'just doctor' to verify your setup."
 
-# Setup development environment (mise tools + Spack C++ + deps + hooks)
+# Setup development environment (mise tools + Spack C++ + deps + hooks, no Android SDK components)
 setup: mise-install ensure-spack install-deps install-hooks
-    @echo "Development environment ready!"
+    @echo "Development environment ready (run 'just mise-android-sdk' for Android SDK components)!"
 
 # Install Flutter dependencies
 install-deps:
@@ -154,6 +174,24 @@ doctor:
     echo ""
     echo "=== Mise Tools (Flutter, Java, Android SDK) ==="
     mise list 2>/dev/null || echo "mise not active"
+    echo ""
+    echo "=== Android SDK ==="
+    if [ -n "${ANDROID_HOME:-}" ]; then
+        echo "ANDROID_HOME: $ANDROID_HOME"
+        if [ -f ".android-sdk-activate.sh" ]; then
+            source .android-sdk-activate.sh
+            echo "ANDROID_NDK_HOME: ${ANDROID_NDK_HOME:-not set}"
+        fi
+        echo "sdkmanager: $(sdkmanager --version 2>/dev/null || echo 'not found')"
+        # Check installed components
+        if command -v sdkmanager >/dev/null 2>&1; then
+            echo ""
+            echo "Installed SDK components:"
+            sdkmanager --list_installed 2>/dev/null | grep -E "^(platforms|build-tools|ndk|platform-tools)" || echo "  (none or sdkmanager not available)"
+        fi
+    else
+        echo "ANDROID_HOME not set. Run 'just mise-install' and activate mise first."
+    fi
     echo ""
     echo "=== Flutter Doctor ==="
     mise exec -- flutter doctor -v
@@ -362,6 +400,10 @@ clean:
 # Clean Spack environment (removes .spack-env and spack.lock)
 clean-spack:
     rm -rf .spack-env spack.lock .spack-activate.sh
+
+# Clean Android SDK activation script (SDK components remain in mise)
+clean-android-sdk:
+    rm -f .android-sdk-activate.sh
 
 # ---------------------------------------
 # Sanitizers and Coverage

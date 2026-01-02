@@ -3,15 +3,8 @@
 # See: https://mise.jdx.dev/
 #
 # Tool responsibility:
-# - mise: Flutter, Java (mobile development tools)
+# - mise: Flutter, Java, Android SDK (mobile development tools)
 # - Spack: C++ toolchain (gcc, llvm, cmake, ninja) - see spack.yaml
-# - Android Studio or system package: Android SDK (see note below)
-#
-# NOTE: Android SDK is NOT managed by mise due to plugin reliability issues.
-# Install Android SDK via:
-#   - Android Studio (recommended): https://developer.android.com/studio
-#   - System package manager: apt install android-sdk
-# Then set ANDROID_HOME to your Android SDK location.
 #
 # To install all tools: mise install
 # To activate in shell: eval "$(mise activate bash)" or add to ~/.bashrc
@@ -20,11 +13,9 @@
 # Flutter environment
 FLUTTER_ROOT = "{% raw %}{{xdg_data_home}}/mise/installs/flutter/{% endraw %}{{ cookiecutter.flutter_version }}"
 
-# Android SDK environment - NOT managed by mise
-# Set ANDROID_HOME to your Android SDK location if not auto-detected.
-# Common locations:
-#   - Android Studio: ~/Android/Sdk
-#   - System package: /usr/lib/android-sdk
+# Android SDK environment - managed by mise
+# ANDROID_HOME is set automatically by the android-sdk plugin
+# After mise install, run 'just mise-android-sdk' to install SDK components
 
 # Java environment - managed by mise
 # JAVA_HOME is set automatically by mise
@@ -37,6 +28,18 @@ flutter = "{{ cookiecutter.flutter_version }}"
 # Android SDK 11+ requires Java 17+, we use Java 21 for LTS
 java = "temurin-{{ cookiecutter.java_version }}"
 
+# Android SDK command-line tools - provides sdkmanager
+# Version 13.0 is the latest stable command-line tools version
+# After installation, use 'just mise-android-sdk' to install SDK components:
+#   - platforms;android-{{ cookiecutter.target_android_sdk }}
+#   - build-tools;35.0.0
+#   - ndk;{{ cookiecutter.android_ndk_version }}
+android-sdk = "13.0"
+
+# yq - required dependency for android-sdk plugin
+# Used to parse Android SDK metadata during installation
+yq = "latest"
+
 # Pre-commit for git hooks
 pre-commit = "latest"
 
@@ -45,6 +48,3 @@ just = "latest"
 
 # Note: C++ tools (cmake, ninja, gcc, llvm, clang-format) are managed by Spack
 # See spack.yaml and scripts/spack-ensure.sh
-
-# Note: Android SDK is NOT managed by mise due to plugin reliability issues.
-# Install via Android Studio or system package manager.

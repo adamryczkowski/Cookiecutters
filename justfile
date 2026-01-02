@@ -56,16 +56,20 @@ ensure-tools: ensure-spack
     # Ensure poetry is present (needed for version-discovery)
     command -v poetry >/dev/null 2>&1 || pipx install poetry
     # Install version-discovery package
-    # Always run poetry install to ensure the venv is properly set up
-    # This is fast if already installed (no-op) and fixes broken venvs
+    # Fast-path: skip poetry install if the command already works
+    # This avoids the slow poetry install no-op on every invocation
     if [ -d "version-discovery" ]; then
-      echo "Installing spack-version-discovery..."
-      (cd version-discovery && poetry install --quiet)
-      # Verify the command is available
-      if ! (cd version-discovery && poetry run spack-version-discovery --help >/dev/null 2>&1); then
-        echo "ERROR: spack-version-discovery command not available after poetry install" >&2
-        echo "Try removing version-discovery/.venv and running 'just setup' again" >&2
-        exit 1
+      if (cd version-discovery && poetry run spack-version-discovery --help >/dev/null 2>&1); then
+        echo "spack-version-discovery is already installed."
+      else
+        echo "Installing spack-version-discovery..."
+        (cd version-discovery && poetry install --quiet)
+        # Verify the command is available
+        if ! (cd version-discovery && poetry run spack-version-discovery --help >/dev/null 2>&1); then
+          echo "ERROR: spack-version-discovery command not available after poetry install" >&2
+          echo "Try removing version-discovery/.venv and running 'just setup' again" >&2
+          exit 1
+        fi
       fi
     fi
 
