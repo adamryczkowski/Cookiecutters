@@ -87,3 +87,9 @@ repos:
         entry: bash -lc 'env -u GIT_INDEX_FILE just test-the-template asciidoc-framework'
         pass_filenames: false
         files: ^templates/asciidoc-framework/
+      - id: test-template-flutter-cpp-ffi
+        name: 'Test cookiecutter template: flutter-cpp-ffi'
+        language: system
+        entry: bash -lc 'env -u GIT_INDEX_FILE just test-the-template flutter-cpp-ffi'
+        pass_filenames: false
+        files: ^templates/flutter-cpp-ffi/

@@ -2,7 +2,7 @@
 # This file configures project-local tool versions managed by mise.
 # See: https://mise.jdx.dev/
 #
-# Tool responsibilities:
+# Tool responsibility:
 # - mise: Flutter, Java (mobile development tools)
 # - Spack: C++ toolchain (gcc, llvm, cmake, ninja) - see spack.yaml
 # - Android Studio or system package: Android SDK (see note below)
