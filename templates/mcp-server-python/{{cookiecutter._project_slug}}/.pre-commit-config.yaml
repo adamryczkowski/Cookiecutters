@@ -1,0 +1,128 @@
+# Pre-commit hooks configuration
+# See https://pre-commit.com for more information
+# Run `just setup` to install hooks, `just validate` to run all hooks
+
+default_install_hook_types:
+  - pre-commit
+  - commit-msg
+
+repos:
+  # =============================================================================
+  # General file hygiene
+  # =============================================================================
+  - repo: https://github.com/pre-commit/pre-commit-hooks
+    rev: v5.0.0
+    hooks:
+      - id: end-of-file-fixer
+        name: Fix end of files
+      - id: trailing-whitespace
+        name: Trim trailing whitespace
+      - id: mixed-line-ending
+        name: Fix mixed line endings
+        args: [--fix=lf]
+      - id: check-yaml
+        name: Check YAML syntax
+        args: [--unsafe]
+      - id: check-toml
+        name: Check TOML syntax
+      - id: check-json
+        name: Check JSON syntax
+      - id: check-added-large-files
+        name: Check for large files
+        args: [--maxkb=500]
+      - id: check-merge-conflict
+        name: Check for merge conflicts
+      - id: check-case-conflict
+        name: Check for case conflicts
+      - id: detect-private-key
+        name: Detect private keys
+
+  # =============================================================================
+  # Python code quality
+  # =============================================================================
+
+  # Ruff - Fast Python linter and formatter (replaces flake8, isort, black)
+  - repo: https://github.com/astral-sh/ruff-pre-commit
+    rev: v0.9.1
+    hooks:
+      - id: ruff
+        name: Ruff linter
+        args: [--fix, --exit-non-zero-on-fix]
+      - id: ruff-format
+        name: Ruff formatter
+
+  # Pyright - Static type checker
+  - repo: https://github.com/RobertCraigie/pyright-python
+    rev: v1.1.407
+    hooks:
+      - id: pyright
+        name: Pyright type checker
+        additional_dependencies:
+          - fastmcp>={{ cookiecutter._fastmcp_version }}
+          - pydantic>=2.10.0
+          - pydantic-settings>=2.7.0
+          - click>=8.1.0
+          - pytest>=8.3.0
+          - pytest-asyncio>=0.25.0
+
+  # =============================================================================
+  # Shell scripts
+  # =============================================================================
+
+  # ShellCheck - Shell script static analysis
+  - repo: https://github.com/shellcheck-py/shellcheck-py
+    rev: v0.10.0.1
+    hooks:
+      - id: shellcheck
+        name: ShellCheck
+        args: [--severity=warning]
+
+  # Beautysh - Bash beautifier (using fork with Python 3.14 compatibility)
+  - repo: https://github.com/adamryczkowski/beautysh
+    rev: 852c59e69c197d05e69e4fc9388abbef3f79f524  # frozen: v6.2.3
+    hooks:
+      - id: beautysh
+        name: Beautysh
+        args: [--indent-size=2]
+
+  # =============================================================================
+  # Configuration files
+  # =============================================================================
+
+  # YAML formatting
+  - repo: https://github.com/lyz-code/yamlfix
+    rev: 1.17.0
+    hooks:
+      - id: yamlfix
+        name: YAML fix
+        exclude: ^\.pre-commit-config\.yaml$
+
+  # TOML formatting
+  - repo: https://github.com/pappasam/toml-sort
+    rev: v0.24.2
+    hooks:
+      - id: toml-sort-fix
+        name: TOML sort
+        args: [--in-place, --all]
+
+  # =============================================================================
+  # Justfile formatting (local hook - requires just to be installed)
+  # =============================================================================
+  - repo: local
+    hooks:
+      - id: format-justfile
+        name: Format justfile
+        entry: bash -c 'just --justfile "$1" --dump > "$1.formatted" && mv "$1.formatted" "$1"' --
+        files: ((^|/)justfile$)|(.*\.justfile$)
+        language: system
+        pass_filenames: true
+
+  # =============================================================================
+  # Commit message linting
+  # =============================================================================
+  - repo: https://github.com/commitizen-tools/commitizen
+    rev: v4.1.0
+    hooks:
+      - id: commitizen
+        name: Commitizen check
+        stages: [commit-msg]

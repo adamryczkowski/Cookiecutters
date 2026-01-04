@@ -1,0 +1,63 @@
+[build-system]
+requires = ["poetry-core>=2.0.0"]
+build-backend = "poetry.core.masonry.api"
+
+[project]
+name = "{{ cookiecutter.package_name }}"
+version = "0.1.0"
+description = "{{ cookiecutter.project_description }}"
+readme = "README.md"
+requires-python = ">= {{ cookiecutter._python_version }}"
+authors = [{ name = "{{ cookiecutter.author_name }}", email = "{{ cookiecutter.author_email }}" }]
+keywords = ["mcp", "model-context-protocol", "ai-agents"]
+
+[project.urls]
+Homepage = "https://github.com/{{ cookiecutter.github_username }}/{{ cookiecutter._project_slug }}"
+Documentation = "https://github.com/{{ cookiecutter.github_username }}/{{ cookiecutter._project_slug }}#readme"
+Repository = "https://github.com/{{ cookiecutter.github_username }}/{{ cookiecutter._project_slug }}"
+
+[project.scripts]
+{{ cookiecutter._project_slug }} = "{{ cookiecutter.package_name }}.cli:main"
+
+[tool.poetry]
+packages = [{ include = "{{ cookiecutter.package_name }}" }]
+
+[tool.poetry.dependencies]
+python = "^{{ cookiecutter._python_version }}"
+fastmcp = "^{{ cookiecutter._fastmcp_version }}"
+pydantic = "^2.10.0"
+pydantic-settings = "^2.7.0"
+click = "^8.1.0"
+
+[tool.poetry.group.dev.dependencies]
+pre-commit = "^4.0.1"
+pyright = "^1.1.405"
+
+[tool.poetry.group.test.dependencies]
+pytest = "^8.3.0"
+pytest-asyncio = "^0.25.0"
+coverage = "^7.6.0"
+
+[tool.pyright]
+venvPath = "."
+venv = ".venv"
+
+[tool.pytest.ini_options]
+python_files = ["test-*.py", "test_*.py", "*_test.py"]
+testpaths = ["tests"]
+asyncio_mode = "auto"
+markers = [
+    "unit: Unit tests",
+    "integration: Integration tests",
+    "e2e: End-to-end tests",
+    "slow: Slow tests",
+]
+
+[tool.coverage.run]
+source = ["{{ cookiecutter.package_name }}"]
+branch = true
+
+[tool.coverage.report]
+show_missing = true
+skip_empty = true
+fail_under = 0

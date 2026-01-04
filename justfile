@@ -1188,7 +1188,7 @@ test-the-template template_name:
     if command -v mise >/dev/null 2>&1; then (cd "$projdir" && mise trust -a || true); fi
     # Generate .project-config for Python templates when using Spack
     # This is needed because test-the-template bypasses apply-the-template which normally creates this file
-    if [[ "$tmpl" == *"simple-python-1"* ]] || [[ "$tmpl" == *"nanobind-cpp23-poetry"* ]] || [[ "$tmpl" == *"complex-python-1"* ]]; then
+    if [[ "$tmpl" == *"simple-python-1"* ]] || [[ "$tmpl" == *"nanobind-cpp23-poetry"* ]] || [[ "$tmpl" == *"complex-python-1"* ]] || [[ "$tmpl" == *"mcp-server-python"* ]]; then
       # Check if _use_spack=true was in the extra_context
       if [[ "$extra_context" == *"_use_spack=true"* ]]; then
         {
@@ -1202,7 +1202,13 @@ test-the-template template_name:
     fi
     (cd "$projdir" && env -u PROMPT_COMMAND just setup)
     (cd "$projdir" && just test)
-    (cd "$projdir" && env -u PROMPT_COMMAND just validate)
+    # Run validate, retry once if fixers changed files (same as apply-the-template)
+    if (cd "$projdir" && env -u PROMPT_COMMAND just validate); then
+      :
+    else
+      echo "Initial validate failed, retrying after fixer changes..." >&2
+      (cd "$projdir" && env -u PROMPT_COMMAND just validate)
+    fi
 
     # Enforce package/test-package contract:
     # If the template exposes 'just package', then it must also expose and pass 'just test-package'.

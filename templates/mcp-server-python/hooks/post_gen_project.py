@@ -1,0 +1,92 @@
+#!/usr/bin/env python3
+"""Post-generation hook for the MCP server template.
+
+This script runs after cookiecutter generates the project.
+It performs initial setup tasks like:
+- Making scripts executable
+- Initializing git repository
+- Running initial setup commands
+"""
+
+import subprocess
+import sys
+from pathlib import Path
+
+
+def make_scripts_executable() -> None:
+    """Make all shell scripts executable."""
+    scripts_dir = Path("scripts")
+    if scripts_dir.exists():
+        for script in scripts_dir.glob("*.sh"):
+            script.chmod(script.stat().st_mode | 0o755)
+            print(f"Made {script} executable")
+
+
+def init_git_repo() -> None:
+    """Initialize a git repository if git is available."""
+    try:
+        subprocess.run(
+            ["git", "init"],
+            check=True,
+            capture_output=True,
+            text=True,
+        )
+        print("Initialized git repository")
+
+        # Create initial .gitkeep files for empty directories
+        for empty_dir in [
+            "{{ cookiecutter.package_name }}/resources",
+            "{{ cookiecutter.package_name }}/services",
+            "{{ cookiecutter.package_name }}/models",
+            "tests/e2e",
+        ]:
+            dir_path = Path(empty_dir)
+            if dir_path.exists():
+                gitkeep = dir_path / ".gitkeep"
+                # Check if directory is empty (only has __init__.py or nothing)
+                files = list(dir_path.iterdir())
+                if len(files) <= 1:  # Only __init__.py or empty
+                    gitkeep.touch()
+
+    except FileNotFoundError:
+        print("Git not found, skipping repository initialization")
+    except subprocess.CalledProcessError as e:
+        print(f"Failed to initialize git repository: {e}")
+
+
+def print_next_steps() -> None:
+    """Print next steps for the user."""
+    project_slug = "{{ cookiecutter._project_slug }}"
+
+    print("\n" + "=" * 60)
+    print(f"✓ Project '{project_slug}' created successfully!")
+    print("=" * 60)
+    print("\nNext steps:")
+    print(f"  cd {project_slug}")
+    print("  just setup        # Install dependencies and pre-commit hooks")
+    print("  just test         # Run tests")
+    print("  just serve        # Start MCP server (stdio mode)")
+    print("  just dev          # Start in development mode with FastMCP tools")
+    print("\nFor HTTP mode (shared server):")
+    print("  just serve-http   # Start on port {{ cookiecutter.mcp_server_port }}")
+    print("\nDocumentation:")
+    print("  See README.md for full documentation")
+    print("=" * 60 + "\n")
+
+
+def main() -> int:
+    """Run post-generation tasks."""
+    print("\nRunning post-generation setup...")
+
+    # Cookiecutter runs the hook from within the generated project directory
+    # so we don't need to change directory
+
+    make_scripts_executable()
+    init_git_repo()
+    print_next_steps()
+
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

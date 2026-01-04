@@ -1,0 +1,323 @@
+# Strict shell for all recipes
+set shell := ["bash", "-euo", "pipefail", "-c"]
+
+# Default help
+[private]
+help:
+    just --list
+
+# =============================================================================
+# Dependency Management
+# =============================================================================
+
+# Ensure pipx is available (user-local, no sudo)
+[private]
+install-pipx:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    if command -v pipx >/dev/null 2>&1; then
+      exit 0
+    fi
+    python3 -m pip install --user pipx
+    python3 -m pipx ensurepath 2>/dev/null || pipx ensurepath || true
+
+# Install a tool via pipx if not present
+[private]
+install-pipx-dependency name command_name="{{"{{"}}name{{"}}"}}": install-pipx
+    #!/usr/bin/env bash
+    set -euo pipefail
+    if command -v {{ "{{" }} command_name {{ "}}" }} >/dev/null 2>&1; then
+      exit 0
+    fi
+    pipx install {{ "{{" }} name {{ "}}" }}
+
+# Install Poetry if missing (prefers pipx, falls back to user pip in Docker)
+install-poetry:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    if command -v poetry >/dev/null 2>&1; then
+      exit 0
+    fi
+    if [ -f /.dockerenv ] && [ "$(whoami)" != "root" ]; then
+      python3 -m pip install --user poetry
+      if [[ ":$PATH:" != *":$HOME/.local/bin:"* ]]; then
+        export PATH="$HOME/.local/bin:$PATH"
+      fi
+      exit 0
+    fi
+    just install-pipx-dependency "poetry"
+
+# Install project dependencies inside an in-project venv
+[private]
+install-deps: install-poetry
+    #!/usr/bin/env bash
+    set -euo pipefail
+    # Disable keyring to avoid hangs on systems with misconfigured keyring
+    export POETRY_KEYRING_ENABLED=false
+    # Load project configuration if present
+    PYTHON_PATH=""
+    USE_SPACK=""
+    if [ -f ".project-config" ]; then
+      source ./.project-config
+    fi
+    # Spack integration (optional)
+    if [ -f "spack.yaml" ]; then
+      if [ "$USE_SPACK" = "true" ] || command -v spack >/dev/null 2>&1; then
+        bash ./scripts/spack-ensure.sh
+        if [ -f ".spack-activate.sh" ]; then
+          source ./.spack-activate.sh
+        fi
+      fi
+    fi
+    # Deactivate any foreign venv
+    if [ -n "${VIRTUAL_ENV-}" ]; then
+      PATH=$(echo "$PATH" | tr ':' '\n' | grep -v "^${VIRTUAL_ENV}/bin$" | tr '\n' ':' | sed 's/:$//')
+      unset VIRTUAL_ENV
+    fi
+    # Configure Poetry Python
+    if [ -n "$PYTHON_PATH" ] && [ -x "$PYTHON_PATH" ]; then
+      echo "Configuring Poetry to use specified Python: $PYTHON_PATH"
+      poetry env use "$PYTHON_PATH"
+    elif [ -x ".spack-env/view/bin/python3" ]; then
+      echo "Configuring Poetry to use Spack view Python: .spack-env/view/bin/python3"
+      poetry env use .spack-env/view/bin/python3
+    fi
+    poetry install --with dev,test
+
+# Install pre-commit hooks into .git/hooks
+install-hooks: install-deps
+    #!/usr/bin/env bash
+    set -euo pipefail
+    poetry run pre-commit install --install-hooks
+
+# =============================================================================
+# Setup
+# =============================================================================
+
+# Setup development environment: poetry deps + pre-commit hooks
+setup: install-deps install-hooks
+    #!/usr/bin/env bash
+    set -euo pipefail
+    echo "Setup complete."
+
+# =============================================================================
+# Testing
+# =============================================================================
+
+# Run all tests with coverage report
+test:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    poetry run coverage run -m pytest -q
+    poetry run coverage report -m
+
+# Run only unit tests
+test-unit:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    poetry run pytest tests/unit/ -v
+
+# Run only integration tests
+test-integration:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    poetry run pytest tests/integration/ -v
+
+# Run only end-to-end tests
+test-e2e:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    poetry run pytest tests/e2e/ -v
+
+# =============================================================================
+# Code Quality
+# =============================================================================
+
+# Static type checking
+typecheck:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    poetry run pyright
+
+# Run formatting hooks (fixers that modify files)
+format: install-deps
+    #!/usr/bin/env bash
+    set -euo pipefail
+
+    run_fmt() {
+      local hook_id="$1"
+      local extra_args="${2:-}"
+      echo "Running $hook_id..."
+      local output
+      output=$(poetry run pre-commit run "$hook_id" --all-files $extra_args 2>&1) || true
+      if echo "$output" | grep -q "No hook with id"; then
+        return 0
+      fi
+      if echo "$output" | grep -qE "(Fixing|Fixed|files were modified)"; then
+        echo "$output" | grep -E "^Fixing" | head -20 || true
+      fi
+    }
+
+    echo "==> Running formatting hooks"
+    run_fmt end-of-file-fixer
+    run_fmt trailing-whitespace
+    run_fmt mixed-line-ending
+    run_fmt ruff
+    run_fmt ruff-format
+    run_fmt yamlfix
+    run_fmt beautysh
+    echo "==> Formatting complete"
+
+# Run all pre-commit hooks on all files (runs format first)
+validate: format
+    #!/usr/bin/env bash
+    set -euo pipefail
+    echo "==> Running all pre-commit hooks"
+    poetry run pre-commit run --all-files
+
+# Update pre-commit hooks to the latest versions
+update-pre-commit:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    poetry run pre-commit autoupdate --freeze
+
+# =============================================================================
+# Build & Package
+# =============================================================================
+
+# Build wheel package into dist/
+package:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    poetry check
+    poetry build -f wheel
+
+# Clean build artifacts and temporary files
+clean:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    rm -rf build/ dist/ .pytest_cache/ .coverage* htmlcov/ .ruff_cache/ .mypy_cache/
+    find . -name "__pycache__" -type d -prune -exec rm -rf {} +
+
+# Build wheel, install into a clean venv, and smoke-test import & version
+test-package:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    bash ./scripts/test-package.sh
+
+# Recreate virtual environment with a specific Python version
+recreate-venv python_version="{{ cookiecutter._python_version }}":
+    #!/usr/bin/env bash
+    set -euo pipefail
+    echo "==> Installing Python {{ "{{" }} python_version {{ "}}" }} via mise if needed..."
+    mise install python@{{ "{{" }} python_version {{ "}}" }} || true
+    mise use python@{{ "{{" }} python_version {{ "}}" }}
+    PYTHON_PATH=$(find "$HOME/.local/share/mise/installs/python" -name "python" -path "*{{ "{{" }} python_version {{ "}}" }}*" -type f 2>/dev/null | head -1)
+    if [ ! -x "$PYTHON_PATH" ]; then
+      echo "ERROR: Could not find Python {{ "{{" }} python_version {{ "}}" }} executable"
+      exit 1
+    fi
+    echo "==> Using Python: $PYTHON_PATH"
+    $PYTHON_PATH --version
+    echo "==> Removing existing virtual environment..."
+    rm -rf .venv
+    rm -f poetry.lock
+    echo "==> Configuring Poetry to use Python {{ "{{" }} python_version {{ "}}" }}..."
+    poetry env use "$PYTHON_PATH"
+    echo "==> Regenerating lock file..."
+    poetry lock
+    echo "==> Installing dependencies..."
+    poetry install --with dev,test
+    echo "==> Virtual environment recreated with Python {{ "{{" }} python_version {{ "}}" }}"
+
+# =============================================================================
+# MCP Server Operations
+# =============================================================================
+
+# Run MCP server with stdio transport (default)
+serve:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    poetry run {{ cookiecutter._project_slug }} serve
+
+# Run MCP server in development mode with FastMCP dev tools
+dev:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    poetry run fastmcp dev {{ cookiecutter.package_name }}/server.py
+
+# Run MCP server with Streamable HTTP transport (shared mode)
+serve-http host="127.0.0.1" port="{{ cookiecutter.mcp_server_port }}":
+    #!/usr/bin/env bash
+    set -euo pipefail
+    echo "Starting MCP server in shared HTTP mode..."
+    echo "Configure VS Code to connect to: http://{{ "{{" }} host {{ "}}" }}:{{ "{{" }} port {{ "}}" }}/mcp"
+    poetry run {{ cookiecutter._project_slug }} serve --transport streamable-http --host "{{ "{{" }} host {{ "}}" }}" --port "{{ "{{" }} port {{ "}}" }}"
+
+# Check if MCP HTTP server is running
+mcp-status port="{{ cookiecutter.mcp_server_port }}":
+    #!/usr/bin/env bash
+    set -euo pipefail
+    if curl -s --max-time 2 "http://127.0.0.1:{{ "{{" }} port {{ "}}" }}/mcp" >/dev/null 2>&1; then
+      echo "MCP HTTP server is running on port {{ "{{" }} port {{ "}}" }}"
+    else
+      echo "MCP HTTP server is NOT running on port {{ "{{" }} port {{ "}}" }}"
+      exit 1
+    fi
+
+# =============================================================================
+# Systemd Service Management
+# =============================================================================
+
+# Install and enable systemd user service for MCP HTTP server
+install-systemd-service:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    WORKING_DIR="$(pwd)"
+
+    # Install via pipx
+    echo "Installing/updating project via pipx..."
+    if pipx list 2>/dev/null | grep -q "{{ cookiecutter._project_slug }}"; then
+      pipx install --force "$WORKING_DIR"
+    else
+      pipx install "$WORKING_DIR"
+    fi
+
+    MCP_PATH="$HOME/.local/bin/{{ cookiecutter._project_slug }}"
+    if [ ! -x "$MCP_PATH" ]; then
+      echo "Error: {{ cookiecutter._project_slug }} not found at $MCP_PATH after pipx install"
+      exit 1
+    fi
+
+    echo "Creating systemd user service..."
+    mkdir -p ~/.config/systemd/user/
+    sed -e "s|__WORKING_DIR__|$WORKING_DIR|g" \
+        -e "s|__MCP_PATH__|$MCP_PATH|g" \
+        -e "s|__PORT__|{{ cookiecutter.mcp_server_port }}|g" \
+        scripts/{{ cookiecutter._project_slug }}.service.template > ~/.config/systemd/user/{{ cookiecutter._project_slug }}.service
+
+    systemctl --user daemon-reload
+    systemctl --user enable {{ cookiecutter._project_slug }}
+    systemctl --user start {{ cookiecutter._project_slug }}
+
+    echo ""
+    echo "✓ MCP systemd service installed and started!"
+    echo ""
+    echo "The server is now running at: http://127.0.0.1:{{ cookiecutter.mcp_server_port }}/mcp"
+    echo ""
+    echo "Useful commands:"
+    echo "  systemctl --user status {{ cookiecutter._project_slug }}   # Check status"
+    echo "  systemctl --user stop {{ cookiecutter._project_slug }}     # Stop the server"
+    echo "  systemctl --user restart {{ cookiecutter._project_slug }}  # Restart the server"
+    echo "  journalctl --user -u {{ cookiecutter._project_slug }} -f   # View logs"
+
+# Uninstall systemd user service
+uninstall-systemd-service:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    echo "Stopping and disabling MCP systemd service..."
+    systemctl --user stop {{ cookiecutter._project_slug }} 2>/dev/null || true
+    systemctl --user disable {{ cookiecutter._project_slug }} 2>/dev/null || true
+    rm -f ~/.config/systemd/user/{{ cookiecutter._project_slug }}.service
+    systemctl --user daemon-reload
+    echo "✓ MCP systemd service uninstalled."

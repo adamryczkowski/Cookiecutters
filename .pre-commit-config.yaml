@@ -93,3 +93,9 @@ repos:
         entry: bash -lc 'env -u GIT_INDEX_FILE just test-the-template flutter-cpp-ffi'
         pass_filenames: false
         files: ^templates/flutter-cpp-ffi/
+      - id: test-template-mcp-server-python
+        name: 'Test cookiecutter template: mcp-server-python'
+        language: system
+        entry: bash -lc 'env -u GIT_INDEX_FILE just test-the-template mcp-server-python'
+        pass_filenames: false
+        files: ^templates/mcp-server-python/

@@ -1,0 +1,36 @@
+[template]
+name = "mcp-server-python"
+description = "A production-ready MCP (Model Context Protocol) server template using FastMCP"
+version = "1.0.0"
+author = "Adam"
+license = "MIT"
+
+[template.features]
+language = "python"
+framework = "fastmcp"
+build_system = "poetry"
+task_runner = "just"
+pre_commit = true
+testing = ["pytest", "pytest-asyncio", "coverage"]
+type_checking = "pyright"
+linting = ["ruff"]
+formatting = ["ruff-format"]
+
+[template.requirements]
+python = ">=3.12"
+poetry = ">=2.0.0"
+just = ">=1.0.0"
+
+[template.structure]
+# Main package with MCP server implementation
+package = "{{ cookiecutter.package_name }}"
+# Test directories
+tests = ["tests/unit", "tests/integration", "tests/e2e"]
+# Scripts directory
+scripts = "scripts"
+
+[template.mcp]
+# MCP-specific configuration
+transport_modes = ["stdio", "streamable-http"]
+default_port = 8765
+features = ["tools", "resources", "prompts"]
