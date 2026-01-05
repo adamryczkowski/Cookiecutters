@@ -141,12 +141,9 @@ upgrade-spack:
       fi
     fi
 
-    # Fetch and pull the latest changes
-    git fetch --depth=2 origin
-    git pull --ff-only origin develop || {
-      echo "Fast-forward pull failed. You may need to resolve conflicts manually."
-      exit 1
-    }
+    # Fetch and reset to the latest changes (force sync with upstream)
+    git fetch --depth=2 origin develop
+    git reset --hard origin/develop
 
     echo ""
     echo "Spack upgraded successfully!"
