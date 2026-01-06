@@ -1,7 +1,7 @@
 """Tests for the service module."""
 
 from pathlib import Path
-from unittest.mock import AsyncMock, MagicMock, patch
+from unittest.mock import AsyncMock
 
 import pytest
 
@@ -108,13 +108,27 @@ class TestVersionDiscoveryService:
             MockSource(
                 VersionSource.SYSTEM_PATH,
                 100,
-                [VersionInfo(version="3.10.0", source=VersionSource.SYSTEM_PATH, is_installed=True, priority=100)],
+                [
+                    VersionInfo(
+                        version="3.10.0",
+                        source=VersionSource.SYSTEM_PATH,
+                        is_installed=True,
+                        priority=100,
+                    )
+                ],
                 available=True,
             ),
             MockSource(
                 VersionSource.SPACK_INSTALLED,
                 90,
-                [VersionInfo(version="3.11.0", source=VersionSource.SPACK_INSTALLED, is_installed=True, priority=90)],
+                [
+                    VersionInfo(
+                        version="3.11.0",
+                        source=VersionSource.SPACK_INSTALLED,
+                        is_installed=True,
+                        priority=90,
+                    )
+                ],
                 available=False,  # Not available
             ),
         ]
@@ -213,7 +227,12 @@ class TestVersionDiscoveryService:
                 VersionSource.SYSTEM_PATH,
                 100,
                 [
-                    VersionInfo(version="3.10.0", source=VersionSource.SYSTEM_PATH, is_installed=True, priority=100),
+                    VersionInfo(
+                        version="3.10.0",
+                        source=VersionSource.SYSTEM_PATH,
+                        is_installed=True,
+                        priority=100,
+                    ),
                 ],
             ),
         ]

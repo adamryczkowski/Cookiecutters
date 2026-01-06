@@ -10,8 +10,8 @@ set -euo pipefail
 
 TEMPLATE_PATH="${1:-}"
 if [ -z "$TEMPLATE_PATH" ]; then
-    echo "Usage: $0 TEMPLATE_PATH" >&2
-    exit 1
+	echo "Usage: $0 TEMPLATE_PATH" >&2
+	exit 1
 fi
 
 # Find the version-discovery directory (relative to this script)
@@ -19,15 +19,15 @@ SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 VERSION_DISCOVERY_DIR="$(cd "$SCRIPT_DIR/../version-discovery" && pwd)"
 
 if [ ! -f "$VERSION_DISCOVERY_DIR/pyproject.toml" ]; then
-    echo "Error: version-discovery module not found at $VERSION_DISCOVERY_DIR" >&2
-    exit 1
+	echo "Error: version-discovery module not found at $VERSION_DISCOVERY_DIR" >&2
+	exit 1
 fi
 
 # Convert template path to absolute path before changing directory
 # This is necessary because we cd into version-discovery to run poetry
 if [[ "$TEMPLATE_PATH" != /* ]]; then
-    # Relative path - make it absolute from the original working directory
-    TEMPLATE_PATH="$(cd "$(dirname "$TEMPLATE_PATH")" && pwd)/$(basename "$TEMPLATE_PATH")"
+	# Relative path - make it absolute from the original working directory
+	TEMPLATE_PATH="$(cd "$(dirname "$TEMPLATE_PATH")" && pwd)/$(basename "$TEMPLATE_PATH")"
 fi
 
 # Run the Python-based template-versions command

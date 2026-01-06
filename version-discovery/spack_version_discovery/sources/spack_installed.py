@@ -157,7 +157,9 @@ class SpackInstalledSource(VersionSourceBase):
                 # Extract variants
                 variants = {}
                 for variant_name, variant_value in spec.get("parameters", {}).items():
-                    if not isinstance(variant_value, list):  # Skip list params like cflags
+                    if not isinstance(
+                        variant_value, list
+                    ):  # Skip list params like cflags
                         variants[variant_name] = variant_value
 
                 # Get the installation prefix using spack location
@@ -178,9 +180,15 @@ class SpackInstalledSource(VersionSourceBase):
                         executable_path = str(executable)
                     else:
                         # Try common variations (e.g., python3 for python)
-                        for variant in [f"{tool_name}3", f"{tool_name}++", f"{tool_name}-{version}"]:
+                        for variant in [
+                            f"{tool_name}3",
+                            f"{tool_name}++",
+                            f"{tool_name}-{version}",
+                        ]:
                             variant_exec = bin_dir / variant
-                            if variant_exec.exists() and os.access(variant_exec, os.X_OK):
+                            if variant_exec.exists() and os.access(
+                                variant_exec, os.X_OK
+                            ):
                                 executable_path = str(variant_exec)
                                 break
                         # If no executable found on disk, construct the expected path

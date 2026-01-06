@@ -23,6 +23,7 @@ rm -rf dist build
 poetry check
 poetry build -f wheel
 
+# shellcheck disable=SC2012
 wheel="$(ls -t dist/*.whl 2>/dev/null | head -n1)"
 if [ -z "${wheel}" ] || [ ! -f "${wheel}" ]; then
 	echo "Wheel not found in dist/ after build." >&2

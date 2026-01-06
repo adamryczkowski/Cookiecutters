@@ -1,6 +1,3 @@
 # Words to ignore for codespell (project-specific terms, proper nouns, acronyms)
 # Add one token per line.
-# Example:
-#   TeX
-#   Asciidoctor
-#   Rouge
+rouge

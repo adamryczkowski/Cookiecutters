@@ -5,7 +5,7 @@ import re
 import sys
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Iterable, List, Tuple
+from typing import List, Tuple
 
 
 REQUIRED_RECIPES = ("setup", "format", "validate", "update-pre-commit")
@@ -49,7 +49,9 @@ def choose_main_justfile(template_root: Path) -> Path | None:
 
     # Additional preference: paths containing a cookiecutter variable segment
     def has_cookiecutter_segment(p: Path) -> bool:
-        return any("{{cookiecutter." in part for part in p.relative_to(template_root).parts)
+        return any(
+            "{{cookiecutter." in part for part in p.relative_to(template_root).parts
+        )
 
     candidates.sort(key=lambda p: (not has_cookiecutter_segment(p), depth(p), str(p)))
     return candidates[0]
@@ -75,7 +77,9 @@ def recipes_in_justfile(justfile: Path) -> set[str]:
 def check_template(template_root: Path) -> TemplateCheckResult:
     jf = choose_main_justfile(template_root)
     if jf is None:
-        return TemplateCheckResult(template_dir=template_root, justfile=None, missing=REQUIRED_RECIPES)
+        return TemplateCheckResult(
+            template_dir=template_root, justfile=None, missing=REQUIRED_RECIPES
+        )
 
     names = recipes_in_justfile(jf)
     missing = tuple(req for req in REQUIRED_RECIPES if req not in names)
@@ -100,7 +104,9 @@ def main(argv: List[str]) -> int:
 
     roots = find_template_roots(templates_dir)
     if not roots:
-        print(f"No cookiecutter templates found under: {templates_dir}", file=sys.stderr)
+        print(
+            f"No cookiecutter templates found under: {templates_dir}", file=sys.stderr
+        )
         return 3
 
     results = [check_template(r) for r in roots]

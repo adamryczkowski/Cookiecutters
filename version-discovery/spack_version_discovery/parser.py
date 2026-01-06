@@ -67,7 +67,9 @@ class MetafileParser:
 
         return self.parse_dict(data, Path(source))
 
-    def parse_dict(self, data: dict[str, Any], source: Path | None = None) -> TemplateMetafile:
+    def parse_dict(
+        self, data: dict[str, Any], source: Path | None = None
+    ) -> TemplateMetafile:
         """Parse a metafile from a dictionary.
 
         Args:

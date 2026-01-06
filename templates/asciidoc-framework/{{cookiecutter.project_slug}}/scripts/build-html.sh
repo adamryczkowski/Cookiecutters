@@ -60,10 +60,12 @@ fi
 # This is needed for gems with native extensions that link against Spack-provided libraries
 # (e.g., mathematical gem needs libjpeg from libjpeg-turbo)
 if [ -d ".spack-env/view/lib" ]; then
-  export LD_LIBRARY_PATH="$(pwd)/.spack-env/view/lib${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
+  _spack_lib="$(pwd)/.spack-env/view/lib"
+  export LD_LIBRARY_PATH="${_spack_lib}${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
 fi
 if [ -d ".spack-env/view/lib64" ]; then
-  export LD_LIBRARY_PATH="$(pwd)/.spack-env/view/lib64${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
+  _spack_lib64="$(pwd)/.spack-env/view/lib64"
+  export LD_LIBRARY_PATH="${_spack_lib64}${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
 fi
 
 # Debug: Show which Ruby is being used

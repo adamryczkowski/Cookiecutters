@@ -157,7 +157,9 @@ prefer_installed = false
 [tools.python]
 version = ">=3.10"
 """
-        with pytest.raises(MetafileParseError, match="Missing required 'template' section"):
+        with pytest.raises(
+            MetafileParseError, match="Missing required 'template' section"
+        ):
             parser.parse_string(content)
 
     def test_parse_missing_template_name(self) -> None:
@@ -170,7 +172,9 @@ version = "1.0.0"
 [tools.python]
 version = ">=3.10"
 """
-        with pytest.raises(MetafileParseError, match="Missing required 'template.name' field"):
+        with pytest.raises(
+            MetafileParseError, match="Missing required 'template.name' field"
+        ):
             parser.parse_string(content)
 
     def test_parse_empty_tools(self) -> None:

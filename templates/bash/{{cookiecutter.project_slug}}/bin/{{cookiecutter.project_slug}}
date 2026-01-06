@@ -1,0 +1,124 @@
+#!/usr/bin/env bash
+# {{ cookiecutter.project_name }} - Main CLI script
+# {{ cookiecutter.project_description }}
+
+set -euo pipefail
+
+# Get the directory where this script is located
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+PROJECT_ROOT="$(dirname "$SCRIPT_DIR")"
+
+# Source common library
+# shellcheck source=../lib/common.sh
+source "${PROJECT_ROOT}/lib/common.sh"
+
+# ------------------------------------------------------------------------------
+# Configuration
+# ------------------------------------------------------------------------------
+
+readonly VERSION="0.1.0"
+readonly PROGRAM_NAME="{{ cookiecutter.project_slug }}"
+
+# ------------------------------------------------------------------------------
+# Functions
+# ------------------------------------------------------------------------------
+
+show_help() {
+  cat <<EOF
+${PROGRAM_NAME} - {{ cookiecutter.project_description }}
+
+Usage: ${PROGRAM_NAME} [OPTIONS] [COMMAND]
+
+Commands:
+  hello [NAME]    Say hello (default command)
+  version         Show version information
+
+Options:
+  -h, --help      Show this help message
+  -v, --verbose   Enable verbose output
+  -q, --quiet     Suppress non-error output
+
+Examples:
+  ${PROGRAM_NAME}                    # Say hello to the world
+  ${PROGRAM_NAME} hello Alice        # Say hello to Alice
+  ${PROGRAM_NAME} --verbose hello    # Say hello with verbose output
+
+EOF
+}
+
+show_version() {
+  echo "${PROGRAM_NAME} version ${VERSION}"
+}
+
+cmd_hello() {
+  local name="${1:-World}"
+  log_info "Preparing greeting..."
+  echo "Hello, ${name}!"
+  log_success "Greeting delivered successfully"
+}
+
+# ------------------------------------------------------------------------------
+# Main
+# ------------------------------------------------------------------------------
+
+main() {
+  local command=""
+  local args=()
+
+  # Parse arguments
+  while [[ $# -gt 0 ]]; do
+    case "$1" in
+      -h | --help)
+        show_help
+        exit 0
+        ;;
+      -v | --verbose)
+        export LOG_LEVEL="$LOG_LEVEL_DEBUG"
+        shift
+        ;;
+      -q | --quiet)
+        export LOG_LEVEL="$LOG_LEVEL_ERROR"
+        shift
+        ;;
+      version | --version)
+        show_version
+        exit 0
+        ;;
+      hello)
+        command="hello"
+        shift
+        ;;
+      -*)
+        die "Unknown option: $1"
+        ;;
+      *)
+        if [[ -z "$command" ]]; then
+          command="hello"
+        fi
+        args+=("$1")
+        shift
+        ;;
+    esac
+  done
+
+  # Default command
+  if [[ -z "$command" ]]; then
+    command="hello"
+  fi
+
+  log_debug "Running command: $command"
+  log_debug "Arguments: ${args[*]:-none}"
+
+  # Execute command
+  case "$command" in
+    hello)
+      cmd_hello "${args[@]:-}"
+      ;;
+    *)
+      die "Unknown command: $command"
+      ;;
+  esac
+}
+
+# Run main function
+main "$@"

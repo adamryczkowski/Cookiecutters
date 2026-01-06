@@ -19,7 +19,8 @@ fi
 
 # Ensure Spack view is on PATH
 if [ -d ".spack-env/view/bin" ]; then
-  export PATH="$(pwd)/.spack-env/view/bin:$PATH"
+  _spack_bin="$(pwd)/.spack-env/view/bin"
+  export PATH="${_spack_bin}:$PATH"
 fi
 
 # Check Ruby availability

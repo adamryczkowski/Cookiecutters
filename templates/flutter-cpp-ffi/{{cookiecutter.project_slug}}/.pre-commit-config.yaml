@@ -4,9 +4,11 @@
 fail_fast: false
 
 repos:
-  # Core hygiene hooks
+  # =============================================================================
+  # General Hooks
+  # =============================================================================
   - repo: https://github.com/pre-commit/pre-commit-hooks
-    rev: v5.0.0
+    rev: v6.0.0
     hooks:
       - id: check-added-large-files
       - id: check-case-conflict
@@ -16,49 +18,74 @@ repos:
       - id: check-symlinks
       - id: check-yaml
       - id: check-json
+      - id: check-toml
       - id: detect-private-key
       - id: end-of-file-fixer
       - id: fix-byte-order-marker
       - id: mixed-line-ending
       - id: trailing-whitespace
 
-  # Secret scanning
+  # =============================================================================
+  # Secret Scanning
+  # =============================================================================
   - repo: https://github.com/sirwart/ripsecrets
     rev: v0.1.11
     hooks:
       - id: ripsecrets
 
-  # Typo checking
+  # =============================================================================
+  # Typo Checking
+  # =============================================================================
   - repo: https://github.com/crate-ci/typos
     rev: v1.28.4
     hooks:
       - id: typos
         args: [--write-changes]
 
-  # YAML formatting
+  # =============================================================================
+  # Shell/Bash
+  # =============================================================================
+  - repo: https://github.com/scop/pre-commit-shfmt
+    rev: v3.12.0-2
+    hooks:
+      - id: shfmt
+
+  # =============================================================================
+  # Markdown
+  # =============================================================================
+  - repo: https://github.com/igorshubovych/markdownlint-cli
+    rev: v0.47.0
+    hooks:
+      - id: markdownlint
+
+  # =============================================================================
+  # TOML
+  # =============================================================================
+  - repo: https://github.com/ComPWA/taplo-pre-commit
+    rev: v0.9.3
+    hooks:
+      - id: taplo-format
+      - id: taplo-lint
+
+  # =============================================================================
+  # YAML
+  # =============================================================================
   - repo: https://github.com/lyz-code/yamlfix
     rev: 1.17.0
     hooks:
       - id: yamlfix
 
-  # Shell script formatting
-  - repo: https://github.com/adamryczkowski/beautysh
-    rev: v6.2.3
+  - repo: https://github.com/adrienverge/yamllint
+    rev: v1.37.1
     hooks:
-      - id: beautysh
-        args: [--indent-size=4, --tab, --force-function-style=fnpar]
+      - id: yamllint
+        args:
+          - -d
+          - '{extends: default, rules: {line-length: {max: 120}, truthy: disable}}'
 
-  # Justfile formatting
-  - repo: local
-    hooks:
-      - id: format-justfiles
-        name: Format justfiles
-        entry: bash -c 'just --justfile "$1" --dump > "$1.formatted" && mv "$1.formatted" "$1"' --
-        files: justfile$
-        language: system
-        pass_filenames: true
-
-  # CMake formatting and linting
+  # =============================================================================
+  # CMake
+  # =============================================================================
   - repo: https://github.com/cheshirekow/cmake-format-precommit
     rev: v0.6.13
     hooks:
@@ -70,7 +97,9 @@ repos:
         exclude: build/
         args: [--linelength=120]
 
-  # C/C++ formatting
+  # =============================================================================
+  # C/C++
+  # =============================================================================
   - repo: https://github.com/pre-commit/mirrors-clang-format
     rev: v19.1.6
     hooks:
@@ -79,9 +108,37 @@ repos:
         files: \.(c|cc|cpp|cxx|h|hpp)$
         stages: [pre-push]
 
-  # C/C++ static analysis
+  # =============================================================================
+  # Kotlin
+  # =============================================================================
+  - repo: https://github.com/macisamuele/language-formatters-pre-commit-hooks
+    rev: v2.15.0
+    hooks:
+      - id: pretty-format-kotlin
+        args: [--autofix]
+
+  # =============================================================================
+  # Local Hooks
+  # =============================================================================
   - repo: local
     hooks:
+      # ShellCheck (local system installation - no Docker required)
+      - id: shellcheck
+        name: ShellCheck (local)
+        entry: shellcheck
+        language: system
+        types: [shell]
+        args: [-x]
+
+      # Justfile formatting
+      - id: format-justfiles
+        name: Format justfiles
+        entry: bash -c 'just --justfile "$1" --dump > "$1.formatted" && mv "$1.formatted" "$1"' --
+        files: justfile$
+        language: system
+        pass_filenames: true
+
+      # C/C++ static analysis
       - id: cppcheck
         name: cppcheck
         entry: cppcheck
@@ -97,9 +154,7 @@ repos:
         exclude: build/
         stages: [pre-push]
 
-  # Dart/Flutter hooks (use mise exec to access mise-managed tools)
-  - repo: local
-    hooks:
+      # Dart/Flutter hooks (use mise exec to access mise-managed tools)
       - id: dart-format
         name: dart format
         entry: mise exec -- dart format

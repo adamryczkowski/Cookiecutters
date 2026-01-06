@@ -1,0 +1,36 @@
+---
+# Markdownlint configuration
+# See: https://github.com/DavidAnson/markdownlint/blob/main/doc/Rules.md
+
+# Disable line length rule (MD013) - too restrictive for documentation
+MD013: false
+
+# Disable table column style rule (MD060) - tables are auto-generated
+MD060: false
+
+# Relax blank lines around lists (MD032)
+MD032: false
+
+# Relax blank lines around fences (MD031)
+MD031: false
+
+# Relax blank lines around headings (MD022)
+MD022: false
+
+# Relax blank lines around tables (MD058)
+MD058: false
+
+# Allow duplicate headings (MD024) - common in documentation with repeated sections
+MD024: false
+
+# Allow bare URLs (MD034)
+MD034: false
+
+# Allow fenced code blocks without language (MD040)
+MD040: false
+
+# Allow multiple consecutive blank lines (MD012)
+MD012: false
+
+# Allow ordered list item prefix flexibility (MD029)
+MD029: false

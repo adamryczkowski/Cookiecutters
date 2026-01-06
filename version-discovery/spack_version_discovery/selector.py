@@ -223,20 +223,16 @@ class VersionSelector:
 
         # Categorize versions by source
         spack_installed_versions = [
-            v for v in stable_matching
-            if v.source == VersionSource.SPACK_INSTALLED
+            v for v in stable_matching if v.source == VersionSource.SPACK_INSTALLED
         ]
         system_path_versions = [
-            v for v in stable_matching
-            if v.source == VersionSource.SYSTEM_PATH
+            v for v in stable_matching if v.source == VersionSource.SYSTEM_PATH
         ]
         buildcache_versions = [
-            v for v in stable_matching
-            if v.source == VersionSource.SPACK_BUILDCACHE
+            v for v in stable_matching if v.source == VersionSource.SPACK_BUILDCACHE
         ]
         repository_versions = [
-            v for v in stable_matching
-            if v.source == VersionSource.SPACK_REPOSITORY
+            v for v in stable_matching if v.source == VersionSource.SPACK_REPOSITORY
         ]
 
         # Selection order depends on use_system flag
@@ -260,7 +256,9 @@ class VersionSelector:
         # Try each source in order
         for source_versions in ordered_sources:
             if source_versions:
-                target_version = self._find_target_stable_version(source_versions, tool_name)
+                target_version = self._find_target_stable_version(
+                    source_versions, tool_name
+                )
                 if target_version:
                     return target_version
 
@@ -301,19 +299,14 @@ class VersionSelector:
             The target stable version
         """
         # Filter out pre-release versions (alpha, beta, rc, dev, etc.)
-        stable_versions = [
-            v for v in versions
-            if not self._is_prerelease(v.version)
-        ]
+        stable_versions = [v for v in versions if not self._is_prerelease(v.version)]
 
         if not stable_versions:
             stable_versions = versions  # Fall back to all versions
 
         # Sort by version descending
         sorted_versions = sorted(
-            stable_versions,
-            key=lambda v: self._version_tuple(v.version),
-            reverse=True
+            stable_versions, key=lambda v: self._version_tuple(v.version), reverse=True
         )
 
         return sorted_versions[0] if sorted_versions else None
@@ -327,7 +320,15 @@ class VersionSelector:
         Returns:
             True if this appears to be a pre-release version
         """
-        prerelease_markers = ['alpha', 'beta', 'rc', 'dev', 'pre', 'snapshot', 'nightly']
+        prerelease_markers = [
+            "alpha",
+            "beta",
+            "rc",
+            "dev",
+            "pre",
+            "snapshot",
+            "nightly",
+        ]
         version_lower = version.lower()
         return any(marker in version_lower for marker in prerelease_markers)
 
@@ -438,9 +439,7 @@ class VersionSelector:
 
         # Sort by version descending
         sorted_versions = sorted(
-            stable,
-            key=lambda v: self._version_tuple(v.version),
-            reverse=True
+            stable, key=lambda v: self._version_tuple(v.version), reverse=True
         )
 
         if len(sorted_versions) == 1:
@@ -449,7 +448,17 @@ class VersionSelector:
 
         # Determine grouping strategy based on tool
         # Tools where only major version matters for compatibility
-        major_only_tools = ('gcc', 'llvm', 'clang', 'node', 'node-js', 'nodejs', 'openjdk', 'java', 'jdk')
+        major_only_tools = (
+            "gcc",
+            "llvm",
+            "clang",
+            "node",
+            "node-js",
+            "nodejs",
+            "openjdk",
+            "java",
+            "jdk",
+        )
         use_major_only = tool_name in major_only_tools
 
         # Group versions by appropriate key
@@ -503,27 +512,27 @@ class VersionSelector:
             return False
 
         # Compiler tools: major version match is enough
-        if tool_name in ('gcc', 'llvm', 'clang'):
+        if tool_name in ("gcc", "llvm", "clang"):
             return version_tuple[0] == target_tuple[0]
 
         # Python: major.minor must match
-        if tool_name == 'python':
+        if tool_name == "python":
             if len(version_tuple) >= 2 and len(target_tuple) >= 2:
                 return version_tuple[:2] == target_tuple[:2]
             return version_tuple[0] == target_tuple[0]
 
         # Node.js: major version match (like compilers)
-        if tool_name in ('node', 'node-js', 'nodejs'):
+        if tool_name in ("node", "node-js", "nodejs"):
             return version_tuple[0] == target_tuple[0]
 
         # Ruby: major.minor match
-        if tool_name == 'ruby':
+        if tool_name == "ruby":
             if len(version_tuple) >= 2 and len(target_tuple) >= 2:
                 return version_tuple[:2] == target_tuple[:2]
             return version_tuple[0] == target_tuple[0]
 
         # OpenJDK: major version match
-        if tool_name in ('openjdk', 'java', 'jdk'):
+        if tool_name in ("openjdk", "java", "jdk"):
             return version_tuple[0] == target_tuple[0]
 
         # Default: major.minor match

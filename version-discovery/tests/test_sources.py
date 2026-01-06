@@ -1,7 +1,6 @@
 """Tests for the version sources module."""
 
-from pathlib import Path
-from unittest.mock import AsyncMock, MagicMock, patch
+from unittest.mock import AsyncMock, patch
 
 import pytest
 
@@ -134,9 +133,7 @@ class TestSpackInstalledSource:
         assert source.priority == 90
 
     @pytest.mark.asyncio
-    async def test_is_available_with_spack(
-        self, source: SpackInstalledSource
-    ) -> None:
+    async def test_is_available_with_spack(self, source: SpackInstalledSource) -> None:
         """Test is_available returns True when spack is available."""
         with patch("shutil.which") as mock_which:
             mock_which.return_value = "/usr/bin/spack"
@@ -215,9 +212,7 @@ class TestSpackInstalledSource:
                 assert any(v.version == "3.10.8" for v in versions)
                 assert any(v.version == "3.11.0" for v in versions)
                 assert all(v.is_installed is True for v in versions)
-                assert all(
-                    v.source == VersionSource.SPACK_INSTALLED for v in versions
-                )
+                assert all(v.source == VersionSource.SPACK_INSTALLED for v in versions)
                 # Check that paths point to executables, not just prefixes
                 for v in versions:
                     assert v.path is not None
@@ -260,9 +255,7 @@ class TestSpackBuildcacheSource:
         assert source.priority == 70
 
     @pytest.mark.asyncio
-    async def test_is_available_with_spack(
-        self, source: SpackBuildcacheSource
-    ) -> None:
+    async def test_is_available_with_spack(self, source: SpackBuildcacheSource) -> None:
         """Test is_available returns True when spack is available."""
         with patch("shutil.which") as mock_which:
             mock_which.return_value = "/usr/bin/spack"
@@ -301,9 +294,7 @@ class TestSpackBuildcacheSource:
 
                 assert len(versions) == 2
                 assert all(v.is_installed is False for v in versions)
-                assert all(
-                    v.source == VersionSource.SPACK_BUILDCACHE for v in versions
-                )
+                assert all(v.source == VersionSource.SPACK_BUILDCACHE for v in versions)
 
 
 class TestSpackRepositorySource:
@@ -323,9 +314,7 @@ class TestSpackRepositorySource:
         assert source.priority == 50
 
     @pytest.mark.asyncio
-    async def test_is_available_with_spack(
-        self, source: SpackRepositorySource
-    ) -> None:
+    async def test_is_available_with_spack(self, source: SpackRepositorySource) -> None:
         """Test is_available returns True when spack is available."""
         with patch("shutil.which") as mock_which:
             mock_which.return_value = "/usr/bin/spack"
@@ -360,6 +349,4 @@ class TestSpackRepositorySource:
                 assert any(v.version == "3.11.0" for v in versions)
                 assert any(v.version == "3.10.8" for v in versions)
                 assert all(v.is_installed is False for v in versions)
-                assert all(
-                    v.source == VersionSource.SPACK_REPOSITORY for v in versions
-                )
+                assert all(v.source == VersionSource.SPACK_REPOSITORY for v in versions)

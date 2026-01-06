@@ -11,7 +11,7 @@ repos:
   # General file hygiene
   # =============================================================================
   - repo: https://github.com/pre-commit/pre-commit-hooks
-    rev: v5.0.0
+    rev: v6.0.0
     hooks:
       - id: end-of-file-fixer
         name: Fix end of files
@@ -43,7 +43,7 @@ repos:
 
   # Ruff - Fast Python linter and formatter (replaces flake8, isort, black)
   - repo: https://github.com/astral-sh/ruff-pre-commit
-    rev: v0.9.1
+    rev: v0.14.10
     hooks:
       - id: ruff
         name: Ruff linter
@@ -66,30 +66,37 @@ repos:
           - pytest-asyncio>=0.25.0
 
   # =============================================================================
-  # Shell scripts
+  # Shell scripts (using local shellcheck - requires shellcheck to be installed)
   # =============================================================================
-
-  # ShellCheck - Shell script static analysis
-  - repo: https://github.com/shellcheck-py/shellcheck-py
-    rev: v0.10.0.1
+  - repo: https://github.com/scop/pre-commit-shfmt
+    rev: v3.12.0-2
     hooks:
-      - id: shellcheck
-        name: ShellCheck
-        args: [--severity=warning]
+      - id: shfmt
+        name: shfmt
 
-  # Beautysh - Bash beautifier (using fork with Python 3.14 compatibility)
-  - repo: https://github.com/adamryczkowski/beautysh
-    rev: 852c59e69c197d05e69e4fc9388abbef3f79f524  # frozen: v6.2.3
+  # =============================================================================
+  # Markdown
+  # =============================================================================
+  - repo: https://github.com/igorshubovych/markdownlint-cli
+    rev: v0.47.0
     hooks:
-      - id: beautysh
-        name: Beautysh
-        args: [--indent-size=2]
+      - id: markdownlint
+        name: Markdown lint
 
   # =============================================================================
-  # Configuration files
+  # TOML
   # =============================================================================
+  - repo: https://github.com/ComPWA/taplo-pre-commit
+    rev: v0.9.3
+    hooks:
+      - id: taplo-format
+        name: TOML format
+      - id: taplo-lint
+        name: TOML lint
 
-  # YAML formatting
+  # =============================================================================
+  # YAML
+  # =============================================================================
   - repo: https://github.com/lyz-code/yamlfix
     rev: 1.17.0
     hooks:
@@ -97,19 +104,26 @@ repos:
         name: YAML fix
         exclude: ^\.pre-commit-config\.yaml$
 
-  # TOML formatting
-  - repo: https://github.com/pappasam/toml-sort
-    rev: v0.24.2
+  - repo: https://github.com/adrienverge/yamllint
+    rev: v1.37.1
     hooks:
-      - id: toml-sort-fix
-        name: TOML sort
-        args: [--in-place, --all]
+      - id: yamllint
+        name: YAML lint
+        args:
+          - -d
+          - '{extends: default, rules: {line-length: {max: 120}, truthy: disable}}'
 
   # =============================================================================
-  # Justfile formatting (local hook - requires just to be installed)
+  # Local hooks (require tools to be installed: just, shellcheck)
   # =============================================================================
   - repo: local
     hooks:
+      - id: shellcheck
+        name: ShellCheck (local)
+        entry: shellcheck
+        language: system
+        types: [shell]
+        args: [--severity=warning]
       - id: format-justfile
         name: Format justfile
         entry: bash -c 'just --justfile "$1" --dump > "$1.formatted" && mv "$1.formatted" "$1"' --

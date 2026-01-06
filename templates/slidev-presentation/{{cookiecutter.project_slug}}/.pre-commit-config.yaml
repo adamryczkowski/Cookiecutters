@@ -1,31 +1,80 @@
 ---
 fail_fast: false
+
 repos:
+  # =============================================================================
+  # General Hooks
+  # =============================================================================
   - repo: https://github.com/pre-commit/pre-commit-hooks
     rev: v6.0.0
     hooks:
       - id: end-of-file-fixer
       - id: trailing-whitespace
       - id: check-yaml
+      - id: check-json
       - id: check-merge-conflict
       - id: check-added-large-files
+      - id: mixed-line-ending
+
   - repo: meta
     hooks:
       - id: check-hooks-apply
       - id: check-useless-excludes
+
+  # =============================================================================
+  # Shell/Bash
+  # =============================================================================
+  - repo: https://github.com/scop/pre-commit-shfmt
+    rev: v3.12.0-2
+    hooks:
+      - id: shfmt
+
+  # =============================================================================
+  # YAML
+  # =============================================================================
+  - repo: https://github.com/adrienverge/yamllint
+    rev: v1.37.1
+    hooks:
+      - id: yamllint
+        args:
+          - -d
+          - '{extends: default, rules: {line-length: {max: 120}, truthy: disable}}'
+
+  # =============================================================================
+  # Local Hooks (Node.js based tools via pnpm)
+  # =============================================================================
   - repo: local
     hooks:
+      # ShellCheck (local installation, no Docker)
+      - id: shellcheck
+        name: ShellCheck (local)
+        entry: shellcheck
+        language: system
+        types: [shell]
+
+      # Justfile formatting
+      - id: format-justfiles
+        name: Format justfiles
+        entry: bash -c 'just --justfile "$1" --dump > "$1.formatted" && mv "$1.formatted" "$1"' --
+        files: ((^|/)justfile$)|(.*\.justfile$)
+        language: system
+        pass_filenames: true
+
+      # Prettier for JSON, YAML, JS, TS, CSS, HTML
       - id: prettier-write
         name: Prettier Write
         language: system
         pass_filenames: false
         stages: [manual]
         entry: bash -lc 'pnpm exec prettier --write "**/*.{json,yml,yaml,js,ts,css,html}" --ignore-path .prettierignore'
+
       - id: prettier-check
         name: Prettier Check
         language: system
         pass_filenames: false
         entry: bash -lc 'pnpm exec prettier -c "**/*.{json,yml,yaml,js,ts,css,html}" --ignore-path .prettierignore'
+
+      # Markdownlint for Markdown files
       - id: markdownlint
         name: Markdownlint
         language: system

@@ -29,9 +29,7 @@ class VersionInfo(BaseModel):
     is_installed: bool = Field(
         False, description="Whether this version is already installed"
     )
-    priority: int = Field(
-        0, description="Priority for selection (higher = preferred)"
-    )
+    priority: int = Field(0, description="Priority for selection (higher = preferred)")
 
     @field_validator("version")
     @classmethod
@@ -151,9 +149,7 @@ class DiscoveryResult(BaseModel):
     versions: list[VersionInfo] = Field(
         default_factory=list, description="Discovered versions"
     )
-    selected: VersionInfo | None = Field(
-        None, description="Selected version (if any)"
-    )
+    selected: VersionInfo | None = Field(None, description="Selected version (if any)")
     error: str | None = Field(None, description="Error message if discovery failed")
 
     @property
@@ -184,7 +180,5 @@ class DiscoveryReport(BaseModel):
     def unsatisfied_requirements(self) -> list[str]:
         """Get list of unsatisfied required tools."""
         return [
-            name
-            for name, result in self.results.items()
-            if not result.is_satisfied
+            name for name, result in self.results.items() if not result.is_satisfied
         ]

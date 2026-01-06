@@ -29,7 +29,8 @@ fi
 # Use a subshell to feed entr
 # - Rebuild both formats on any change
 # - Clear screen for readability
-printf '%s\n' ${FILES} | entr -r bash -c '
+# shellcheck disable=SC2016 # Single quotes are intentional - ROOT_DIR is embedded via quote escaping
+echo "${FILES}" | entr -r bash -c '
   set -euo pipefail
   cd "'"${ROOT_DIR}"'"
   clear || true

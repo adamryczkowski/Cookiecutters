@@ -1,21 +1,73 @@
 ---
 fail_fast: false
 repos:
+  # =============================================================================
+  # General Hooks
+  # =============================================================================
   - repo: https://github.com/pre-commit/pre-commit-hooks
     rev: v6.0.0
     hooks:
       - id: check-yaml
         exclude: ^templates/
+      - id: check-toml
+        exclude: ^templates/
       - id: end-of-file-fixer
         exclude: ^templates/
       - id: trailing-whitespace
+        exclude: ^templates/
+      - id: mixed-line-ending
+        exclude: ^templates/
+      - id: check-merge-conflict
         exclude: ^templates/
   - repo: meta
     hooks:
       - id: check-hooks-apply
       - id: check-useless-excludes
 
-  # YAML format and lint (align with template configurations)
+  # =============================================================================
+  # Python (Ruff)
+  # =============================================================================
+  - repo: https://github.com/astral-sh/ruff-pre-commit
+    rev: v0.14.10
+    hooks:
+      - id: ruff
+        args: [--fix]
+        exclude: ^templates/
+      - id: ruff-format
+        exclude: ^templates/
+
+  # =============================================================================
+  # Shell/Bash (using local shellcheck since Docker is not available)
+  # =============================================================================
+  - repo: https://github.com/scop/pre-commit-shfmt
+    rev: v3.12.0-2
+    hooks:
+      - id: shfmt
+        exclude: ^templates/
+
+  # =============================================================================
+  # Markdown
+  # =============================================================================
+  - repo: https://github.com/igorshubovych/markdownlint-cli
+    rev: v0.47.0
+    hooks:
+      - id: markdownlint
+        exclude: ^templates/
+
+  # =============================================================================
+  # TOML
+  # =============================================================================
+  - repo: https://github.com/ComPWA/taplo-pre-commit
+    rev: v0.9.3
+    hooks:
+      - id: taplo-format
+        exclude: ^templates/
+      - id: taplo-lint
+        exclude: ^templates/
+
+  # =============================================================================
+  # YAML
+  # =============================================================================
   - repo: https://github.com/lyz-code/yamlfix
     rev: 1.17.0
     hooks:
@@ -31,6 +83,12 @@ repos:
           - '{extends: default, rules: {line-length: {max: 120}, truthy: disable}}'
   - repo: local
     hooks:
+      - id: shellcheck
+        name: ShellCheck (local)
+        entry: shellcheck
+        language: system
+        types: [shell]
+        exclude: ^templates/
       - id: format-justfiles
         name: Format justfiles
         entry: bash -c 'just --justfile "$1" --dump > "$1.formatted" && mv "$1.formatted"

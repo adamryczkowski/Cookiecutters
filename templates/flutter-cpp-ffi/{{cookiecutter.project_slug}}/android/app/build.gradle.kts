@@ -6,7 +6,7 @@ plugins {
 }
 
 android {
-    namespace = "com.example.{{ cookiecutter.project_slug }}"
+    namespace = "com.example.{{ cookiecutter.project_slug|replace('_', '') }}"
     compileSdk = flutter.compileSdkVersion
     ndkVersion = flutter.ndkVersion
 
@@ -20,7 +20,7 @@ android {
     }
 
     defaultConfig {
-        applicationId = "com.example.{{ cookiecutter.project_slug }}"
+        applicationId = "com.example.{{ cookiecutter.project_slug|replace('_', '') }}"
         minSdk = {{ cookiecutter.min_android_sdk }}
         targetSdk = {{ cookiecutter.target_android_sdk }}
         versionCode = flutter.versionCode

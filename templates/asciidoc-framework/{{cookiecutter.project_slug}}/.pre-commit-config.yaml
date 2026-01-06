@@ -1,14 +1,20 @@
 # Pre-commit configuration for {{ cookiecutter.project_title }}
-# Baseline, conservative hooks aligned with other templates.
-# Note: Additional tooling (codespell, shellcheck, shfmt, typos) can be added later.
+# See https://pre-commit.com for more information
 # Run: pre-commit install --install-hooks
 # Validate: pre-commit run --all-files
 
+---
+fail_fast: false
+
 repos:
+  # =============================================================================
+  # General Hooks
+  # =============================================================================
   - repo: https://github.com/pre-commit/pre-commit-hooks
-    rev: v4.6.0
+    rev: v6.0.0
     hooks:
       - id: check-yaml
+      - id: check-toml
       - id: end-of-file-fixer
       - id: trailing-whitespace
       - id: mixed-line-ending
@@ -18,24 +24,87 @@ repos:
       - id: check-executables-have-shebangs
         exclude: ^vendor/bundle/|^build/|^dist/
 
-# Example: add codespell if desired (research recommended before enabling)
-#  - repo: https://github.com/codespell-project/codespell
-#    rev: v2.3.0
-#    hooks:
-#      - id: codespell
-#        args:
-#          - -I
-#          - codespell_exceptions.txt
-#        exclude: ^vendor/bundle/|^build/|^dist/
+  # =============================================================================
+  # Shell/Bash
+  # =============================================================================
+  - repo: https://github.com/scop/pre-commit-shfmt
+    rev: v3.12.0-2
+    hooks:
+      - id: shfmt
+        args: [-i, '2', -ci]
+        files: ^scripts/.*\.sh$
 
-# Example: add shellcheck/shfmt (research recommended before enabling)
-#  - repo: https://github.com/shellcheck-py/shellcheck-py
-#    rev: v0.10.0.1
-#    hooks:
-#      - id: shellcheck
-#        files: ^scripts/.*\.sh$
-#  - repo: https://github.com/scop/pre-commit-shfmt
-#    rev: v3.10.0-1
-#    hooks:
-#      - id: shfmt
-#        args: ["-i", "2", "-ci"]
+  # =============================================================================
+  # Markdown
+  # =============================================================================
+  - repo: https://github.com/igorshubovych/markdownlint-cli
+    rev: v0.47.0
+    hooks:
+      - id: markdownlint
+
+  # =============================================================================
+  # TOML
+  # =============================================================================
+  - repo: https://github.com/ComPWA/taplo-pre-commit
+    rev: v0.9.3
+    hooks:
+      - id: taplo-format
+      - id: taplo-lint
+
+  # =============================================================================
+  # YAML
+  # =============================================================================
+  - repo: https://github.com/lyz-code/yamlfix
+    rev: 1.17.0
+    hooks:
+      - id: yamlfix
+
+  - repo: https://github.com/adrienverge/yamllint
+    rev: v1.37.1
+    hooks:
+      - id: yamllint
+        args:
+          - -d
+          - '{extends: default, rules: {line-length: {max: 120}, truthy: disable}}'
+
+  # =============================================================================
+  # Spelling
+  # =============================================================================
+  - repo: https://github.com/codespell-project/codespell
+    rev: v2.4.1
+    hooks:
+      - id: codespell
+        args:
+          - -I
+          - codespell_exceptions.txt
+        exclude: ^vendor/bundle/|^build/|^dist/
+
+  # =============================================================================
+  # Local Hooks
+  # =============================================================================
+  - repo: local
+    hooks:
+      # ShellCheck (local installation, no Docker)
+      - id: shellcheck
+        name: ShellCheck (local)
+        entry: shellcheck
+        language: system
+        types: [shell]
+        files: ^scripts/.*\.sh$
+
+      # Justfile formatting
+      - id: format-justfiles
+        name: Format justfiles
+        entry: bash -c 'just --justfile "$1" --dump > "$1.formatted" && mv "$1.formatted" "$1"' --
+        files: ((^|/)justfile$)|(.*\.justfile$)
+        language: system
+        pass_filenames: true
+
+      # AsciiDoc validation (uses Spack view or bundler)
+      # Note: This hook requires 'just setup' to be run first
+      - id: asciidoctor-validate
+        name: Validate AsciiDoc
+        entry: bash -c 'export PATH=".spack-env/view/bin:$PATH"; if command -v bundle >/dev/null 2>&1 && [ -f Gemfile ]; then bundle exec asciidoctor -o /dev/null "$@"; else asciidoctor -o /dev/null "$@"; fi' --
+        language: system
+        types: [asciidoc]
+        exclude: ^vendor/bundle/|^build/|^dist/

@@ -75,7 +75,10 @@ def filter_latest_patch_versions(versions: list[VersionInfo]) -> list[VersionInf
                 normalized = normalize_version_string(v.version)
                 parsed = Version(normalized)
                 major_minor = (parsed.major, parsed.minor)
-                if major_minor not in spack_installed_by_minor or parsed > spack_installed_by_minor[major_minor]:
+                if (
+                    major_minor not in spack_installed_by_minor
+                    or parsed > spack_installed_by_minor[major_minor]
+                ):
                     spack_installed_by_minor[major_minor] = parsed
             except Exception:
                 pass
@@ -100,7 +103,10 @@ def filter_latest_patch_versions(versions: list[VersionInfo]) -> list[VersionInf
                 continue
 
             # Skip if there's a spack_installed version with higher or equal patch for this (major, minor)
-            if major_minor in spack_installed_by_minor and parsed <= spack_installed_by_minor[major_minor]:
+            if (
+                major_minor in spack_installed_by_minor
+                and parsed <= spack_installed_by_minor[major_minor]
+            ):
                 continue
 
             # Track the latest patch for each (major, minor)
@@ -121,6 +127,7 @@ def filter_latest_patch_versions(versions: list[VersionInfo]) -> list[VersionInf
     result.extend(seen_minor_versions.values())
 
     return result
+
 
 app = typer.Typer(
     name="spack-version-discovery",
@@ -208,15 +215,22 @@ def discover(
             for v in sorted_versions:
                 if v != result.selected:
                     if v.is_installed:
-                        alternatives.append(f"{v.version} ({v.source.value}) [installed]")
+                        alternatives.append(
+                            f"{v.version} ({v.source.value}) [installed]"
+                        )
                     else:
                         alternatives.append(f"{v.version} ({v.source.value})")
             # Show first 3 alternatives by default
             if alternatives:
                 if len(alternatives) > 3 and not show_all:
-                    alt_str = ", ".join(alternatives[:3]) + f" (+{len(alternatives) - 3} more)"
+                    alt_str = (
+                        ", ".join(alternatives[:3])
+                        + f" (+{len(alternatives) - 3} more)"
+                    )
                 else:
-                    alt_str = ", ".join(alternatives[:10] if not show_all else alternatives)
+                    alt_str = ", ".join(
+                        alternatives[:10] if not show_all else alternatives
+                    )
             else:
                 alt_str = "-"
         else:
@@ -337,7 +351,11 @@ def select(
     ] = "",
     allow_install: Annotated[
         bool,
-        typer.Option("--allow-install", "-i", help="Allow selecting versions that need installation."),
+        typer.Option(
+            "--allow-install",
+            "-i",
+            help="Allow selecting versions that need installation.",
+        ),
     ] = True,
 ) -> None:
     """Interactively select a tool version.
@@ -358,7 +376,9 @@ def select(
         versions = service.selector.filter_by_constraint(versions, constraint)
 
     if not versions:
-        stderr_console.print(f"[red]No {tool} versions found matching constraint '{constraint}'[/red]")
+        stderr_console.print(
+            f"[red]No {tool} versions found matching constraint '{constraint}'[/red]"
+        )
         raise typer.Exit(1)
 
     # Filter to only show latest patch version for each (major, minor) from spack_repository
@@ -371,20 +391,30 @@ def select(
     if not allow_install:
         versions = [v for v in versions if v.is_installed]
         if not versions:
-            stderr_console.print(f"[red]No installed {tool} versions found. Use --allow-install to see installable versions.[/red]")
+            stderr_console.print(
+                f"[red]No installed {tool} versions found. Use --allow-install to see installable versions.[/red]"
+            )
             raise typer.Exit(1)
 
     # Build menu options (output to stderr for piping)
     stderr_console.print(f"\n[bold]Available {tool} versions:[/bold]\n")
     for i, v in enumerate(versions[:20], 1):  # Limit to 20 options
-        installed_marker = "[green]✓ installed[/green]" if v.is_installed else "[dim](can be installed)[/dim]"
+        installed_marker = (
+            "[green]✓ installed[/green]"
+            if v.is_installed
+            else "[dim](can be installed)[/dim]"
+        )
         path_info = f" @ {v.path}" if v.path else ""
-        stderr_console.print(f"  \\[{i}] {v.version} ({v.source.value}) {installed_marker}{path_info}")
+        stderr_console.print(
+            f"  \\[{i}] {v.version} ({v.source.value}) {installed_marker}{path_info}"
+        )
 
     if len(versions) > 20:
-        stderr_console.print(f"\n  [dim]... and {len(versions) - 20} more versions[/dim]")
+        stderr_console.print(
+            f"\n  [dim]... and {len(versions) - 20} more versions[/dim]"
+        )
 
-    stderr_console.print(f"\n  [0] Cancel\n")
+    stderr_console.print("\n  [0] Cancel\n")
 
     # Get user selection (prompt to stderr, read from stdin)
     while True:
@@ -403,7 +433,9 @@ def select(
             if 1 <= choice_num <= min(20, len(versions)):
                 selected = versions[choice_num - 1]
                 break
-            stderr_console.print(f"[red]Please enter a number between 0 and {min(20, len(versions))}[/red]")
+            stderr_console.print(
+                f"[red]Please enter a number between 0 and {min(20, len(versions))}[/red]"
+            )
         except ValueError:
             stderr_console.print("[red]Please enter a valid number[/red]")
 
@@ -417,7 +449,9 @@ def select(
         source = "spack-install"
 
     # Print to stderr for human-readable output
-    stderr_console.print(f"\n[green]Selected:[/green] {selected.version} from {source}", highlight=False)
+    stderr_console.print(
+        f"\n[green]Selected:[/green] {selected.version} from {source}", highlight=False
+    )
     if path:
         stderr_console.print(f"[green]Path:[/green] {path}", highlight=False)
 
@@ -453,8 +487,7 @@ def check(
             console.print(f"  Path: {result.selected.path}")
     else:
         console.print(
-            f"[red]✗[/red] {tool} {constraint or 'any'}: "
-            "No matching version found"
+            f"[red]✗[/red] {tool} {constraint or 'any'}: No matching version found"
         )
         raise typer.Exit(1)
 
@@ -489,10 +522,11 @@ def find_compatible(
 
     Output format (stdout): version:source:path
     """
-    import sys
 
     service = VersionDiscoveryService()
-    requirement = ToolRequirement(name=tool, version_constraint=f">={requested_version}")
+    requirement = ToolRequirement(
+        name=tool, version_constraint=f">={requested_version}"
+    )
 
     with stderr_console.status(f"[bold green]Finding compatible {tool} version..."):
         versions = asyncio.run(service.discover_versions(requirement))
@@ -517,18 +551,25 @@ def find_compatible(
                 compatible = v
             else:
                 # Prefer higher version among compatible ones
-                if service.selector._version_tuple(v.version) > service.selector._version_tuple(compatible.version):
+                if service.selector._version_tuple(
+                    v.version
+                ) > service.selector._version_tuple(compatible.version):
                     compatible = v
 
     if not compatible:
-        stderr_console.print(f"[red]No compatible {tool} version found for {requested_version}[/red]")
+        stderr_console.print(
+            f"[red]No compatible {tool} version found for {requested_version}[/red]"
+        )
         raise typer.Exit(1)
 
     # Output in parseable format
     path = str(compatible.path) if compatible.path else ""
     source = compatible.source.value
 
-    stderr_console.print(f"[green]Found compatible:[/green] {compatible.version} ({source})", highlight=False)
+    stderr_console.print(
+        f"[green]Found compatible:[/green] {compatible.version} ({source})",
+        highlight=False,
+    )
     if path:
         stderr_console.print(f"[green]Path:[/green] {path}", highlight=False)
 
@@ -572,7 +613,6 @@ def auto_select(
     Outputs the selected version in format: path:source:version
     This can be parsed by shell scripts. All interactive output goes to stderr.
     """
-    import sys
 
     service = VersionDiscoveryService()
     requirement = ToolRequirement(name=tool, version_constraint=constraint)
@@ -584,7 +624,9 @@ def auto_select(
         versions = service.selector.filter_by_constraint(versions, constraint)
 
     if not versions:
-        stderr_console.print(f"[red]No {tool} versions found matching constraint '{constraint}'[/red]")
+        stderr_console.print(
+            f"[red]No {tool} versions found matching constraint '{constraint}'[/red]"
+        )
         raise typer.Exit(1)
 
     # Use the auto-select algorithm
@@ -603,7 +645,10 @@ def auto_select(
         source = "spack-install"
 
     # Print to stderr for human-readable output
-    stderr_console.print(f"\n[green]Auto-selected:[/green] {selected.version} from {source}", highlight=False)
+    stderr_console.print(
+        f"\n[green]Auto-selected:[/green] {selected.version} from {source}",
+        highlight=False,
+    )
     if path:
         stderr_console.print(f"[green]Path:[/green] {path}", highlight=False)
 
@@ -625,11 +670,19 @@ def template_versions(
     ],
     output_format: Annotated[
         str,
-        typer.Option("--format", "-f", help="Output format: 'shell' (default), 'json', or 'full'."),
+        typer.Option(
+            "--format",
+            "-f",
+            help="Output format: 'shell' (default), 'json', or 'full'.",
+        ),
     ] = "shell",
     include_source: Annotated[
         bool,
-        typer.Option("--include-source", "-s", help="Include source info in shell output (always true for shell format)."),
+        typer.Option(
+            "--include-source",
+            "-s",
+            help="Include source info in shell output (always true for shell format).",
+        ),
     ] = False,
 ) -> None:
     """Auto-select versions for all tools in a cookiecutter template.
@@ -672,14 +725,22 @@ def template_versions(
         config = json_module.load(f)
 
     # Find all _*_version variables
-    version_vars = {k: v for k, v in config.items() if k.startswith("_") and k.endswith("_version")}
+    version_vars = {
+        k: v for k, v in config.items() if k.startswith("_") and k.endswith("_version")
+    }
 
     if not version_vars:
-        stderr_console.print("[yellow]No version variables found in cookiecutter.json[/yellow]")
+        stderr_console.print(
+            "[yellow]No version variables found in cookiecutter.json[/yellow]"
+        )
         raise typer.Exit(0)
 
     # Find all _*_use_system variables (for endpoint tools)
-    use_system_vars = {k: v for k, v in config.items() if k.startswith("_") and k.endswith("_use_system")}
+    use_system_vars = {
+        k: v
+        for k, v in config.items()
+        if k.startswith("_") and k.endswith("_use_system")
+    }
 
     # Map variable names to tool names and settings
     # e.g., _gcc_version -> gcc, _python_version -> python
@@ -709,7 +770,9 @@ def template_versions(
         use_system = tool_info["use_system"]
 
         use_system_marker = " [use_system]" if use_system else ""
-        stderr_console.print(f"[dim]Selecting {tool_name} version (default: {default_version}){use_system_marker}...[/dim]")
+        stderr_console.print(
+            f"[dim]Selecting {tool_name} version (default: {default_version}){use_system_marker}...[/dim]"
+        )
 
         # Create requirement with constraint based on default version
         # For partial versions like "3.12", use >= constraint
@@ -726,7 +789,9 @@ def template_versions(
 
             if versions:
                 # Use auto_select algorithm
-                selected = service.selector.auto_select(versions, requirement, tool_name)
+                selected = service.selector.auto_select(
+                    versions, requirement, tool_name
+                )
                 if selected:
                     results[var_name] = {
                         "version": selected.version,
@@ -734,7 +799,9 @@ def template_versions(
                         "path": str(selected.path) if selected.path else None,
                         "use_system": use_system,
                     }
-                    stderr_console.print(f"  [green]✓[/green] {tool_name}: {selected.version} ({selected.source.value})")
+                    stderr_console.print(
+                        f"  [green]✓[/green] {tool_name}: {selected.version} ({selected.source.value})"
+                    )
                 else:
                     # Fall back to default
                     results[var_name] = {
@@ -743,7 +810,9 @@ def template_versions(
                         "path": None,
                         "use_system": use_system,
                     }
-                    stderr_console.print(f"  [yellow]![/yellow] {tool_name}: using default {default_version}")
+                    stderr_console.print(
+                        f"  [yellow]![/yellow] {tool_name}: using default {default_version}"
+                    )
             else:
                 # No versions found, use default
                 results[var_name] = {
@@ -752,7 +821,9 @@ def template_versions(
                     "path": None,
                     "use_system": use_system,
                 }
-                stderr_console.print(f"  [yellow]![/yellow] {tool_name}: no versions found, using default {default_version}")
+                stderr_console.print(
+                    f"  [yellow]![/yellow] {tool_name}: no versions found, using default {default_version}"
+                )
         except Exception as e:
             stderr_console.print(f"  [red]✗[/red] {tool_name}: error - {e}")
             results[var_name] = {
@@ -769,9 +840,13 @@ def template_versions(
 
     # Log the decision
     if use_spack:
-        stderr_console.print(f"\n[blue]Spack required:[/blue] Some tools need Spack installation")
+        stderr_console.print(
+            "\n[blue]Spack required:[/blue] Some tools need Spack installation"
+        )
     else:
-        stderr_console.print(f"\n[green]Spack not required:[/green] All tools available from system PATH")
+        stderr_console.print(
+            "\n[green]Spack not required:[/green] All tools available from system PATH"
+        )
 
     # Output results
     if output_format == "json":

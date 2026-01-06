@@ -3,15 +3,12 @@
 from pathlib import Path
 from unittest.mock import AsyncMock, patch
 
-import pytest
 from typer.testing import CliRunner
 
 from spack_version_discovery.cli import app
 from spack_version_discovery.models import (
     DiscoveryReport,
     DiscoveryResult,
-    TemplateMetadata,
-    TemplateMetafile,
     ToolRequirement,
     VersionInfo,
     VersionSource,
@@ -50,7 +47,9 @@ class TestCLI:
 
     def test_sources_command(self) -> None:
         """Test sources command lists available sources."""
-        with patch("spack_version_discovery.cli.VersionDiscoveryService") as mock_service:
+        with patch(
+            "spack_version_discovery.cli.VersionDiscoveryService"
+        ) as mock_service:
             mock_instance = mock_service.return_value
             mock_instance.get_available_sources = AsyncMock(return_value=[])
             mock_instance.sources = []
@@ -67,7 +66,9 @@ class TestCLI:
 
     def test_check_command_with_tool(self) -> None:
         """Test check command with a tool name."""
-        with patch("spack_version_discovery.cli.VersionDiscoveryService") as mock_service:
+        with patch(
+            "spack_version_discovery.cli.VersionDiscoveryService"
+        ) as mock_service:
             mock_instance = mock_service.return_value
 
             # Create mock result
@@ -93,7 +94,9 @@ class TestCLI:
 
     def test_check_command_no_match(self) -> None:
         """Test check command when no version matches."""
-        with patch("spack_version_discovery.cli.VersionDiscoveryService") as mock_service:
+        with patch(
+            "spack_version_discovery.cli.VersionDiscoveryService"
+        ) as mock_service:
             mock_instance = mock_service.return_value
 
             # Create mock result with no selection
@@ -121,7 +124,9 @@ name = "test"
 version = ">=3.10"
 """)
 
-        with patch("spack_version_discovery.cli.VersionDiscoveryService") as mock_service:
+        with patch(
+            "spack_version_discovery.cli.VersionDiscoveryService"
+        ) as mock_service:
             mock_instance = mock_service.return_value
 
             # Create mock report

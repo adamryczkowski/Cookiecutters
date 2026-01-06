@@ -1,0 +1,8 @@
+{
+  "project_name": "my-bash-project",
+  "project_slug": "{{ cookiecutter.project_name|lower|replace(' ', '-')|replace('_', '-') }}",
+  "project_description": "A modern Bash project scaffold with shellcheck, shfmt, bats-core testing, and pre-commit hooks.",
+  "author_name": "Your Name",
+  "author_email": "you@example.com",
+  "bash_version": "5.0"
+}

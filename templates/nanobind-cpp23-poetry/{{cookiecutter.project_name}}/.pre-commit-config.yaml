@@ -6,7 +6,9 @@ fail_fast: false
 # - Paths like build/, dist/, and virtualenvs are excluded.
 # - Some C++ hooks are limited to cpp/ and bindings/ directories.
 repos:
+  # =============================================================================
   # Core hygiene hooks
+  # =============================================================================
   - repo: https://github.com/pre-commit/pre-commit-hooks
     rev: v6.0.0
     hooks:
@@ -25,28 +27,37 @@ repos:
       - id: check-symlinks
       - id: destroyed-symlinks
       - id: fix-byte-order-marker
+
   - repo: https://github.com/pre-commit/pygrep-hooks
     rev: v1.10.0
     hooks:
       - id: text-unicode-replacement-char
+
   - repo: https://github.com/syntaqx/git-hooks
     rev: v0.0.18
     hooks:
       - id: forbid-binary
 
-  # Secrets and docs
+  # =============================================================================
+  # Secrets
+  # =============================================================================
   - repo: https://github.com/sirwart/ripsecrets
     rev: v0.1.11
     hooks:
       - id: ripsecrets
+
+  # =============================================================================
+  # Spelling
+  # =============================================================================
   - repo: https://github.com/codespell-project/codespell
     rev: v2.4.1
     hooks:
       - id: codespell
         files: \.(md|rst|adoc|txt)$
         args: [-L, thirdparty, --write-changes]
+
   - repo: https://github.com/crate-ci/typos
-    rev: 2d0ce569feab1f8752f1dde43cc2f2aa53236e06  # frozen: v1.40.0
+    rev: v1.40.0
     hooks:
       - id: typos
         name: typos verbose
@@ -57,33 +68,40 @@ repos:
         files: \.(md|rst|adoc|txt)$
         args: [--write-changes]
 
-  # Justfile formatting (keep commands simple; no quotes in config)
-  - repo: local
+  # =============================================================================
+  # Shell/Bash
+  # =============================================================================
+  - repo: https://github.com/scop/pre-commit-shfmt
+    rev: v3.12.0-2
     hooks:
-      - id: format-justfiles
-        name: Format justfiles
-        entry: bash -c 'just --justfile "$1" --dump > "$1.formatted" && mv "$1.formatted"
-          "$1"' --
-        files: ((^|/)justfile$)|(.*\.justfile$)
-        language: system
-        pass_filenames: true
+      - id: shfmt
 
-  # Dockerfiles
-  - repo: https://github.com/reteps/dockerfmt
-    rev: v0.3.7
+  # =============================================================================
+  # Markdown
+  # =============================================================================
+  - repo: https://github.com/igorshubovych/markdownlint-cli
+    rev: v0.47.0
     hooks:
-      - id: dockerfmt
-        args:
-          - --write
-          - --newline
-          - --indent=4
+      - id: markdownlint
 
+  # =============================================================================
+  # TOML
+  # =============================================================================
+  - repo: https://github.com/ComPWA/taplo-pre-commit
+    rev: v0.9.3
+    hooks:
+      - id: taplo-format
+      - id: taplo-lint
+
+  # =============================================================================
   # YAML
+  # =============================================================================
   - repo: https://github.com/lyz-code/yamlfix
     rev: 1.17.0
     hooks:
       - id: yamlfix
         exclude: ^\.gitlab-ci\.yml$
+
   - repo: https://github.com/adrienverge/yamllint
     rev: v1.37.1
     hooks:
@@ -93,21 +111,21 @@ repos:
           - -d
           - '{extends: default, rules: {line-length: {max: 120}, truthy: disable}}'
 
-  # Shell
-  - repo: https://github.com/adamryczkowski/beautysh
-    rev: v6.2.3
+  # =============================================================================
+  # Dockerfiles
+  # =============================================================================
+  - repo: https://github.com/reteps/dockerfmt
+    rev: v0.3.7
     hooks:
-      - id: beautysh
-        args: [--indent-size=4, --tab, --force-function-style=fnpar]
+      - id: dockerfmt
+        args:
+          - --write
+          - --newline
+          - --indent=4
 
-  # ShellCheck via shellcheck-py (no Docker required)
-  - repo: https://github.com/shellcheck-py/shellcheck-py
-    rev: v0.11.0.1
-    hooks:
-      - id: shellcheck
-        args: [-x]
-
-  # .gitignore tidying (exclude top-level .gitignore by default)
+  # =============================================================================
+  # .gitignore tidying
+  # =============================================================================
   - repo: https://github.com/lorenzwalthert/gitignore-tidy
     rev: 0.1.2
     hooks:
@@ -115,9 +133,11 @@ repos:
         args: [--allow-leading-whitespace]
         exclude: ^\.gitignore$
 
-  # CMake format/lint
+  # =============================================================================
+  # CMake
+  # =============================================================================
   - repo: https://github.com/cheshirekow/cmake-format-precommit
-    rev: v0.6.10
+    rev: v0.6.13
     hooks:
       - id: cmake-format
         name: cmake-format
@@ -129,16 +149,63 @@ repos:
         exclude: ^(build/|conan_provider\.cmake$)
         args: [--linelength=120]
 
-  # C/C++ formatting and static analysis
+  # =============================================================================
+  # C/C++
+  # =============================================================================
   - repo: https://github.com/pre-commit/mirrors-clang-format
-    rev: v18.1.8
+    rev: v19.1.6
     hooks:
       - id: clang-format
         args: [--Werror]
         files: ^(cpp/(src|include)/.*\.(c|cc|cpp|cxx|h|hpp)|bindings/.*\.(c|cc|cpp|cxx|h|hpp))$
         stages: [pre-push]
+
+  # =============================================================================
+  # Python
+  # =============================================================================
+  - repo: https://github.com/astral-sh/ruff-pre-commit
+    rev: v0.14.10
+    hooks:
+      - id: ruff
+        name: ruff lint
+        args: [--fix]
+      - id: ruff-format
+        name: ruff-format
+
+  - repo: https://github.com/python-poetry/poetry
+    rev: 2.1.3
+    hooks:
+      - id: poetry-check
+        name: poetry check
+
+  - repo: https://github.com/RobertCraigie/pyright-python
+    rev: v1.1.405
+    hooks:
+      - id: pyright
+        name: pyright
+
+  # =============================================================================
+  # Local Hooks
+  # =============================================================================
   - repo: local
     hooks:
+      # ShellCheck (local installation, no Docker)
+      - id: shellcheck
+        name: ShellCheck (local)
+        entry: shellcheck
+        language: system
+        types: [shell]
+        args: [-x]
+
+      # Justfile formatting
+      - id: format-justfiles
+        name: Format justfiles
+        entry: bash -c 'just --justfile "$1" --dump > "$1.formatted" && mv "$1.formatted" "$1"' --
+        files: ((^|/)justfile$)|(.*\.justfile$)
+        language: system
+        pass_filenames: true
+
+      # C/C++ static analysis
       - id: cppcheck
         name: cppcheck (C/C++)
         entry: cppcheck
@@ -155,6 +222,7 @@ repos:
         files: ^(cpp/(src|include)/.*\.(c|cc|cpp|cxx|h|hpp)|bindings/.*\.(c|cc|cpp|cxx|h|hpp))$
         exclude: ^build/|^logs/
         stages: [pre-push]
+
       - id: clang-tidy
         entry: clang-tidy
         name: clang-tidy (manual; uses compile_commands.json from CMake build dir)
@@ -163,25 +231,6 @@ repos:
         language: system
         stages: [manual]
 
-  # Python quality: ruff, format, poetry check, pyright
-  - repo: https://github.com/astral-sh/ruff-pre-commit
-    rev: v0.12.11
-    hooks:
-      - id: ruff
-        name: ruff lint
-        args: [--fix]
-      - id: ruff-format
-        name: ruff-format
-  - repo: https://github.com/python-poetry/poetry
-    rev: 2.1.3
-    hooks:
-      - id: poetry-check
-        name: poetry check
-  - repo: https://github.com/RobertCraigie/pyright-python
-    rev: v1.1.405
-    hooks:
-      - id: pyright
-        name: pyright
 # Global excludes to reduce noise
 exclude: |-
   (?x)^(

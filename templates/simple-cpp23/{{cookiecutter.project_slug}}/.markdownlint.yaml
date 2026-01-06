@@ -1,0 +1,23 @@
+# Markdownlint configuration for {{ cookiecutter.project_slug }}
+# See https://github.com/DavidAnson/markdownlint/blob/main/doc/Rules.md
+
+# Disable line length check for documentation
+MD013: false
+
+# Disable ordered list prefix check (allow 1. 2. 3. style)
+MD029: false
+
+# Disable blanks around lists (allow compact formatting)
+MD032: false
+
+# Disable inline HTML check (allow <compiler> style placeholders)
+MD033: false
+
+# Allow bare URLs in documentation
+MD034: false
+
+# Disable fenced code language requirement (allow plain ```)
+MD040: false
+
+# Disable blanks around headings (allow compact formatting)
+MD022: false

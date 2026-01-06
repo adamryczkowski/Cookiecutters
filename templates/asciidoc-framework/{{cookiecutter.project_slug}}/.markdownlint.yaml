@@ -1,0 +1,11 @@
+# Markdownlint configuration for {{ cookiecutter.project_title }}
+# See https://github.com/DavidAnson/markdownlint/blob/main/doc/Rules.md
+
+# Disable line length check for documentation (AsciiDoc is the primary format)
+MD013: false
+
+# Disable ordered list prefix check (allow 1. 2. 3. style)
+MD029: false
+
+# Allow bare URLs in documentation
+MD034: false

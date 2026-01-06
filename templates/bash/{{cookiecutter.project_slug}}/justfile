@@ -1,0 +1,203 @@
+{% raw %}
+# justfile for {{ cookiecutter.project_name }} (Bash project with bats-core, shellcheck, shfmt)
+# See docs: https://just.systems/man/en
+
+set shell := ["bash", "-eu", "-o", "pipefail", "-c"]
+
+# Default task prints available recipes
+default: help
+
+help:
+    just --list
+
+# ---------------------------------------
+# Public recipes
+# ---------------------------------------
+
+# Setup dev environment: install bats-core and pre-commit hooks
+setup: ensure-tools install-hooks
+    @echo "Setup complete. Run 'just test' to run tests."
+
+# Run all bats tests
+test: ensure-bats
+    #!/usr/bin/env bash
+    set -euo pipefail
+    if [ -d tests ] && compgen -G "tests/*.bats" >/dev/null; then
+      bats tests/*.bats
+    else
+      echo "No .bats test files found in tests/" >&2
+      exit 1
+    fi
+
+# Run shellcheck on all shell scripts
+lint:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    if ! command -v shellcheck >/dev/null 2>&1; then
+      echo "shellcheck not found. Install it via your package manager." >&2
+      exit 1
+    fi
+    # Find all .sh files and the main scripts in bin/
+    files=()
+    if [ -d bin ]; then
+      while IFS= read -r -d '' f; do files+=("$f"); done < <(find bin -type f -executable -print0 2>/dev/null || true)
+    fi
+    if [ -d lib ]; then
+      while IFS= read -r -d '' f; do files+=("$f"); done < <(find lib -name '*.sh' -print0 2>/dev/null || true)
+    fi
+    if [ -d scripts ]; then
+      while IFS= read -r -d '' f; do files+=("$f"); done < <(find scripts -name '*.sh' -print0 2>/dev/null || true)
+    fi
+    # Also check test helper scripts (not .bats files)
+    if [ -d tests ]; then
+      while IFS= read -r -d '' f; do files+=("$f"); done < <(find tests -name '*.sh' -print0 2>/dev/null || true)
+    fi
+    if [ ${#files[@]} -eq 0 ]; then
+      echo "No shell scripts found to lint." >&2
+      exit 0
+    fi
+    shellcheck "${files[@]}"
+    echo "shellcheck passed for ${#files[@]} file(s)."
+
+# Format all shell scripts with shfmt
+format:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    if ! command -v shfmt >/dev/null 2>&1; then
+      echo "shfmt not found. Install it via your package manager or 'go install mvdan.cc/sh/v3/cmd/shfmt@latest'." >&2
+      exit 1
+    fi
+    # Find all .sh files
+    files=()
+    if [ -d bin ]; then
+      while IFS= read -r -d '' f; do files+=("$f"); done < <(find bin -type f -executable -print0 2>/dev/null || true)
+    fi
+    if [ -d lib ]; then
+      while IFS= read -r -d '' f; do files+=("$f"); done < <(find lib -name '*.sh' -print0 2>/dev/null || true)
+    fi
+    if [ -d scripts ]; then
+      while IFS= read -r -d '' f; do files+=("$f"); done < <(find scripts -name '*.sh' -print0 2>/dev/null || true)
+    fi
+    if [ -d tests ]; then
+      while IFS= read -r -d '' f; do files+=("$f"); done < <(find tests -name '*.sh' -print0 2>/dev/null || true)
+    fi
+    if [ ${#files[@]} -eq 0 ]; then
+      echo "No shell scripts found to format." >&2
+      exit 0
+    fi
+    shfmt -w -i 2 -ci -bn "${files[@]}"
+    echo "shfmt formatted ${#files[@]} file(s)."
+
+# Check formatting without modifying files
+format-check:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    if ! command -v shfmt >/dev/null 2>&1; then
+      echo "shfmt not found. Install it via your package manager or 'go install mvdan.cc/sh/v3/cmd/shfmt@latest'." >&2
+      exit 1
+    fi
+    files=()
+    if [ -d bin ]; then
+      while IFS= read -r -d '' f; do files+=("$f"); done < <(find bin -type f -executable -print0 2>/dev/null || true)
+    fi
+    if [ -d lib ]; then
+      while IFS= read -r -d '' f; do files+=("$f"); done < <(find lib -name '*.sh' -print0 2>/dev/null || true)
+    fi
+    if [ -d scripts ]; then
+      while IFS= read -r -d '' f; do files+=("$f"); done < <(find scripts -name '*.sh' -print0 2>/dev/null || true)
+    fi
+    if [ -d tests ]; then
+      while IFS= read -r -d '' f; do files+=("$f"); done < <(find tests -name '*.sh' -print0 2>/dev/null || true)
+    fi
+    if [ ${#files[@]} -eq 0 ]; then
+      echo "No shell scripts found to check." >&2
+      exit 0
+    fi
+    if ! shfmt -d -i 2 -ci -bn "${files[@]}"; then
+      echo "Formatting issues found. Run 'just format' to fix." >&2
+      exit 1
+    fi
+    echo "All ${#files[@]} file(s) are properly formatted."
+
+# Validate via pre-commit (runs formatting/linters)
+validate: install-hooks
+    #!/usr/bin/env bash
+    set -euo pipefail
+    export PATH="${HOME}/.local/bin:${PATH}"
+    pre-commit run --all-files
+
+# Update pre-commit hooks to the latest versions
+update-pre-commit:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    export PATH="${HOME}/.local/bin:${PATH}"
+    if command -v pre-commit >/dev/null 2>&1; then
+      pre-commit autoupdate
+    else
+      echo "pre-commit not found; run 'just setup' first" >&2
+      exit 1
+    fi
+
+# Clean build artifacts and caches
+clean:
+    #!/usr/bin/env bash
+    rm -rf .bats-run 2>/dev/null || true
+    find . -type d -name ".cache" -prune -exec rm -rf {} + 2>/dev/null || true
+    echo "Cleaned."
+
+# ---------------------------------------
+# Private helpers
+# ---------------------------------------
+
+[private]
+ensure-tools:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    export PATH="${HOME}/.local/bin:${PATH}"
+    # Check for pipx
+    if ! command -v pipx >/dev/null 2>&1; then
+      echo "pipx not found. Install with your OS package manager." >&2
+      exit 1
+    fi
+    # Ensure pre-commit is installed
+    command -v pre-commit >/dev/null 2>&1 || pipx install pre-commit
+    # Check for shellcheck
+    if ! command -v shellcheck >/dev/null 2>&1; then
+      echo "Warning: shellcheck not found. Install via your package manager (e.g., apt install shellcheck)." >&2
+    fi
+    # Check for shfmt
+    if ! command -v shfmt >/dev/null 2>&1; then
+      echo "Warning: shfmt not found. Install via your package manager or 'go install mvdan.cc/sh/v3/cmd/shfmt@latest'." >&2
+    fi
+
+[private]
+ensure-bats:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    if command -v bats >/dev/null 2>&1; then
+      exit 0
+    fi
+    # Try to install bats-core
+    echo "bats not found. Attempting to install bats-core..."
+    if command -v npm >/dev/null 2>&1; then
+      npm install -g bats
+    elif command -v brew >/dev/null 2>&1; then
+      brew install bats-core
+    elif [ -f /etc/debian_version ]; then
+      echo "On Debian/Ubuntu, install with: sudo apt install bats" >&2
+      exit 1
+    else
+      echo "Please install bats-core manually: https://github.com/bats-core/bats-core" >&2
+      exit 1
+    fi
+
+[private]
+install-hooks: ensure-tools
+    #!/usr/bin/env bash
+    set -euo pipefail
+    if [ -d .git ]; then
+      pre-commit install --install-hooks
+    else
+      echo "Not a git repository; skipping pre-commit hook install" >&2
+    fi
+{% endraw %}

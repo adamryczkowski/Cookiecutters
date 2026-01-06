@@ -1,10 +1,8 @@
 """System PATH version source."""
 
 import asyncio
-import glob
 import os
 import re
-import shutil
 from pathlib import Path
 
 from spack_version_discovery.models import ToolRequirement, VersionInfo, VersionSource
@@ -35,12 +33,12 @@ TOOL_VERSION_COMMANDS: dict[str, tuple[list[str], str]] = {
 # Maps tool name to regex pattern for matching versioned executables
 # The pattern should match the suffix after the base tool name
 VERSIONED_TOOL_SUFFIX_PATTERNS: dict[str, str] = {
-    "gcc": r"-\d+",           # gcc-13, gcc-14, etc.
-    "g++": r"-\d+",           # g++-13, g++-14, etc.
-    "clang": r"-\d+",         # clang-18, clang-21, etc.
-    "clang++": r"-\d+",       # clang++-18, clang++-21, etc.
-    "python": r"3\.\d+",      # python3.12, python3.13, etc.
-    "python3": r"\.\d+",      # python3.12, python3.13, etc.
+    "gcc": r"-\d+",  # gcc-13, gcc-14, etc.
+    "g++": r"-\d+",  # g++-13, g++-14, etc.
+    "clang": r"-\d+",  # clang-18, clang-21, etc.
+    "clang++": r"-\d+",  # clang++-18, clang++-21, etc.
+    "python": r"3\.\d+",  # python3.12, python3.13, etc.
+    "python3": r"\.\d+",  # python3.12, python3.13, etc.
 }
 
 # Tool aliases - when searching for one tool, also search for these alternatives
@@ -110,7 +108,9 @@ class SystemPathSource(VersionSourceBase):
 
         return os.pathsep.join(filtered_dirs)
 
-    def _find_versioned_executables(self, base_name: str, path_dirs: list[str]) -> list[str]:
+    def _find_versioned_executables(
+        self, base_name: str, path_dirs: list[str]
+    ) -> list[str]:
         """Find all versioned variants of a tool in PATH directories.
 
         Scans PATH directories for executables matching patterns like:
@@ -150,10 +150,12 @@ class SystemPathSource(VersionSourceBase):
                     for entry in os.listdir(path_dir):
                         # Check if it matches the pattern: base_name + suffix
                         if entry.startswith(base_name):
-                            suffix = entry[len(base_name):]
+                            suffix = entry[len(base_name) :]
                             if suffix and re.match(f"^{suffix_pattern}$", suffix):
                                 full_path = os.path.join(path_dir, entry)
-                                if os.path.isfile(full_path) and os.access(full_path, os.X_OK):
+                                if os.path.isfile(full_path) and os.access(
+                                    full_path, os.X_OK
+                                ):
                                     real_path = os.path.realpath(full_path)
                                     if real_path not in seen_paths:
                                         seen_paths.add(real_path)
