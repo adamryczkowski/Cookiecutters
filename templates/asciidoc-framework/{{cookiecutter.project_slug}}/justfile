@@ -175,7 +175,64 @@ bundle-install:
     # CMake 4.0+ removed compatibility with cmake_minimum_required < 3.5
     # See: https://stackoverflow.com/questions/79534856/
     export CMAKE_POLICY_VERSION_MINIMUM=3.5
-    
+{% endraw %}
+{% if cookiecutter.enable_math == 'y' %}
+{% raw %}
+    # Check for Ruby development headers when using system Ruby with math support
+    # The mathematical gem requires native extension compilation which needs ruby.h
+    RUBY_BIN="$(command -v ruby)"
+    if [ -n "$RUBY_BIN" ]; then
+      # Check if this is system Ruby (from /usr)
+      if [[ "$RUBY_BIN" == /usr/* ]]; then
+        # Try to find ruby.h - check common locations
+        RUBY_VERSION="$(ruby -e 'print RUBY_VERSION')"
+        RUBY_HEADER_FOUND=false
+        
+        # Check standard locations for Ruby headers
+        for header_path in \
+          "/usr/include/ruby-${RUBY_VERSION}/ruby.h" \
+          "/usr/include/ruby-${RUBY_VERSION}.0/ruby.h" \
+          "/usr/lib/ruby/include/ruby.h" \
+          "/usr/include/ruby/ruby.h"; do
+          if [ -f "$header_path" ]; then
+            RUBY_HEADER_FOUND=true
+            break
+          fi
+        done
+        
+        # Also check via ruby itself
+        if [ "$RUBY_HEADER_FOUND" = false ]; then
+          RUBY_INCLUDE_DIR="$(ruby -e 'print RbConfig::CONFIG["rubyhdrdir"]' 2>/dev/null || true)"
+          if [ -n "$RUBY_INCLUDE_DIR" ] && [ -f "$RUBY_INCLUDE_DIR/ruby.h" ]; then
+            RUBY_HEADER_FOUND=true
+          fi
+        fi
+        
+        if [ "$RUBY_HEADER_FOUND" = false ]; then
+          echo "" >&2
+          echo "ERROR: Ruby development headers not found!" >&2
+          echo "" >&2
+          echo "The 'mathematical' gem (required for math/STEM support) needs Ruby" >&2
+          echo "development headers to compile its native extensions." >&2
+          echo "" >&2
+          echo "You are using system Ruby from: $RUBY_BIN" >&2
+          echo "Ruby version: $RUBY_VERSION" >&2
+          echo "" >&2
+          echo "To fix this, either:" >&2
+          echo "  1. Install Ruby development headers:" >&2
+          echo "     sudo apt install ruby-dev" >&2
+          echo "     (or ruby${RUBY_VERSION%.*}-dev for version-specific package)" >&2
+          echo "" >&2
+          echo "  2. Or re-run the template and select a Spack-installed Ruby" >&2
+          echo "     instead of system Ruby (Spack Ruby includes headers)" >&2
+          echo "" >&2
+          exit 1
+        fi
+      fi
+    fi
+{% endraw %}
+{% endif %}
+{% raw %}
     bundle install
 
 # Install pre-commit hooks

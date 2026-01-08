@@ -27,6 +27,12 @@ TOOL_VERSION_COMMANDS: dict[str, tuple[list[str], str]] = {
     "cargo": (["--version"], r"cargo\s+(\d+\.\d+\.\d+)"),
     "rustc": (["--version"], r"rustc\s+(\d+\.\d+\.\d+)"),
     "go": (["version"], r"go(\d+\.\d+\.\d+)"),
+    "ruby": (["--version"], r"ruby\s+(\d+\.\d+\.\d+)"),
+    "openjdk": (
+        ["-version"],
+        r"version\s+[\"']?(\d+(?:\.\d+(?:\.\d+)?)?(?:_\d+)?)[\"']?",
+    ),
+    "java": (["-version"], r"version\s+[\"']?(\d+(?:\.\d+(?:\.\d+)?)?(?:_\d+)?)[\"']?"),
 }
 
 # Tools that have versioned variants with version suffix patterns
@@ -44,6 +50,12 @@ VERSIONED_TOOL_SUFFIX_PATTERNS: dict[str, str] = {
 # Tool aliases - when searching for one tool, also search for these alternatives
 TOOL_ALIASES: dict[str, list[str]] = {
     "llvm": ["llvm-config", "clang"],  # LLVM is often accessed via llvm-config or clang
+}
+
+# Tools that require additional capability checks beyond just version detection
+# Maps tool name to a description of the required capability
+TOOL_CAPABILITY_REQUIREMENTS: dict[str, str] = {
+    "ruby": "development headers (ruby.h) for native extension compilation",
 }
 
 
@@ -107,6 +119,47 @@ class SystemPathSource(VersionSourceBase):
         filtered_dirs = [d for d in path_dirs if not self._is_venv_path(d)]
 
         return os.pathsep.join(filtered_dirs)
+
+    async def _check_ruby_dev_headers(self, ruby_path: str) -> bool:
+        """Check if Ruby has development headers available.
+
+        System Ruby (from apt/yum) typically requires a separate ruby-dev package
+        for native extension compilation. This method checks if the headers exist.
+
+        Args:
+            ruby_path: Path to the Ruby executable
+
+        Returns:
+            True if development headers are available, False otherwise
+        """
+        try:
+            # Query Ruby for its header directory
+            process = await asyncio.create_subprocess_exec(
+                ruby_path,
+                "-e",
+                "require 'rbconfig'; puts RbConfig::CONFIG['rubyhdrdir']",
+                stdout=asyncio.subprocess.PIPE,
+                stderr=asyncio.subprocess.PIPE,
+                env={**os.environ, "LC_ALL": "C"},
+            )
+            stdout, _ = await asyncio.wait_for(
+                process.communicate(),
+                timeout=5.0,
+            )
+
+            if process.returncode != 0:
+                return False
+
+            header_dir = stdout.decode("utf-8", errors="replace").strip()
+            if not header_dir:
+                return False
+
+            # Check if ruby.h exists in the header directory
+            ruby_h_path = Path(header_dir) / "ruby.h"
+            return ruby_h_path.exists()
+
+        except (asyncio.TimeoutError, OSError, ValueError):
+            return False
 
     def _find_versioned_executables(
         self, base_name: str, path_dirs: list[str]
@@ -214,6 +267,15 @@ class SystemPathSource(VersionSourceBase):
             # Skip if we've already seen this version
             if version in seen_versions:
                 continue
+
+            # For Ruby, check if development headers are available
+            # System Ruby without ruby-dev cannot compile native extensions
+            if tool_name == "ruby":
+                has_dev_headers = await self._check_ruby_dev_headers(tool_path)
+                if not has_dev_headers:
+                    # Skip this Ruby - it lacks development headers
+                    continue
+
             seen_versions.add(version)
 
             versions.append(

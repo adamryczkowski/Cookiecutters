@@ -21,7 +21,9 @@ gem "rouge", "~> 4.0"
 # This gem converts LaTeX/AsciiMath expressions to SVG images
 # Requires system dependencies: bison, flex, libffi-dev, libxml2-dev,
 # libgdk-pixbuf2.0-dev, libcairo2-dev, libpango1.0-dev, fonts-lyx, cmake
-# On Ubuntu: sudo apt install bison flex libffi-dev libxml2-dev libgdk-pixbuf2.0-dev libcairo2-dev libpango1.0-dev fonts-lyx cmake libzstd-dev libwebp-dev
+# IMPORTANT: If using system Ruby (not Spack-installed Ruby), you also need ruby-dev headers:
+#   sudo apt install ruby-dev  (or ruby3.x-dev for specific version)
+# On Ubuntu: sudo apt install bison flex libffi-dev libxml2-dev libgdk-pixbuf2.0-dev libcairo2-dev libpango1.0-dev fonts-lyx cmake libzstd-dev libwebp-dev ruby-dev
 gem "asciidoctor-mathematical", "~> 0.3"
 # Ruby 3.4+ removed base64 from default gems - required by mathematical gem
 gem "base64"

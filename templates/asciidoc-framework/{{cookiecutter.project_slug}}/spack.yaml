@@ -63,6 +63,7 @@ spack:
       buildable: false
       externals:
         - spec: ruby@={{ cookiecutter._ruby_version }}
+          # yamllint disable-line rule:line-length
           prefix: {{ cookiecutter._ruby_external_prefix }}
 {% endif %}
 {% if cookiecutter._openjdk_external_prefix %}
@@ -71,6 +72,7 @@ spack:
       buildable: false
       externals:
         - spec: openjdk@={{ cookiecutter._openjdk_version }}
+          # yamllint disable-line rule:line-length
           prefix: {{ cookiecutter._openjdk_external_prefix }}
 {% endif %}
 {% if cookiecutter._graphviz_external_prefix %}
@@ -79,6 +81,7 @@ spack:
       buildable: false
       externals:
         - spec: graphviz@={{ cookiecutter._graphviz_version }}
+          # yamllint disable-line rule:line-length
           prefix: {{ cookiecutter._graphviz_external_prefix }}
 {% endif %}
 {% if cookiecutter._plantuml_external_prefix %}
@@ -87,5 +90,6 @@ spack:
       buildable: false
       externals:
         - spec: plantuml@={{ cookiecutter._plantuml_version }}
+          # yamllint disable-line rule:line-length
           prefix: {{ cookiecutter._plantuml_external_prefix }}
 {% endif %}
