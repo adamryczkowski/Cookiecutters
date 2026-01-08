@@ -165,7 +165,9 @@ format: install-deps
     run_fmt ruff
     run_fmt ruff-format
     run_fmt yamlfix
-    run_fmt beautysh
+    run_fmt shfmt
+    run_fmt taplo-format
+    run_fmt format-justfile
     echo "==> Formatting complete"
 
 # Run all pre-commit hooks on all files (runs format first)

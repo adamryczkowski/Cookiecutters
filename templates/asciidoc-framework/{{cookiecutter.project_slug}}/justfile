@@ -289,6 +289,10 @@ format: install-deps
       run_fmt end-of-file-fixer
       run_fmt trailing-whitespace
       run_fmt mixed-line-ending
+      run_fmt yamlfix
+      run_fmt shfmt
+      run_fmt taplo-format
+      run_fmt format-justfiles
       echo "==> Formatting complete"
     else
       echo "pre-commit not available or no .pre-commit-config.yaml; skipping format" >&2

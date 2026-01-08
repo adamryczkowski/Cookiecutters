@@ -150,11 +150,19 @@ format: install-deps
     run_fmt end-of-file-fixer
     run_fmt trailing-whitespace
     run_fmt mixed-line-ending
+    run_fmt fix-byte-order-marker
     run_fmt yamlfix
-    run_fmt beautysh
+    run_fmt shfmt
+    run_fmt taplo-format
     run_fmt format-justfiles
     run_fmt cmake-format
+    run_fmt clang-format
+    run_fmt dockerfmt
+    run_fmt tidy-gitignore
+    run_fmt ruff
     run_fmt ruff-format
+    run_fmt codespell
+    run_fmt typos
     echo "==> Formatting complete"
 
 # Validate via pre-commit (runs format first, then all hooks)

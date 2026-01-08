@@ -59,34 +59,38 @@ lint:
     shellcheck "${files[@]}"
     echo "shellcheck passed for ${#files[@]} file(s)."
 
-# Format all shell scripts with shfmt
-format:
+# Run formatting hooks (fixers that modify files)
+# Shows a line before each formatter and reports only if files were modified.
+format: install-hooks
     #!/usr/bin/env bash
     set -euo pipefail
-    if ! command -v shfmt >/dev/null 2>&1; then
-      echo "shfmt not found. Install it via your package manager or 'go install mvdan.cc/sh/v3/cmd/shfmt@latest'." >&2
-      exit 1
-    fi
-    # Find all .sh files
-    files=()
-    if [ -d bin ]; then
-      while IFS= read -r -d '' f; do files+=("$f"); done < <(find bin -type f -executable -print0 2>/dev/null || true)
-    fi
-    if [ -d lib ]; then
-      while IFS= read -r -d '' f; do files+=("$f"); done < <(find lib -name '*.sh' -print0 2>/dev/null || true)
-    fi
-    if [ -d scripts ]; then
-      while IFS= read -r -d '' f; do files+=("$f"); done < <(find scripts -name '*.sh' -print0 2>/dev/null || true)
-    fi
-    if [ -d tests ]; then
-      while IFS= read -r -d '' f; do files+=("$f"); done < <(find tests -name '*.sh' -print0 2>/dev/null || true)
-    fi
-    if [ ${#files[@]} -eq 0 ]; then
-      echo "No shell scripts found to format." >&2
-      exit 0
-    fi
-    shfmt -w -i 2 -ci -bn "${files[@]}"
-    echo "shfmt formatted ${#files[@]} file(s)."
+    export PATH="${HOME}/.local/bin:${PATH}"
+
+    # Helper function to run a formatter with clean output
+    run_fmt() {
+      local hook_id="$1"
+      local extra_args="${2:-}"
+      echo "Running $hook_id..."
+      local output
+      output=$(pre-commit run "$hook_id" --all-files $extra_args 2>&1) || true
+      # Check if hook exists
+      if echo "$output" | grep -q "No hook with id"; then
+        return 0
+      fi
+      # Show files that were modified
+      if echo "$output" | grep -qE "(Fixing|Fixed|files were modified)"; then
+        echo "$output" | grep -E "^Fixing" | head -20 || true
+      fi
+    }
+
+    echo "==> Running formatting hooks"
+    run_fmt end-of-file-fixer
+    run_fmt trailing-whitespace
+    run_fmt mixed-line-ending
+    run_fmt shfmt
+    run_fmt yamlfix
+    run_fmt format-justfiles
+    echo "==> Formatting complete"
 
 # Check formatting without modifying files
 format-check:
@@ -119,11 +123,13 @@ format-check:
     fi
     echo "All ${#files[@]} file(s) are properly formatted."
 
-# Validate via pre-commit (runs formatting/linters)
-validate: install-hooks
+# Run all pre-commit hooks on all files (runs format first)
+# Fails with non-zero exit code if any hook fails.
+validate: format
     #!/usr/bin/env bash
     set -euo pipefail
     export PATH="${HOME}/.local/bin:${PATH}"
+    echo "==> Running all pre-commit hooks"
     pre-commit run --all-files
 
 # Upgrade pre-commit hooks to their latest versions

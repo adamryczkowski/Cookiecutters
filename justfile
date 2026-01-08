@@ -1090,30 +1090,28 @@ apply-the-template template_name project_path:
       read -r -p "Run 'just update-pre-commit' inside '$gen_dir' now? [Y/n] " _ans_update || _ans_update="y"
       read -r -p "Run 'just validate' inside '$gen_dir' now? [Y/n] " _ans_validate || _ans_validate="y"
 
-      # Act only after both answers are collected
-      (cd "$gen_dir" && env -u PROMPT_COMMAND just setup)
-
-      # Run update-pre-commit only if user said yes
+      # Run update-pre-commit BEFORE setup if user said yes
+      # This ensures pre-commit hooks are installed with the latest versions,
+      # avoiding two separate hook initializations (old versions, then new versions)
       case "${_ans_update:-y}" in
         [Yy]|[Yy][Ee][Ss]|"")
-          (cd "$gen_dir" && just update-pre-commit || true)
+          echo "Updating pre-commit hook versions before setup..."
+          (cd "$gen_dir" && pre-commit autoupdate || true)
           ;;
       esac
 
-      # Run validate only if user said yes, retry once if fixers changed files
+      # Now run setup (which will install hooks with the updated versions)
+      (cd "$gen_dir" && env -u PROMPT_COMMAND just setup)
+
+      # Run validate only if user said yes (no retry - fail immediately if hooks fail)
       case "${_ans_validate:-y}" in
         [Yy]|[Yy][Ee][Ss]|"")
-          if (cd "$gen_dir" && env -u PROMPT_COMMAND just validate); then
-            :
-          else
-            echo "Initial validate failed, retrying after fixer changes..." >&2
-            (cd "$gen_dir" && env -u PROMPT_COMMAND just validate)
-          fi
+          (cd "$gen_dir" && env -u PROMPT_COMMAND just validate)
           ;;
       esac
     else
       echo "Non-interactive shell detected; run inside the project:"
-      echo "  (cd \"$gen_dir\" && just setup && just update-pre-commit && just validate)"
+      echo "  (cd \"$gen_dir\" && pre-commit autoupdate && just setup && just validate)"
     fi
 
 # Test a template end-to-end using defaults, then run just setup/test/validate, and clean up.
@@ -1197,15 +1195,12 @@ test-the-template template_name:
         echo "Generated .project-config with USE_SPACK=true"
       fi
     fi
+    # Run pre-commit autoupdate before setup to ensure hooks are installed with latest versions
+    (cd "$projdir" && pre-commit autoupdate || true)
     (cd "$projdir" && env -u PROMPT_COMMAND just setup)
     (cd "$projdir" && just test)
-    # Run validate, retry once if fixers changed files (same as apply-the-template)
-    if (cd "$projdir" && env -u PROMPT_COMMAND just validate); then
-      :
-    else
-      echo "Initial validate failed, retrying after fixer changes..." >&2
-      (cd "$projdir" && env -u PROMPT_COMMAND just validate)
-    fi
+    # Run validate once - fail immediately if hooks fail (no retry)
+    (cd "$projdir" && env -u PROMPT_COMMAND just validate)
 
     # Enforce package/test-package contract:
     # If the template exposes 'just package', then it must also expose and pass 'just test-package'.

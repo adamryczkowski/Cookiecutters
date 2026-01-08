@@ -335,9 +335,14 @@ format: format-dart format-cpp
     run_fmt mixed-line-ending
     run_fmt fix-byte-order-marker
     run_fmt yamlfix
-    run_fmt beautysh
+    run_fmt shfmt
+    run_fmt taplo-format
     run_fmt format-justfiles
     run_fmt cmake-format
+    run_fmt clang-format
+    run_fmt pretty-format-kotlin
+    run_fmt dart-format
+    run_fmt typos
     echo "==> Formatting complete"
 
 # ---------------------------------------

@@ -178,6 +178,9 @@ format: install-deps
       echo "==> Running formatting hooks"
       run_fmt end-of-file-fixer
       run_fmt trailing-whitespace
+      run_fmt mixed-line-ending
+      run_fmt shfmt
+      run_fmt format-justfiles
       run_fmt prettier-write "--hook-stage manual"
       echo "==> Formatting complete"
     else
