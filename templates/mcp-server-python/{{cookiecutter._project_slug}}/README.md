@@ -159,6 +159,40 @@ just package
 just test-package
 ```
 
+## Upgrading Dependencies
+
+The project provides recipes to upgrade various dependency categories. You can upgrade all dependencies at once or selectively upgrade specific categories.
+
+### Upgrade all dependencies
+
+To upgrade all project dependencies (Poetry packages and pre-commit hooks):
+
+```bash
+just upgrade-dependencies
+```
+
+### Upgrade individual dependency categories
+
+#### Poetry (pip) dependencies
+
+Updates `pyproject.toml` dependencies to their latest compatible versions and regenerates the lock file:
+
+```bash
+just upgrade-pip-dependencies
+```
+
+> **Note:** This upgrades dependencies within their version constraints. To upgrade to a new major version, edit `pyproject.toml` first.
+
+#### Pre-commit hooks
+
+Updates `.pre-commit-config.yaml` with the newest hook versions (pinned to commit hashes for reproducibility):
+
+```bash
+just upgrade-pre-commit-dependencies
+```
+
+> **Note:** Upgrading pre-commit hooks may introduce new linting rules that require code changes. Run `just validate` after upgrading to check for any issues.
+
 ## Systemd Service (Linux)
 
 To run the MCP server as a systemd user service:

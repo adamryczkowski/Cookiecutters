@@ -1,10 +1,14 @@
+<!-- markdownlint-disable MD013 -->
+
 # {{ cookiecutter.project_name }}
 
 {{ cookiecutter.project_description }}
 
 ## Project Structure
 
-```
+<!-- markdownlint-disable MD040 -->
+
+```text
 {{ cookiecutter.project_slug }}/
 ├── bin/                    # Executable scripts
 │   └── {{ cookiecutter.project_slug }}  # Main CLI script
@@ -31,6 +35,7 @@
 ### Installing Dependencies
 
 On Ubuntu/Debian:
+
 ```bash
 sudo apt update
 sudo apt install shellcheck bats
@@ -40,6 +45,7 @@ sudo snap install shfmt
 ```
 
 On macOS:
+
 ```bash
 brew install shellcheck bats-core shfmt
 ```
@@ -108,10 +114,36 @@ just setup
 
 # Run all hooks manually
 just validate
-
-# Update hooks to latest versions
-just update-pre-commit
 ```
+
+## Upgrading Dependencies
+
+The project provides recipes to upgrade various dependency categories.
+You can upgrade all dependencies at once or selectively upgrade
+specific categories.
+
+### Upgrade all dependencies
+
+To upgrade all project dependencies (pre-commit hooks):
+
+```bash
+just upgrade-dependencies
+```
+
+### Upgrade individual dependency categories
+
+#### Pre-commit hooks
+
+Updates `.pre-commit-config.yaml` with the newest hook versions
+(pinned to commit hashes for reproducibility):
+
+```bash
+just upgrade-pre-commit-dependencies
+```
+
+> **Note:** Upgrading pre-commit hooks may introduce new linting rules
+> that require code changes. Run `just validate` after upgrading to
+> check for any issues.
 
 ## Writing Tests
 

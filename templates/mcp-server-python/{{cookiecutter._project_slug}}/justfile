@@ -175,11 +175,26 @@ validate: format
     echo "==> Running all pre-commit hooks"
     poetry run pre-commit run --all-files
 
-# Update pre-commit hooks to the latest versions
-update-pre-commit:
+# Upgrade pre-commit hooks to their latest versions
+# Updates .pre-commit-config.yaml with newest hook versions (pinned to commit hashes)
+upgrade-pre-commit-dependencies:
     #!/usr/bin/env bash
     set -euo pipefail
     poetry run pre-commit autoupdate --freeze
+
+# Alias for upgrade-pre-commit-dependencies (legacy name)
+alias update-pre-commit := upgrade-pre-commit-dependencies
+
+# Upgrade Poetry dependencies
+# Updates pyproject.toml dependencies to their latest compatible versions and regenerates lock file
+upgrade-pip-dependencies:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    poetry update
+
+# Upgrade all project dependencies
+# Runs all upgrade-*-dependencies recipes to update all dependency categories
+upgrade-dependencies: upgrade-pip-dependencies upgrade-pre-commit-dependencies
 
 # =============================================================================
 # Build & Package

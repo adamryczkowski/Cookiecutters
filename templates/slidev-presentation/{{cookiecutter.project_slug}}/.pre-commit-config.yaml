@@ -61,22 +61,24 @@ repos:
         pass_filenames: true
 
       # Prettier for JSON, YAML, JS, TS, CSS, HTML
+      # Uses mise exec to ensure pnpm is available from mise.toml
       - id: prettier-write
         name: Prettier Write
         language: system
         pass_filenames: false
         stages: [manual]
-        entry: bash -lc 'pnpm exec prettier --write "**/*.{json,yml,yaml,js,ts,css,html}" --ignore-path .prettierignore'
+        entry: mise exec -- pnpm exec prettier --write . --ignore-path .prettierignore
 
       - id: prettier-check
         name: Prettier Check
         language: system
         pass_filenames: false
-        entry: bash -lc 'pnpm exec prettier -c "**/*.{json,yml,yaml,js,ts,css,html}" --ignore-path .prettierignore'
+        entry: mise exec -- pnpm exec prettier -c . --ignore-path .prettierignore
 
       # Markdownlint for Markdown files
+      # Uses mise exec to ensure pnpm is available from mise.toml
       - id: markdownlint
         name: Markdownlint
         language: system
         pass_filenames: false
-        entry: bash -lc 'pnpm exec markdownlint "**/*.md" -i node_modules'
+        entry: mise exec -- pnpm exec markdownlint "**/*.md" -i node_modules

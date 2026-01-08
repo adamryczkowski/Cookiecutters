@@ -61,6 +61,48 @@ Key files:
 - Coverage:
   - just coverage-cpp, just coverage-py, just coverage-all
 
+## Upgrading Dependencies
+
+The project provides recipes to upgrade various dependency categories. You can upgrade all dependencies at once or selectively upgrade specific categories.
+
+### Upgrade all dependencies
+
+To upgrade all project dependencies (Spack environment, Poetry packages, and pre-commit hooks):
+
+```bash
+just upgrade-dependencies
+```
+
+### Upgrade individual dependency categories
+
+#### Spack dependencies
+
+Re-concretizes and reinstalls the Spack environment to pick up updates within version constraints. This does not change pinned versions in `spack.yaml`; edit that file manually to upgrade major versions.
+
+```bash
+just upgrade-spack-dependencies
+```
+
+#### Poetry (pip) dependencies
+
+Updates `pyproject.toml` dependencies to their latest compatible versions and regenerates the lock file:
+
+```bash
+just upgrade-pip-dependencies
+```
+
+> __Note:__ This upgrades dependencies within their version constraints. To upgrade to a new major version, edit `pyproject.toml` first.
+
+#### Pre-commit hooks
+
+Updates `.pre-commit-config.yaml` with the newest hook versions (pinned to commit hashes for reproducibility):
+
+```bash
+just upgrade-pre-commit-dependencies
+```
+
+> __Note:__ Upgrading pre-commit hooks may introduce new linting rules that require code changes. Run `just validate` after upgrading to check for any issues.
+
 ## Troubleshooting
 
 - First-time Spack installation: The first `just setup` may take a while as Spack installs Python, compilers, and build tools. Subsequent runs are fast.

@@ -284,6 +284,48 @@ Run all hooks:
 just validate
 ```
 
+## Upgrading Dependencies
+
+The project provides recipes to upgrade various dependency categories. You can upgrade all dependencies at once or selectively upgrade specific categories.
+
+### Upgrade all dependencies
+
+To upgrade all project dependencies (Spack environment, Flutter packages, and pre-commit hooks):
+
+```bash
+just upgrade-dependencies
+```
+
+### Upgrade individual dependency categories
+
+#### Spack dependencies
+
+Re-concretizes and reinstalls the Spack environment to pick up updates within version constraints. This does not change pinned versions in `spack.yaml`; edit that file manually to upgrade major versions.
+
+```bash
+just upgrade-spack-dependencies
+```
+
+#### Flutter (pub) dependencies
+
+Upgrades Flutter packages to their latest compatible versions:
+
+```bash
+just upgrade-flutter-dependencies
+```
+
+> **Note:** This upgrades dependencies within their version constraints. To upgrade to a new major version, edit `pubspec.yaml` first.
+
+#### Pre-commit hooks
+
+Updates `.pre-commit-config.yaml` with the newest hook versions (pinned to commit hashes for reproducibility):
+
+```bash
+just upgrade-pre-commit-dependencies
+```
+
+> **Note:** Upgrading pre-commit hooks may introduce new linting rules that require code changes. Run `just validate` after upgrading to check for any issues.
+
 ## Configuration
 
 ### Android SDK Versions

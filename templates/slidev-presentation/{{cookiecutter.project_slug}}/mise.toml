@@ -1,0 +1,9 @@
+# mise-en-place configuration for Slidev presentation
+# https://mise.jdx.dev/
+
+[tools]
+node = "{{ cookiecutter._node_version }}"
+pnpm = "latest"
+
+[settings]
+experimental = true

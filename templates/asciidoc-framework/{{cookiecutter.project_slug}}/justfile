@@ -259,8 +259,9 @@ validate: format
     fi
     just build
 
-# Update pre-commit hooks to latest versions
-update-pre-commit:
+# Upgrade pre-commit hooks to their latest versions
+# Updates .pre-commit-config.yaml with newest hook versions (pinned to commit hashes)
+upgrade-pre-commit-dependencies:
     #!/usr/bin/env bash
     set -euo pipefail
     if command -v pre-commit >/dev/null 2>&1; then
@@ -270,6 +271,42 @@ update-pre-commit:
       echo "pre-commit not found; run 'just setup' first" >&2
       exit 1
     fi
+
+# Alias for upgrade-pre-commit-dependencies (legacy name)
+alias update-pre-commit := upgrade-pre-commit-dependencies
+
+# Upgrade Spack environment dependencies
+# Re-concretizes and reinstalls the Spack environment to pick up updates within version constraints
+# Note: This does not change pinned versions in spack.yaml; edit that file to upgrade major versions
+upgrade-spack-dependencies:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    if [ ! -f "spack.yaml" ]; then
+      echo "No spack.yaml found; skipping Spack upgrade" >&2
+      exit 0
+    fi
+    
+    # Ensure Spack is available
+    if ! command -v spack >/dev/null 2>&1; then
+      if [ -f "./scripts/spack-ensure.sh" ]; then
+        bash ./scripts/spack-ensure.sh
+      else
+        echo "Spack not found and no bootstrap script available" >&2
+        exit 1
+      fi
+    fi
+    
+    echo "==> Re-concretizing Spack environment..."
+    spack -e . concretize --force
+    
+    echo "==> Installing updated Spack environment..."
+    spack -e . install
+    
+    echo "==> Spack dependencies upgraded successfully"
+
+# Upgrade all project dependencies
+# Runs all upgrade-*-dependencies recipes to update all dependency categories
+upgrade-dependencies: upgrade-spack-dependencies upgrade-pre-commit-dependencies
 
 # Build HTML documentation (outputs to build/html)
 build-html:

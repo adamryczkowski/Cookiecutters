@@ -59,18 +59,25 @@ def choose_main_justfile(template_root: Path) -> Path | None:
 
 def recipes_in_justfile(justfile: Path) -> set[str]:
     """
-    Parse recipe names from a justfile using a simple regex.
+    Parse recipe names and aliases from a justfile using simple regexes.
 
     Note: Cookiecutter templates often wrap justfiles with {% raw %} ... {% endraw %},
     so the recipe names should be present as plain text. We avoid executing `just`.
     """
     text = justfile.read_text(encoding="utf-8")
-    # A conservative match: start-of-line name followed by colon.
+    names: set[str] = set()
+
+    # Match recipe definitions: start-of-line name followed by colon.
     # Allows names with dashes/underscores and optional parameters after name.
     recipe_name_re = re.compile(r"(?m)^\s*([A-Za-z0-9_-]+)\s*(?:$|:)")
-    names: set[str] = set()
     for m in recipe_name_re.finditer(text):
         names.add(m.group(1))
+
+    # Match alias definitions: alias name := target
+    alias_re = re.compile(r"(?m)^\s*alias\s+([A-Za-z0-9_-]+)\s*:=")
+    for m in alias_re.finditer(text):
+        names.add(m.group(1))
+
     return names
 
 

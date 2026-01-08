@@ -65,12 +65,47 @@ To manually activate the Spack environment:
 source .spack-activate.sh
 ```
 
-To update Spack packages:
+## Upgrading Dependencies
+
+The project provides recipes to upgrade various dependency categories. You can upgrade all dependencies at once or selectively upgrade specific categories.
+
+### Upgrade all dependencies
+
+To upgrade all project dependencies (Spack environment, Poetry packages, and pre-commit hooks):
 
 ```bash
-spack -e . concretize --fresh-roots --force
-spack -e . install
+just upgrade-dependencies
 ```
+
+### Upgrade individual dependency categories
+
+#### Spack dependencies
+
+Re-concretizes and reinstalls the Spack environment to pick up updates within version constraints. This does not change pinned versions in `spack.yaml`; edit that file manually to upgrade major versions.
+
+```bash
+just upgrade-spack-dependencies
+```
+
+#### Poetry (pip) dependencies
+
+Updates `pyproject.toml` dependencies to their latest compatible versions and regenerates the lock file:
+
+```bash
+just upgrade-pip-dependencies
+```
+
+> **Note:** This upgrades dependencies within their version constraints. To upgrade to a new major version, edit `pyproject.toml` first.
+
+#### Pre-commit hooks
+
+Updates `.pre-commit-config.yaml` with the newest hook versions (pinned to commit hashes for reproducibility):
+
+```bash
+just upgrade-pre-commit-dependencies
+```
+
+> **Note:** Upgrading pre-commit hooks may introduce new linting rules that require code changes. Run `just validate` after upgrading to check for any issues.
 
 ## Project layout
 

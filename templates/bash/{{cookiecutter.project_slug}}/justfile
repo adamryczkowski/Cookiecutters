@@ -126,8 +126,9 @@ validate: install-hooks
     export PATH="${HOME}/.local/bin:${PATH}"
     pre-commit run --all-files
 
-# Update pre-commit hooks to the latest versions
-update-pre-commit:
+# Upgrade pre-commit hooks to their latest versions
+# Updates .pre-commit-config.yaml with newest hook versions
+upgrade-pre-commit-dependencies:
     #!/usr/bin/env bash
     set -euo pipefail
     export PATH="${HOME}/.local/bin:${PATH}"
@@ -137,6 +138,13 @@ update-pre-commit:
       echo "pre-commit not found; run 'just setup' first" >&2
       exit 1
     fi
+
+# Alias for upgrade-pre-commit-dependencies (legacy name)
+alias update-pre-commit := upgrade-pre-commit-dependencies
+
+# Upgrade all project dependencies
+# Runs all upgrade-*-dependencies recipes to update all dependency categories
+upgrade-dependencies: upgrade-pre-commit-dependencies
 
 # Clean build artifacts and caches
 clean:

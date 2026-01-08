@@ -79,14 +79,32 @@ clean:
       (cd "$p" && rm -rf .venv .pytest_cache .mypy_cache .ruff_cache dist build .coverage htmlcov)
     done
 
-# Update pre-commit hooks to the latest versions
-update-pre-commit:
+# Upgrade pre-commit hooks to their latest versions
+# Updates .pre-commit-config.yaml with newest hook versions (pinned to commit hashes)
+upgrade-pre-commit-dependencies:
     #!/usr/bin/env bash
     set -euo pipefail
     # Use --freeze to pin to commit hashes and avoid mutable tag warnings
     pre-commit autoupdate --freeze
 
-# Create/update poetry.lock in each project
+# Alias for upgrade-pre-commit-dependencies (legacy name)
+alias update-pre-commit := upgrade-pre-commit-dependencies
+
+# Upgrade Poetry dependencies in all subprojects
+# Updates pyproject.toml dependencies to their latest compatible versions and regenerates lock files
+upgrade-pip-dependencies:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    for p in {{cookiecutter.project_lib_name}} {{cookiecutter.project_app_name}}; do
+      echo "==> Upgrading dependencies in $p"
+      (cd "$p" && poetry update)
+    done
+
+# Upgrade all project dependencies
+# Runs all upgrade-*-dependencies recipes to update all dependency categories
+upgrade-dependencies: upgrade-pip-dependencies upgrade-pre-commit-dependencies
+
+# Create/update poetry.lock in each project (without upgrading)
 poetry-lock:
     #!/usr/bin/env bash
     set -euo pipefail

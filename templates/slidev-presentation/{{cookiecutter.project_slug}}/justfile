@@ -24,21 +24,17 @@ setup: install-deps install-hooks
     echo
     echo "Setup complete."
 
-# Install dependencies (Node.js via system PATH or Spack, npm packages)
+# Install dependencies (Node.js via mise or Spack, npm packages)
 install-deps:
     #!/usr/bin/env bash
     set -euo pipefail
 
     # Configuration from cookiecutter (baked at generation time)
     USE_SPACK="{{ cookiecutter._use_spack }}"
-    NODE_SOURCE="{{ cookiecutter._node_source }}"
 
     # Load machine-specific configuration if present (can override)
-    NODE_PATH=""
     if [ -f ".project-config" ]; then
       source ./.project-config
-      # .project-config can override USE_SPACK
-      USE_SPACK="${USE_SPACK:-$USE_SPACK}"
     fi
 
     # Determine Node.js source based on configuration
@@ -53,38 +49,41 @@ install-deps:
 
       # Use Spack-installed Node.js
       if [ -x ".spack-env/view/bin/node" ]; then
-        NODE_BIN=".spack-env/view/bin/node"
         export PATH="$(pwd)/.spack-env/view/bin:$PATH"
+        echo "Using Spack Node.js: $(node --version)"
       else
         echo "Node.js is not available. Spack environment not set up correctly." >&2
         echo "Please run 'just setup' to bootstrap Spack and install Node.js." >&2
         exit 1
       fi
+
+      # Install pnpm if not available in Spack environment
+      if ! command -v pnpm >/dev/null 2>&1; then
+        echo "Installing pnpm via npm..."
+        npm install -g pnpm
+      fi
+
+      # Install Node dependencies
+      pnpm install --frozen-lockfile=false --silent
     else
-      # Use system Node.js (from PATH, mise, nvm, etc.)
-      # Priority: NODE_PATH from config > system PATH
-      if [ -n "$NODE_PATH" ] && [ -x "$NODE_PATH" ]; then
-        NODE_BIN="$NODE_PATH"
-      elif command -v node >/dev/null 2>&1; then
-        NODE_BIN="$(command -v node)"
-      else
-        echo "Node.js is not available in system PATH." >&2
-        echo "Please install Node.js via mise, nvm, or your package manager." >&2
+      # Use mise for Node.js and pnpm management
+      if ! command -v mise >/dev/null 2>&1; then
+        echo "mise is not available. Please install mise first:" >&2
+        echo "  curl https://mise.run | sh" >&2
         echo "Alternatively, set USE_SPACK=true in .project-config to use Spack." >&2
         exit 1
       fi
+
+      # Trust and install mise tools (Node.js and pnpm)
+      mise trust --all 2>/dev/null || true
+      mise install
+
+      echo "Using mise Node.js: $(mise exec -- node --version)"
+      echo "Using mise pnpm: $(mise exec -- pnpm --version)"
+
+      # Install Node dependencies using mise environment
+      mise exec -- pnpm install --frozen-lockfile=false --silent
     fi
-
-    echo "Using Node.js: $NODE_BIN ($(${NODE_BIN} --version))"
-
-    # Install pnpm if not available
-    if ! command -v pnpm >/dev/null 2>&1; then
-      echo "Installing pnpm via npm..."
-      "$NODE_BIN" "$(dirname "$NODE_BIN")/npm" install -g pnpm
-    fi
-
-    # Install Node dependencies
-    pnpm install --frozen-lockfile=false --silent
 
 # Install pre-commit hooks
 install-hooks:
@@ -129,14 +128,28 @@ format: install-deps
     #!/usr/bin/env bash
     set -euo pipefail
 
-    # Activate Spack environment if available
-    if [ -f ".spack-activate.sh" ]; then
-      source ./.spack-activate.sh
+    # Configuration from cookiecutter (baked at generation time)
+    USE_SPACK="{{ cookiecutter._use_spack }}"
+
+    # Load machine-specific configuration if present (can override)
+    if [ -f ".project-config" ]; then
+      source ./.project-config
     fi
 
-    # Ensure Node deps for local hooks (prettier/markdownlint)
-    if [ ! -d node_modules ]; then
-      pnpm install --frozen-lockfile=false --silent
+    # Activate Spack environment if available
+    if [ "$USE_SPACK" = "true" ] || [ "$USE_SPACK" = "True" ]; then
+      if [ -f ".spack-activate.sh" ]; then
+        source ./.spack-activate.sh
+      fi
+      # Ensure Node deps for local hooks (prettier/markdownlint)
+      if [ ! -d node_modules ]; then
+        pnpm install --frozen-lockfile=false --silent
+      fi
+    else
+      # Use mise for Node.js
+      if [ ! -d node_modules ]; then
+        mise exec -- pnpm install --frozen-lockfile=false --silent
+      fi
     fi
 
     # Ensure pre-commit is available
@@ -194,8 +207,9 @@ validate: format
     fi
     echo "Validate complete."
 
-# Update pre-commit hook revisions to latest (no-op if not configured)
-update-pre-commit:
+# Upgrade pre-commit hooks to their latest versions
+# Updates .pre-commit-config.yaml with newest hook versions (pinned to commit hashes)
+upgrade-pre-commit-dependencies:
     #!/usr/bin/env bash
     set -euo pipefail
     if command -v pre-commit >/dev/null 2>&1 && [ -f .pre-commit-config.yaml ]; then
@@ -204,3 +218,110 @@ update-pre-commit:
     else
       echo "pre-commit not configured; nothing to update."
     fi
+
+# Alias for upgrade-pre-commit-dependencies (legacy name)
+alias update-pre-commit := upgrade-pre-commit-dependencies
+
+# Upgrade npm/pnpm dependencies
+# Updates package.json dependencies to their latest compatible versions
+upgrade-npm-dependencies:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    
+    # Configuration from cookiecutter (baked at generation time)
+    USE_SPACK="{{ cookiecutter._use_spack }}"
+
+    # Load machine-specific configuration if present (can override)
+    if [ -f ".project-config" ]; then
+      source ./.project-config
+    fi
+    
+    echo "==> Upgrading npm dependencies..."
+    
+    if [ "$USE_SPACK" = "true" ] || [ "$USE_SPACK" = "True" ]; then
+      # Activate Spack environment if available
+      if [ -f ".spack-activate.sh" ]; then
+        source ./.spack-activate.sh
+      fi
+      
+      if ! command -v pnpm >/dev/null 2>&1; then
+        echo "pnpm not found; run 'just setup' first" >&2
+        exit 1
+      fi
+      
+      pnpm update
+    else
+      # Use mise for pnpm
+      mise exec -- pnpm update
+    fi
+    
+    echo "==> npm dependencies upgraded successfully"
+
+# Upgrade mise-managed tools (Node.js, pnpm)
+# Updates tools to their latest versions as specified in mise.toml
+# Note: Only applicable when not using Spack mode
+upgrade-mise-dependencies:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    
+    # Configuration from cookiecutter (baked at generation time)
+    USE_SPACK="{{ cookiecutter._use_spack }}"
+
+    # Load machine-specific configuration if present (can override)
+    if [ -f ".project-config" ]; then
+      source ./.project-config
+    fi
+    
+    if [ "$USE_SPACK" = "true" ] || [ "$USE_SPACK" = "True" ]; then
+      echo "Using Spack mode; mise upgrade not applicable. Use upgrade-spack-dependencies instead."
+      exit 0
+    fi
+    
+    if ! command -v mise >/dev/null 2>&1; then
+      echo "mise not found; skipping mise upgrade" >&2
+      exit 0
+    fi
+    
+    if [ ! -f "mise.toml" ]; then
+      echo "No mise.toml found; skipping mise upgrade" >&2
+      exit 0
+    fi
+    
+    echo "==> Upgrading mise-managed tools..."
+    mise upgrade
+    echo "==> mise tools upgraded successfully"
+
+# Upgrade Spack environment dependencies
+# Re-concretizes and reinstalls the Spack environment to pick up updates within version constraints
+# Note: This does not change pinned versions in spack.yaml; edit that file to upgrade major versions
+# Note: Only applicable when using Spack mode
+upgrade-spack-dependencies:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    if [ ! -f "spack.yaml" ]; then
+      echo "No spack.yaml found; skipping Spack upgrade" >&2
+      exit 0
+    fi
+    
+    # Ensure Spack is available
+    if ! command -v spack >/dev/null 2>&1; then
+      if [ -f "./scripts/spack-ensure.sh" ]; then
+        bash ./scripts/spack-ensure.sh
+      else
+        echo "Spack not found and no bootstrap script available" >&2
+        exit 1
+      fi
+    fi
+    
+    echo "==> Re-concretizing Spack environment..."
+    spack -e . concretize --force
+    
+    echo "==> Installing updated Spack environment..."
+    spack -e . install
+    
+    echo "==> Spack dependencies upgraded successfully"
+
+# Upgrade all project dependencies
+# Runs all upgrade-*-dependencies recipes to update all dependency categories
+# Includes: mise tools (or Spack), npm packages, and pre-commit hooks
+upgrade-dependencies: upgrade-mise-dependencies upgrade-spack-dependencies upgrade-npm-dependencies upgrade-pre-commit-dependencies

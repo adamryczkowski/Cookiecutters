@@ -195,6 +195,39 @@ just valgrind
 Pre-commit policy:
 - A pre-push hook runs the sanitizer suite via `just asan-ubsan`.
 - `tsan`, `msan`, and `valgrind` hooks are available as manual pre-commit hooks and can be invoked explicitly.
+
+## Upgrading Dependencies
+
+The project provides recipes to upgrade various dependency categories. You can upgrade all dependencies at once or selectively upgrade specific categories.
+
+### Upgrade all dependencies
+
+To upgrade all project dependencies (Spack environment and pre-commit hooks):
+
+```bash
+just upgrade-dependencies
+```
+
+### Upgrade individual dependency categories
+
+#### Spack dependencies
+
+Re-concretizes and reinstalls the Spack environment to pick up updates within version constraints. This does not change pinned versions in `spack.yaml`; edit that file manually to upgrade major versions.
+
+```bash
+just upgrade-spack-dependencies
+```
+
+#### Pre-commit hooks
+
+Updates `.pre-commit-config.yaml` with the newest hook versions (pinned to commit hashes for reproducibility):
+
+```bash
+just upgrade-pre-commit-dependencies
+```
+
+> **Note:** Upgrading pre-commit hooks may introduce new linting rules that require code changes. Run `just validate` after upgrading to check for any issues.
+
 ## License
 
 MIT (see project root).
