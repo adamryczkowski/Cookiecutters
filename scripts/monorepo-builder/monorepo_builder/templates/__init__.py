@@ -5,5 +5,15 @@ from monorepo_builder.templates.discovery import (
     TemplateDiscovery,
     TemplateInfo,
 )
+from monorepo_builder.templates.generator import (
+    GenerationResult,
+    TemplateGenerator,
+)
 
-__all__ = ["TemplateCategory", "TemplateDiscovery", "TemplateInfo"]
+__all__ = [
+    "GenerationResult",
+    "TemplateCategory",
+    "TemplateDiscovery",
+    "TemplateGenerator",
+    "TemplateInfo",
+]
