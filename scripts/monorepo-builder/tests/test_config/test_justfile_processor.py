@@ -1,0 +1,377 @@
+"""Tests for Justfile processor."""
+
+from pathlib import Path
+
+import pytest
+
+from monorepo_builder.config.justfile_processor import JustfileProcessor
+from monorepo_builder.core.exceptions import InvalidConfigurationError
+from monorepo_builder.core.models import (
+    EnvironmentConfig,
+    MonorepoConfig,
+    SubprojectConfig,
+)
+
+
+class TestJustfileProcessorRead:
+    """Tests for JustfileProcessor.read method."""
+
+    def test_read_valid_justfile(self, tmp_path: Path) -> None:
+        """Test reading a valid justfile."""
+        justfile = tmp_path / "justfile"
+        justfile.write_text('set shell := ["bash", "-c"]\n\nhelp:\n    just --list\n')
+
+        processor = JustfileProcessor()
+        content = processor.read(justfile)
+
+        assert "set shell" in content
+        assert "help:" in content
+
+    def test_read_nonexistent_file(self, tmp_path: Path) -> None:
+        """Test reading a nonexistent file raises error."""
+        justfile = tmp_path / "justfile"
+
+        processor = JustfileProcessor()
+
+        with pytest.raises(InvalidConfigurationError) as exc_info:
+            processor.read(justfile)
+
+        assert "not found" in str(exc_info.value)
+
+
+class TestJustfileProcessorWrite:
+    """Tests for JustfileProcessor.write method."""
+
+    def test_write_creates_file(self, tmp_path: Path) -> None:
+        """Test writing creates a new file."""
+        justfile = tmp_path / "justfile"
+        content = "help:\n    just --list\n"
+
+        processor = JustfileProcessor()
+        processor.write(justfile, content)
+
+        assert justfile.exists()
+        assert justfile.read_text() == content
+
+    def test_write_creates_parent_directories(self, tmp_path: Path) -> None:
+        """Test writing creates parent directories if needed."""
+        justfile = tmp_path / "nested" / "dir" / "justfile"
+        content = "help:\n    just --list\n"
+
+        processor = JustfileProcessor()
+        processor.write(justfile, content)
+
+        assert justfile.exists()
+
+
+class TestJustfileProcessorGetModules:
+    """Tests for JustfileProcessor.get_modules method."""
+
+    def test_get_modules_simple(self) -> None:
+        """Test getting simple module declarations."""
+        content = """\
+set shell := ["bash", "-c"]
+
+mod lib-core
+mod app-main
+mod docs
+
+help:
+    just --list
+"""
+        processor = JustfileProcessor()
+        modules = processor.get_modules(content)
+
+        assert modules == ["lib-core", "app-main", "docs"]
+
+    def test_get_modules_with_paths(self) -> None:
+        """Test getting modules with explicit paths."""
+        content = """
+mod lib-core 'libs/core'
+mod app-main
+
+help:
+    just --list
+"""
+        processor = JustfileProcessor()
+        modules = processor.get_modules(content)
+
+        assert modules == ["lib-core", "app-main"]
+
+    def test_get_modules_empty(self) -> None:
+        """Test getting modules from file with no modules."""
+        content = """
+help:
+    just --list
+"""
+        processor = JustfileProcessor()
+        modules = processor.get_modules(content)
+
+        assert modules == []
+
+
+class TestJustfileProcessorGetImports:
+    """Tests for JustfileProcessor.get_imports method."""
+
+    def test_get_imports(self) -> None:
+        """Test getting import statements."""
+        content = """
+set shell := ["bash", "-c"]
+
+import 'scripts/common.just'
+import 'scripts/utils.just'
+
+help:
+    just --list
+"""
+        processor = JustfileProcessor()
+        imports = processor.get_imports(content)
+
+        assert imports == ["scripts/common.just", "scripts/utils.just"]
+
+    def test_get_imports_double_quotes(self) -> None:
+        """Test getting imports with double quotes."""
+        content = """
+import "scripts/common.just"
+
+help:
+    just --list
+"""
+        processor = JustfileProcessor()
+        imports = processor.get_imports(content)
+
+        assert imports == ["scripts/common.just"]
+
+    def test_get_imports_empty(self) -> None:
+        """Test getting imports from file with no imports."""
+        content = """
+help:
+    just --list
+"""
+        processor = JustfileProcessor()
+        imports = processor.get_imports(content)
+
+        assert imports == []
+
+
+class TestJustfileProcessorAddModule:
+    """Tests for JustfileProcessor.add_module method."""
+
+    def test_add_module_to_content(self) -> None:
+        """Test adding a module to content."""
+        content = """set shell := ["bash", "-c"]
+
+mod existing
+
+help:
+    just --list
+"""
+        processor = JustfileProcessor()
+        result = processor.add_module_to_content(content, "new-module")
+
+        assert "mod new-module" in result
+        assert "mod existing" in result
+
+    def test_add_module_with_path(self) -> None:
+        """Test adding a module with explicit path."""
+        content = """set shell := ["bash", "-c"]
+
+help:
+    just --list
+"""
+        processor = JustfileProcessor()
+        result = processor.add_module_to_content(content, "my-module", "path/to/module")
+
+        assert "mod my-module 'path/to/module'" in result
+
+    def test_add_module_idempotent(self) -> None:
+        """Test adding an existing module is idempotent."""
+        content = """set shell := ["bash", "-c"]
+
+mod existing
+
+help:
+    just --list
+"""
+        processor = JustfileProcessor()
+        result = processor.add_module_to_content(content, "existing")
+
+        # Should only have one occurrence
+        assert result.count("mod existing") == 1
+
+    def test_add_module_to_file(self, tmp_path: Path) -> None:
+        """Test adding a module to a file."""
+        justfile = tmp_path / "justfile"
+        justfile.write_text('set shell := ["bash", "-c"]\n\nhelp:\n    just --list\n')
+
+        processor = JustfileProcessor()
+        processor.add_module(justfile, "new-module")
+
+        content = justfile.read_text()
+        assert "mod new-module" in content
+
+
+class TestJustfileProcessorRemoveModule:
+    """Tests for JustfileProcessor.remove_module method."""
+
+    def test_remove_module_from_content(self) -> None:
+        """Test removing a module from content."""
+        content = """\
+set shell := ["bash", "-c"]
+
+mod to-remove
+mod keep-this
+
+help:
+    just --list
+"""
+        processor = JustfileProcessor()
+        result = processor.remove_module_from_content(content, "to-remove")
+
+        assert "mod to-remove" not in result
+        assert "mod keep-this" in result
+
+    def test_remove_module_from_file(self, tmp_path: Path) -> None:
+        """Test removing a module from a file."""
+        justfile = tmp_path / "justfile"
+        justfile.write_text("mod to-remove\nmod keep-this\n\nhelp:\n    just --list\n")
+
+        processor = JustfileProcessor()
+        processor.remove_module(justfile, "to-remove")
+
+        content = justfile.read_text()
+        assert "mod to-remove" not in content
+        assert "mod keep-this" in content
+
+
+class TestJustfileProcessorAddImport:
+    """Tests for JustfileProcessor.add_import method."""
+
+    def test_add_import_to_content(self) -> None:
+        """Test adding an import to content."""
+        content = """set shell := ["bash", "-c"]
+
+import 'existing.just'
+
+help:
+    just --list
+"""
+        processor = JustfileProcessor()
+        result = processor.add_import_to_content(content, "new.just")
+
+        assert "import 'new.just'" in result
+        assert "import 'existing.just'" in result
+
+    def test_add_import_idempotent(self) -> None:
+        """Test adding an existing import is idempotent."""
+        content = """set shell := ["bash", "-c"]
+
+import 'existing.just'
+
+help:
+    just --list
+"""
+        processor = JustfileProcessor()
+        result = processor.add_import_to_content(content, "existing.just")
+
+        # Should only have one occurrence
+        assert result.count("import 'existing.just'") == 1
+
+    def test_add_import_to_file(self, tmp_path: Path) -> None:
+        """Test adding an import to a file."""
+        justfile = tmp_path / "justfile"
+        justfile.write_text('set shell := ["bash", "-c"]\n\nhelp:\n    just --list\n')
+
+        processor = JustfileProcessor()
+        processor.add_import(justfile, "scripts/common.just")
+
+        content = justfile.read_text()
+        assert "import 'scripts/common.just'" in content
+
+
+class TestJustfileProcessorRemoveImport:
+    """Tests for JustfileProcessor.remove_import method."""
+
+    def test_remove_import_from_content(self) -> None:
+        """Test removing an import from content."""
+        content = """set shell := ["bash", "-c"]
+
+import 'to-remove.just'
+import 'keep-this.just'
+
+help:
+    just --list
+"""
+        processor = JustfileProcessor()
+        result = processor.remove_import_from_content(content, "to-remove.just")
+
+        assert "import 'to-remove.just'" not in result
+        assert "import 'keep-this.just'" in result
+
+
+class TestJustfileProcessorGenerateRootJustfile:
+    """Tests for JustfileProcessor.generate_root_justfile method."""
+
+    def test_generate_root_justfile(self) -> None:
+        """Test generating a root justfile."""
+        config = MonorepoConfig(
+            name="my-monorepo",
+            path=Path("/tmp/my-monorepo"),
+            subprojects=[
+                SubprojectConfig(
+                    name="lib-core",
+                    template="simple-python-1",
+                    path=Path("lib-core"),
+                ),
+                SubprojectConfig(
+                    name="app-main",
+                    template="mcp-server-python",
+                    path=Path("app-main"),
+                    dependencies=["lib-core"],
+                ),
+            ],
+            environment=EnvironmentConfig(),
+        )
+
+        processor = JustfileProcessor()
+        result = processor.generate_root_justfile(config)
+
+        # Check for expected content
+        assert 'set shell := ["bash", "-euo", "pipefail", "-c"]' in result
+        assert "import 'scripts/common.just'" in result
+        assert "mod lib-core" in result
+        assert "mod app-main" in result
+        assert "setup:" in result
+        assert "test:" in result
+        assert "validate:" in result
+        assert "clean:" in result
+        assert "_get-ordered-projects:" in result
+
+    def test_generate_root_justfile_empty_subprojects(self) -> None:
+        """Test generating root justfile with no subprojects."""
+        config = MonorepoConfig(
+            name="empty-monorepo",
+            path=Path("/tmp/empty-monorepo"),
+            subprojects=[],
+            environment=EnvironmentConfig(),
+        )
+
+        processor = JustfileProcessor()
+        result = processor.generate_root_justfile(config)
+
+        # Should still have basic structure
+        assert "set shell" in result
+        assert "setup:" in result
+
+
+class TestJustfileProcessorGenerateCommonJust:
+    """Tests for JustfileProcessor.generate_common_just method."""
+
+    def test_generate_common_just(self) -> None:
+        """Test generating common.just file."""
+        processor = JustfileProcessor()
+        result = processor.generate_common_just()
+
+        # Check for expected content
+        assert "command-exists" in result
+        assert "section-header" in result
