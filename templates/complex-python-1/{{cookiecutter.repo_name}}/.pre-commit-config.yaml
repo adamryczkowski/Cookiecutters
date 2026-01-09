@@ -123,3 +123,21 @@ repos:
         entry: python -c "import configparser, sys; [configparser.ConfigParser().read(f) for f in sys.argv[1:]]"
         language: python
         types: [ini]
+
+      # Pyright type checking for library subproject
+      - id: pyright-lib
+        name: Pyright ({{cookiecutter.project_lib_name}})
+        entry: bash -c 'cd {{cookiecutter.project_lib_name}} && poetry run pyright .'
+        language: system
+        files: ^{{cookiecutter.project_lib_name}}/
+        types: [python]
+        pass_filenames: false
+
+      # Pyright type checking for app subproject
+      - id: pyright-app
+        name: Pyright ({{cookiecutter.project_app_name}})
+        entry: bash -c 'cd {{cookiecutter.project_app_name}} && poetry run pyright .'
+        language: system
+        files: ^{{cookiecutter.project_app_name}}/
+        types: [python]
+        pass_filenames: false

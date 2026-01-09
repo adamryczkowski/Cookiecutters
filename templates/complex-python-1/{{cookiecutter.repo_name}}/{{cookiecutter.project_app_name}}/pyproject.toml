@@ -13,6 +13,9 @@ python = "^{{cookiecutter._python_version}}"
 pytest = "^8.3.5"
 coverage = "^7.9.2"
 
+[tool.poetry.group.dev.dependencies]
+pyright = "^1.1.405"
+
 [build-system]
 requires = ["poetry-core>=2.0.0,<3.0.0"]
 build-backend = "poetry.core.masonry.api"
