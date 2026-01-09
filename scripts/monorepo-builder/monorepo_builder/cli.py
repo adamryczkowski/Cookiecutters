@@ -3,6 +3,7 @@
 from pathlib import Path
 from typing import Annotated, Optional
 
+import questionary
 import typer
 from rich.console import Console
 from rich.table import Table
@@ -13,8 +14,11 @@ from monorepo_builder.core.exceptions import (
     GenerationError,
     InvalidConfigurationError,
     MonorepoBuilderError,
+    MonorepoNotFoundError,
+    SubprojectExistsError,
 )
-from monorepo_builder.core.models import MonorepoConfig
+from monorepo_builder.core.models import MonorepoConfig, SubprojectConfig
+from monorepo_builder.metadata.reader import MetadataReader
 from monorepo_builder.prompts import (
     DependencyPrompter,
     MonorepoPrompter,
@@ -374,6 +378,288 @@ def list_templates(
                     else:
                         default_display = str(var_default)
                     console.print(f"    • {var_name}: {default_display}")
+
+
+@app.command()
+def add(
+    monorepo_dir: Annotated[
+        Optional[Path],
+        typer.Argument(
+            help="Path to the existing monorepo directory (defaults to current directory).",
+        ),
+    ] = None,
+    templates_dir: Annotated[
+        Optional[Path],
+        typer.Option(
+            "--templates-dir",
+            "-t",
+            help="Path to templates directory (auto-detected if not specified).",
+        ),
+    ] = None,
+) -> None:
+    """Add a new subproject to an existing monorepo.
+
+    This command detects an existing monorepo and guides you through adding
+    a new subproject from a cookiecutter template.
+    """
+    console.print("[bold blue]Monorepo Builder - Add Subproject[/bold blue]")
+    console.print()
+
+    try:
+        # Determine monorepo path
+        monorepo_path = monorepo_dir or Path.cwd()
+        monorepo_path = monorepo_path.resolve()
+
+        # Initialize builder and check if it's a valid monorepo
+        try:
+            discovery = TemplateDiscovery(templates_dir)
+        except FileNotFoundError as e:
+            console.print(f"[red]Error:[/red] {e}")
+            raise typer.Exit(1) from e
+
+        builder = MonorepoBuilder(
+            console=console,
+            templates_dir=templates_dir,
+            discovery=discovery,
+        )
+
+        # Check if the directory is a valid monorepo
+        if not builder.is_monorepo(monorepo_path):
+            console.print(
+                f"[red]Error:[/red] '{monorepo_path}' is not a valid monorepo."
+            )
+            console.print(
+                "[dim]A valid monorepo must contain a .monorepo.yaml file.[/dim]"
+            )
+            console.print()
+            console.print(
+                "To create a new monorepo, use: [bold]monorepo-builder create[/bold]"
+            )
+            raise typer.Exit(1)
+
+        # Read existing metadata
+        metadata_reader = MetadataReader()
+        try:
+            metadata = metadata_reader.read(monorepo_path)
+        except MonorepoNotFoundError:
+            console.print(
+                f"[red]Error:[/red] Could not read monorepo metadata from '{monorepo_path}'."
+            )
+            raise typer.Exit(1) from None
+
+        # Display existing monorepo info
+        console.print(f"Monorepo: [bold]{metadata.name}[/bold]")
+        console.print(f"Path: {monorepo_path}")
+        console.print()
+
+        # Display existing subprojects
+        existing_projects = list(metadata.projects.keys())
+        if existing_projects:
+            console.print("[bold]Existing subprojects:[/bold]")
+            for proj_name in existing_projects:
+                proj = metadata.projects[proj_name]
+                console.print(f"  • [green]{proj_name}[/green] ({proj.template})")
+            console.print()
+        else:
+            console.print("[dim]No existing subprojects.[/dim]")
+            console.print()
+
+        # Discover available templates
+        available_templates = discovery.discover_templates()
+
+        if not available_templates:
+            console.print("[red]Error:[/red] No templates found.")
+            raise typer.Exit(1)
+
+        # Initialize prompter with existing names
+        subproject_prompter = SubprojectPrompter(
+            console=console,
+            existing_names=set(existing_projects),
+        )
+
+        # Prompt for new subproject configuration
+        console.print("[bold]Configure new subproject:[/bold]")
+        new_subproject = subproject_prompter.prompt_subproject_config(
+            available_templates=available_templates,
+            monorepo_path=monorepo_path,
+        )
+
+        # Prompt for dependencies on existing projects
+        if existing_projects:
+            console.print()
+            wants_deps = questionary.confirm(
+                f"Does '{new_subproject.name}' depend on any existing subprojects?",
+                default=False,
+            ).ask()
+
+            if wants_deps is None:
+                raise KeyboardInterrupt("User cancelled the prompt")
+
+            if wants_deps:
+                selected_deps = questionary.checkbox(
+                    f"Select dependencies for {new_subproject.name}:",
+                    choices=sorted(existing_projects),
+                    instruction="(use space to select, enter to confirm)",
+                ).ask()
+
+                if selected_deps is None:
+                    raise KeyboardInterrupt("User cancelled the prompt")
+
+                if selected_deps:
+                    # Create new config with dependencies
+                    new_subproject = SubprojectConfig(
+                        name=new_subproject.name,
+                        template=new_subproject.template,
+                        path=new_subproject.path,
+                        dependencies=selected_deps,
+                        template_context=new_subproject.template_context,
+                    )
+
+        # Display summary
+        console.print()
+        console.print("[bold]New subproject configuration:[/bold]")
+        console.print(f"  Name: [green]{new_subproject.name}[/green]")
+        console.print(f"  Template: {new_subproject.template}")
+        console.print(f"  Path: {new_subproject.path}")
+        if new_subproject.dependencies:
+            deps_str = ", ".join(new_subproject.dependencies)
+            console.print(f"  Dependencies: {deps_str}")
+        console.print()
+
+        # Confirm
+        confirm = questionary.confirm(
+            "Add this subproject to the monorepo?",
+            default=True,
+        ).ask()
+
+        if confirm is None:
+            raise KeyboardInterrupt("User cancelled the prompt")
+
+        if not confirm:
+            console.print("[yellow]Operation cancelled.[/yellow]")
+            raise typer.Exit(0)
+
+        # Add the subproject
+        console.print()
+        console.print("[dim]Adding subproject...[/dim]")
+
+        try:
+            result = builder.add_subproject(
+                monorepo_path=monorepo_path,
+                subproject=new_subproject,
+            )
+
+            if result.success:
+                console.print()
+                console.print(
+                    f"[bold green]✓ Subproject '{new_subproject.name}' added successfully![/bold green]"
+                )
+                console.print()
+                console.print(
+                    f"Location: [bold]{monorepo_path / new_subproject.path}[/bold]"
+                )
+                console.print()
+                console.print("[dim]Next steps:[/dim]")
+                console.print(f"  cd {monorepo_path}")
+                console.print(f"  just {new_subproject.name}::setup")
+            else:
+                console.print()
+                console.print("[bold red]✗ Failed to add subproject[/bold red]")
+                for error in result.errors:
+                    console.print(f"  [red]• {error}[/red]")
+                raise typer.Exit(1)
+
+        except SubprojectExistsError as e:
+            console.print()
+            console.print(
+                f"[bold red]Error:[/bold red] Subproject '{e.name}' "
+                f"already exists at '{e.path}'."
+            )
+            raise typer.Exit(1) from e
+
+        except GenerationError as e:
+            console.print()
+            console.print(f"[bold red]Generation error:[/bold red] {e.message}")
+            raise typer.Exit(1) from e
+
+        except MonorepoBuilderError as e:
+            console.print()
+            console.print(f"[bold red]Error:[/bold red] {e.message}")
+            raise typer.Exit(1) from e
+
+    except KeyboardInterrupt:
+        console.print()
+        console.print("[yellow]Operation cancelled by user.[/yellow]")
+        raise typer.Exit(130) from None
+
+
+@app.command()
+def info(
+    monorepo_dir: Annotated[
+        Optional[Path],
+        typer.Argument(
+            help="Path to the monorepo directory (defaults to current directory).",
+        ),
+    ] = None,
+) -> None:
+    """Display information about an existing monorepo.
+
+    Shows the monorepo configuration, subprojects, and their dependencies.
+    """
+    # Determine monorepo path
+    monorepo_path = monorepo_dir or Path.cwd()
+    monorepo_path = monorepo_path.resolve()
+
+    # Read metadata
+    metadata_reader = MetadataReader()
+
+    try:
+        metadata = metadata_reader.read(monorepo_path)
+    except MonorepoNotFoundError:
+        console.print(f"[red]Error:[/red] '{monorepo_path}' is not a valid monorepo.")
+        console.print("[dim]A valid monorepo must contain a .monorepo.yaml file.[/dim]")
+        raise typer.Exit(1) from None
+    except InvalidConfigurationError as e:
+        console.print(f"[red]Error:[/red] Invalid monorepo configuration: {e.message}")
+        raise typer.Exit(1) from e
+
+    # Display monorepo info
+    console.print("[bold blue]Monorepo Information[/bold blue]")
+    console.print()
+    console.print(f"[bold]Name:[/bold] {metadata.name}")
+    console.print(f"[bold]Path:[/bold] {monorepo_path}")
+    console.print(f"[bold]Version:[/bold] {metadata.version}")
+    console.print(f"[bold]Created with:[/bold] {metadata.created_with}")
+    console.print(f"[bold]Created at:[/bold] {metadata.created_at.isoformat()}")
+    console.print()
+
+    # Display environment settings
+    console.print("[bold]Environment:[/bold]")
+    console.print(f"  Python version: {metadata.environment.python_version}")
+    console.print(f"  Use Spack: {metadata.environment.use_spack}")
+    console.print(f"  Use mise: {metadata.environment.use_mise}")
+    console.print()
+
+    # Display subprojects
+    if metadata.projects:
+        console.print("[bold]Subprojects:[/bold]")
+
+        # Create a table for subprojects
+        table = Table(show_header=True, header_style="bold")
+        table.add_column("Name", style="green")
+        table.add_column("Template", style="cyan")
+        table.add_column("Path", style="dim")
+        table.add_column("Dependencies")
+
+        for name, project in metadata.projects.items():
+            deps = ", ".join(project.dependencies) if project.dependencies else "-"
+            table.add_row(name, project.template, project.path, deps)
+
+        console.print(table)
+        console.print()
+        console.print(f"[dim]Total: {len(metadata.projects)} subprojects[/dim]")
+    else:
+        console.print("[dim]No subprojects configured.[/dim]")
 
 
 if __name__ == "__main__":

@@ -612,3 +612,178 @@ class TestMonorepoBuilderAddSubproject:
 
         with pytest.raises(SubprojectExistsError):
             mock_builder.add_subproject(monorepo_path, subproject)
+
+    def test_add_subproject_success(self, mock_builder: Any, tmp_path: Path) -> None:
+        """Test successful addition of a new subproject."""
+        # Create monorepo with metadata
+        monorepo_path = tmp_path / "my-monorepo"
+        monorepo_path.mkdir()
+        (monorepo_path / MONOREPO_METADATA_FILENAME).write_text("version: '1.0'")
+
+        # Mock metadata reader to return existing project
+        from monorepo_builder.metadata.schema import (
+            EnvironmentMetadata,
+            MonorepoMetadata,
+            ProjectMetadata,
+        )
+
+        mock_builder.metadata_reader.read.return_value = MonorepoMetadata(
+            name="my-monorepo",
+            projects={
+                "existing-lib": ProjectMetadata(
+                    template="simple-python-1",
+                    path="existing-lib",
+                )
+            },
+            environment=EnvironmentMetadata(),
+        )
+
+        subproject = SubprojectConfig(
+            name="new-lib",
+            template="simple-python-1",
+            path=Path("new-lib"),
+        )
+
+        result = mock_builder.add_subproject(monorepo_path, subproject)
+
+        assert result.success is True
+        assert result.monorepo_path == monorepo_path
+        assert "new-lib" in result.subproject_results
+
+    def test_add_subproject_with_dependencies(
+        self, mock_builder: Any, tmp_path: Path
+    ) -> None:
+        """Test adding a subproject with dependencies on existing projects."""
+        # Create monorepo with metadata
+        monorepo_path = tmp_path / "my-monorepo"
+        monorepo_path.mkdir()
+        (monorepo_path / MONOREPO_METADATA_FILENAME).write_text("version: '1.0'")
+
+        # Mock metadata reader to return existing project
+        from monorepo_builder.metadata.schema import (
+            EnvironmentMetadata,
+            MonorepoMetadata,
+            ProjectMetadata,
+        )
+
+        mock_builder.metadata_reader.read.return_value = MonorepoMetadata(
+            name="my-monorepo",
+            projects={
+                "lib-core": ProjectMetadata(
+                    template="simple-python-1",
+                    path="lib-core",
+                )
+            },
+            environment=EnvironmentMetadata(),
+        )
+
+        subproject = SubprojectConfig(
+            name="app-main",
+            template="simple-python-1",
+            path=Path("app-main"),
+            dependencies=["lib-core"],
+        )
+
+        result = mock_builder.add_subproject(monorepo_path, subproject)
+
+        assert result.success is True
+        assert "app-main" in result.subproject_results
+        # Verify that root file generator was called to update root files
+        mock_builder.root_file_generator.add_subproject_to_root.assert_called_once()
+
+    def test_add_subproject_calls_adapter(
+        self, mock_builder: Any, tmp_path: Path
+    ) -> None:
+        """Test that add_subproject calls the adapter for the new subproject."""
+        # Create monorepo with metadata
+        monorepo_path = tmp_path / "my-monorepo"
+        monorepo_path.mkdir()
+        (monorepo_path / MONOREPO_METADATA_FILENAME).write_text("version: '1.0'")
+
+        from monorepo_builder.metadata.schema import (
+            EnvironmentMetadata,
+            MonorepoMetadata,
+        )
+
+        mock_builder.metadata_reader.read.return_value = MonorepoMetadata(
+            name="my-monorepo",
+            projects={},
+            environment=EnvironmentMetadata(),
+        )
+
+        subproject = SubprojectConfig(
+            name="new-lib",
+            template="simple-python-1",
+            path=Path("new-lib"),
+        )
+
+        mock_builder.add_subproject(monorepo_path, subproject)
+
+        # Verify adapter was called
+        mock_builder.adapter_registry.adapt_subproject.assert_called_once()
+
+    def test_add_subproject_path_already_exists(
+        self, mock_builder: Any, tmp_path: Path
+    ) -> None:
+        """Test error when subproject path already exists on disk."""
+        # Create monorepo with metadata
+        monorepo_path = tmp_path / "my-monorepo"
+        monorepo_path.mkdir()
+        (monorepo_path / MONOREPO_METADATA_FILENAME).write_text("version: '1.0'")
+
+        # Create the subproject directory
+        (monorepo_path / "new-lib").mkdir()
+
+        from monorepo_builder.metadata.schema import (
+            EnvironmentMetadata,
+            MonorepoMetadata,
+        )
+
+        mock_builder.metadata_reader.read.return_value = MonorepoMetadata(
+            name="my-monorepo",
+            projects={},
+            environment=EnvironmentMetadata(),
+        )
+
+        subproject = SubprojectConfig(
+            name="new-lib",
+            template="simple-python-1",
+            path=Path("new-lib"),
+        )
+
+        with pytest.raises(SubprojectExistsError):
+            mock_builder.add_subproject(monorepo_path, subproject)
+
+    def test_add_subproject_with_overwrite(
+        self, mock_builder: Any, tmp_path: Path
+    ) -> None:
+        """Test adding a subproject with overwrite=True when path exists."""
+        # Create monorepo with metadata
+        monorepo_path = tmp_path / "my-monorepo"
+        monorepo_path.mkdir()
+        (monorepo_path / MONOREPO_METADATA_FILENAME).write_text("version: '1.0'")
+
+        # Create the subproject directory
+        (monorepo_path / "new-lib").mkdir()
+
+        from monorepo_builder.metadata.schema import (
+            EnvironmentMetadata,
+            MonorepoMetadata,
+        )
+
+        mock_builder.metadata_reader.read.return_value = MonorepoMetadata(
+            name="my-monorepo",
+            projects={},
+            environment=EnvironmentMetadata(),
+        )
+
+        subproject = SubprojectConfig(
+            name="new-lib",
+            template="simple-python-1",
+            path=Path("new-lib"),
+        )
+
+        # Should succeed with overwrite=True
+        result = mock_builder.add_subproject(monorepo_path, subproject, overwrite=True)
+
+        assert result.success is True
