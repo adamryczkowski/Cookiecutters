@@ -8,8 +8,18 @@ from rich.console import Console
 from rich.table import Table
 
 from monorepo_builder import __version__
+from monorepo_builder.core.builder import MonorepoBuilder
+from monorepo_builder.core.exceptions import (
+    GenerationError,
+    InvalidConfigurationError,
+    MonorepoBuilderError,
+)
 from monorepo_builder.core.models import MonorepoConfig
-from monorepo_builder.prompts import MonorepoPrompter, SubprojectPrompter
+from monorepo_builder.prompts import (
+    DependencyPrompter,
+    MonorepoPrompter,
+    SubprojectPrompter,
+)
 from monorepo_builder.templates import TemplateCategory, TemplateDiscovery
 
 app = typer.Typer(
@@ -112,6 +122,11 @@ def create(
             min_subprojects=1,
         )
 
+        # Prompt for dependencies if there are multiple subprojects
+        if len(subprojects) > 1:
+            dependency_prompter = DependencyPrompter(console=console)
+            subprojects = dependency_prompter.prompt_and_update_subprojects(subprojects)
+
         # Display summary
         subproject_prompter.display_subprojects_summary(subprojects)
 
@@ -139,17 +154,67 @@ def create(
         console.print(f"Subprojects: {len(config.subprojects)}")
         console.print()
 
-        # TODO: Implement template generation (Milestone 5)
-        console.print(
-            "[yellow]Note:[/yellow] Template generation is not yet implemented."
+        # Create the monorepo using the builder
+        builder = MonorepoBuilder(
+            console=console,
+            templates_dir=templates_dir,
+            discovery=discovery,
         )
-        console.print("This will be added in Milestone 5.")
-        console.print()
-        console.print("Planned next steps:")
-        console.print("  • Generate subprojects from templates")
-        console.print("  • Create root justfile with modules")
-        console.print("  • Generate .monorepo.yaml metadata")
-        console.print("  • Set up root pre-commit configuration")
+
+        try:
+            result = builder.create_monorepo(config, show_progress=True)
+
+            if result.success:
+                console.print()
+                console.print(
+                    "[bold green]✓ Monorepo created successfully![/bold green]"
+                )
+                console.print()
+                console.print(f"Location: [bold]{result.monorepo_path}[/bold]")
+                console.print()
+                console.print("[bold]Generated files:[/bold]")
+                if result.generated_files:
+                    console.print(f"  • {result.generated_files.justfile.name}")
+                    console.print(
+                        f"  • {result.generated_files.pre_commit_config.name}"
+                    )
+                    console.print(f"  • {result.generated_files.gitignore.name}")
+                    console.print(f"  • {result.generated_files.editorconfig.name}")
+                    console.print(f"  • {result.generated_files.monorepo_yaml.name}")
+                    console.print(f"  • {result.generated_files.readme.name}")
+                console.print()
+                console.print("[bold]Subprojects:[/bold]")
+                for name, gen_result in result.subproject_results.items():
+                    if gen_result.success:
+                        console.print(f"  • [green]{name}[/green] ✓")
+                    else:
+                        console.print(f"  • [red]{name}[/red] ✗ {gen_result.error}")
+                console.print()
+                console.print("[dim]Next steps:[/dim]")
+                console.print(f"  cd {result.monorepo_path}")
+                console.print("  git init")
+                console.print("  just setup")
+            else:
+                console.print()
+                console.print("[bold red]✗ Monorepo creation failed[/bold red]")
+                for error in result.errors:
+                    console.print(f"  [red]• {error}[/red]")
+                raise typer.Exit(1)
+
+        except InvalidConfigurationError as e:
+            console.print()
+            console.print(f"[bold red]Configuration error:[/bold red] {e.message}")
+            raise typer.Exit(1) from e
+
+        except GenerationError as e:
+            console.print()
+            console.print(f"[bold red]Generation error:[/bold red] {e.message}")
+            raise typer.Exit(1) from e
+
+        except MonorepoBuilderError as e:
+            console.print()
+            console.print(f"[bold red]Error:[/bold red] {e.message}")
+            raise typer.Exit(1) from e
 
     except KeyboardInterrupt:
         console.print()
