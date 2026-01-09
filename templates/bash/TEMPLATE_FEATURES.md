@@ -10,7 +10,7 @@ This document enumerates all improvements this template brings over a single Bas
 - bats-core unit testing framework integration with example tests.
 - ShellCheck static analysis for shell script linting.
 - shfmt formatting for consistent code style.
-- Pre-commit hooks for automated quality checks (shellcheck, shfmt, secrets scanning).
+- Prek hooks for automated quality checks (shellcheck, shfmt, secrets scanning).
 - Justfile with reproducible, idempotent tasks: setup, test, lint, format, validate, clean.
 - Common library with logging, utility functions, and version comparison helpers.
 - Post-generation hook bootstrapping git and writing a Next steps log.
@@ -39,13 +39,13 @@ This document enumerates all improvements this template brings over a single Bas
 
 - Reproducible developer workflow
   - [justfile](templates/bash/{{cookiecutter.project_slug}}/justfile) commands wrap common flows:
-    - setup: install pre-commit hooks and check for required tools.
+    - setup: install prek hooks and check for required tools.
     - test: run bats tests.
     - lint: run shellcheck on all scripts.
     - format: format scripts with shfmt.
     - format-check: verify formatting without modifying files.
-    - validate: run all pre-commit hooks.
-    - update-pre-commit: update hook versions.
+    - validate: run all prek hooks.
+    - update-prek: update hook versions.
     - clean: remove artifacts and caches.
   - Strict bash flags (set -euo pipefail) for safety in all scripts.
 
@@ -79,9 +79,9 @@ This document enumerates all improvements this template brings over a single Bas
   - [scripts/test-package.sh](templates/bash/{{cookiecutter.project_slug}}/scripts/test-package.sh): Package verification script.
 
 - Automation tasks
-  - [justfile](templates/bash/{{cookiecutter.project_slug}}/justfile): setup, test, lint, format, format-check, validate, update-pre-commit, clean.
+  - [justfile](templates/bash/{{cookiecutter.project_slug}}/justfile): setup, test, lint, format, format-check, validate, update-prek, clean.
 
-- Pre-commit automation
+- Prek automation
   - [.pre-commit-config.yaml](templates/bash/{{cookiecutter.project_slug}}/.pre-commit-config.yaml): curated hooks
     - pre-commit-hooks repo: end-of-file-fixer, trailing-whitespace, check-executables-have-shebangs, check-shebang-scripts-are-executable, etc.
     - ripsecrets: secret scanning.
@@ -110,7 +110,7 @@ This document enumerates all improvements this template brings over a single Bas
   - Run: just lint
 - Format all scripts
   - Run: just format
-- Run all quality hooks on all files
+- Run all prek hooks on all files
   - Run: just validate
 - Clean artifacts and caches
   - Run: just clean

@@ -54,12 +54,12 @@ just check   # lint + build
 
 The justfile recipes call these scripts to keep commands maintainable and consistent.
 
-## Pre-commit integration (optional)
+## Prek integration (optional)
 
-If you enable pre-commit (initialize_precommit = "y" during generation) and initialize a Git repository, you can install hooks:
+If you enable prek (initialize_precommit = "y" during generation) and initialize a Git repository, you can install hooks:
 
 ```bash
-pre-commit install --install-hooks
+prek install --install-hooks
 just validate
 ```
 

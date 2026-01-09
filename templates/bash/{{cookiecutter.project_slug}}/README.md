@@ -19,7 +19,7 @@
 │   └── main.bats           # Main test file
 ├── scripts/                # Development/build scripts
 │   └── test-package.sh     # Package testing script
-├── .pre-commit-config.yaml # Pre-commit hooks configuration
+├── .pre-commit-config.yaml # Prek hooks configuration
 ├── justfile                # Task runner recipes
 └── README.md               # This file
 ```
@@ -30,7 +30,7 @@
 - **bats-core** - Bash Automated Testing System
 - **shellcheck** - Static analysis tool for shell scripts
 - **shfmt** - Shell script formatter
-- **pre-commit** - Git hooks framework
+- **prek** - Git hooks framework (fast Rust-based pre-commit reimplementation)
 
 ### Installing Dependencies
 
@@ -53,7 +53,7 @@ brew install shellcheck bats-core shfmt
 ## Quick Start
 
 ```bash
-# Setup development environment (installs pre-commit hooks)
+# Setup development environment (installs prek hooks)
 just setup
 
 # Run tests
@@ -65,7 +65,7 @@ just lint
 # Format shell scripts
 just format
 
-# Run all pre-commit hooks
+# Run all prek hooks
 just validate
 ```
 
@@ -104,9 +104,9 @@ just format
 just format-check
 ```
 
-### Pre-commit Hooks
+### Prek Hooks
 
-This project uses pre-commit hooks to ensure code quality:
+This project uses prek hooks to ensure code quality:
 
 ```bash
 # Install hooks
@@ -132,16 +132,16 @@ just upgrade-dependencies
 
 ### Upgrade individual dependency categories
 
-#### Pre-commit hooks
+#### Prek hooks
 
 Updates `.pre-commit-config.yaml` with the newest hook versions
 (pinned to commit hashes for reproducibility):
 
 ```bash
-just upgrade-pre-commit-dependencies
+just upgrade-prek-dependencies
 ```
 
-> **Note:** Upgrading pre-commit hooks may introduce new linting rules
+> **Note:** Upgrading prek hooks may introduce new linting rules
 > that require code changes. Run `just validate` after upgrading to
 > check for any issues.
 

@@ -14,7 +14,7 @@ help:
 # Public recipes
 # ---------------------------------------
 
-# Setup dev environment: install bats-core and pre-commit hooks
+# Setup dev environment: install bats-core and prek hooks
 setup: ensure-tools install-hooks
     @echo "Setup complete. Run 'just test' to run tests."
 
@@ -72,7 +72,7 @@ format: install-hooks
       local extra_args="${2:-}"
       echo "Running $hook_id..."
       local output
-      output=$(pre-commit run "$hook_id" --all-files $extra_args 2>&1) || true
+      output=$(prek run "$hook_id" --all-files $extra_args 2>&1) || true
       # Check if hook exists
       if echo "$output" | grep -q "No hook with id"; then
         return 0
@@ -123,34 +123,34 @@ format-check:
     fi
     echo "All ${#files[@]} file(s) are properly formatted."
 
-# Run all pre-commit hooks on all files (runs format first)
+# Run all prek hooks on all files (runs format first)
 # Fails with non-zero exit code if any hook fails.
 validate: format
     #!/usr/bin/env bash
     set -euo pipefail
     export PATH="${HOME}/.local/bin:${PATH}"
-    echo "==> Running all pre-commit hooks"
-    pre-commit run --all-files
+    echo "==> Running all prek hooks"
+    prek run --all-files
 
-# Upgrade pre-commit hooks to their latest versions
+# Upgrade prek hooks to their latest versions
 # Updates .pre-commit-config.yaml with newest hook versions
-upgrade-pre-commit-dependencies:
+upgrade-prek-dependencies:
     #!/usr/bin/env bash
     set -euo pipefail
     export PATH="${HOME}/.local/bin:${PATH}"
-    if command -v pre-commit >/dev/null 2>&1; then
-      pre-commit autoupdate
+    if command -v prek >/dev/null 2>&1; then
+      prek auto-update
     else
-      echo "pre-commit not found; run 'just setup' first" >&2
+      echo "prek not found; run 'just setup' first" >&2
       exit 1
     fi
 
-# Alias for upgrade-pre-commit-dependencies (legacy name)
-alias update-pre-commit := upgrade-pre-commit-dependencies
+# Alias for upgrade-prek-dependencies (legacy name)
+alias update-prek := upgrade-prek-dependencies
 
 # Upgrade all project dependencies
 # Runs all upgrade-*-dependencies recipes to update all dependency categories
-upgrade-dependencies: upgrade-pre-commit-dependencies
+upgrade-dependencies: upgrade-prek-dependencies
 
 # Clean build artifacts and caches
 clean:
@@ -173,8 +173,8 @@ ensure-tools:
       echo "pipx not found. Install with your OS package manager." >&2
       exit 1
     fi
-    # Ensure pre-commit is installed
-    command -v pre-commit >/dev/null 2>&1 || pipx install pre-commit
+    # Ensure prek is installed
+    command -v prek >/dev/null 2>&1 || pipx install prek
     # Check for shellcheck
     if ! command -v shellcheck >/dev/null 2>&1; then
       echo "Warning: shellcheck not found. Install via your package manager (e.g., apt install shellcheck)." >&2
@@ -210,8 +210,8 @@ install-hooks: ensure-tools
     #!/usr/bin/env bash
     set -euo pipefail
     if [ -d .git ]; then
-      pre-commit install --install-hooks
+      prek install --install-hooks
     else
-      echo "Not a git repository; skipping pre-commit hook install" >&2
+      echo "Not a git repository; skipping prek hook install" >&2
     fi
 {% endraw %}

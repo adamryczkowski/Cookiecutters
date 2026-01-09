@@ -66,20 +66,20 @@ def main() -> None:
         else:
             lines.append(f"git init: FAILED: {out}")
 
-    # Try to update pre-commit hooks automatically.
+    # Try to update prek hooks automatically.
     ran_update = False
     if which("just") is not None:
         code_sum, out_sum = run(["just", "--summary"])
         names = set(out_sum.split()) if code_sum == 0 else set()
-        if "update-pre-commit" in names:
-            code_up, out_up = run(["just", "update-pre-commit"])
-            lines.append(f"auto: just update-pre-commit: {'OK' if code_up == 0 else 'FAILED'}")
+        if "update-prek" in names:
+            code_up, out_up = run(["just", "update-prek"])
+            lines.append(f"auto: just update-prek: {'OK' if code_up == 0 else 'FAILED'}")
             if code_up != 0 and out_up:
                 lines.append(out_up)
             ran_update = code_up == 0
     if not ran_update:
-        code_pc, out_pc = run(["pre-commit", "autoupdate"])
-        lines.append(f"auto: pre-commit autoupdate fallback: {'OK' if code_pc == 0 else 'FAILED'}")
+        code_pc, out_pc = run(["prek", "auto-update"])
+        lines.append(f"auto: prek auto-update fallback: {'OK' if code_pc == 0 else 'FAILED'}")
         if code_pc != 0 and out_pc:
             lines.append(out_pc)
 
@@ -121,9 +121,9 @@ def main() -> None:
 
     # Short reminder
     lines.append("Next steps:")
-    lines.append("  1) just setup      # install bats-core, pre-commit hooks")
+    lines.append("  1) just setup      # install bats-core, prek hooks")
     lines.append("  2) just test       # run bats tests")
-    lines.append("  3) just validate   # run pre-commit hooks on all files")
+    lines.append("  3) just validate   # run prek hooks on all files")
     lines.append("  4) just lint       # run shellcheck on all scripts")
 
     try:

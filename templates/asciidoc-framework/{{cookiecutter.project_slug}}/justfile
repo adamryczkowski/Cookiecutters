@@ -19,7 +19,7 @@ help:
 # Setup dev environment:
 # - Bootstrap Spack and install Ruby, Java, Graphviz, PlantUML
 # - Configure Bundler to use vendor/bundle and install gems
-# - Optionally install pre-commit hooks (if config present and repo is a git repo)
+# - Optionally install prek hooks (if config present and repo is a git repo)
 # - Setup math fonts if math support is enabled
 setup: install-deps bundle-install install-hooks setup-math-fonts
 
@@ -235,25 +235,25 @@ bundle-install:
 {% raw %}
     bundle install
 
-# Install pre-commit hooks
+# Install prek hooks
 [private]
 install-hooks:
     #!/usr/bin/env bash
     set -euo pipefail
 
-    # Ensure pre-commit is available
-    if ! command -v pre-commit >/dev/null 2>&1; then
+    # Ensure prek is available
+    if ! command -v prek >/dev/null 2>&1; then
       if command -v pipx >/dev/null 2>&1; then
-        pipx install pre-commit || true
+        pipx install prek || true
       else
-        python3 -m pip install --user pre-commit || true
+        python3 -m pip install --user prek || true
         export PATH="$HOME/.local/bin:${PATH}"
       fi
     fi
 
-    # Install pre-commit hooks if config exists and we're in a git repo
+    # Install prek hooks if config exists and we're in a git repo
     if [ -d .git ] && [ -f .pre-commit-config.yaml ]; then
-      pre-commit install --install-hooks || true
+      prek install --install-hooks || true
     fi
 
 # Run formatting hooks (fixers that modify files)
@@ -273,7 +273,7 @@ format: install-deps
       local extra_args="${2:-}"
       echo "Running $hook_id..."
       local output
-      output=$(pre-commit run "$hook_id" --all-files $extra_args 2>&1) || true
+      output=$(prek run "$hook_id" --all-files $extra_args 2>&1) || true
       # Check if hook exists
       if echo "$output" | grep -q "No hook with id"; then
         return 0
@@ -284,7 +284,7 @@ format: install-deps
       fi
     }
 
-    if command -v pre-commit >/dev/null 2>&1 && [ -f ".pre-commit-config.yaml" ]; then
+    if command -v prek >/dev/null 2>&1 && [ -f ".pre-commit-config.yaml" ]; then
       echo "==> Running formatting hooks"
       run_fmt end-of-file-fixer
       run_fmt trailing-whitespace
@@ -295,12 +295,12 @@ format: install-deps
       run_fmt format-justfiles
       echo "==> Formatting complete"
     else
-      echo "pre-commit not available or no .pre-commit-config.yaml; skipping format" >&2
+      echo "prek not available or no .pre-commit-config.yaml; skipping format" >&2
     fi
 
 # Validate project:
 # - Run format first to ensure files are formatted
-# - Run all pre-commit hooks on all files
+# - Run all prek hooks on all files
 # - Build HTML and PDF to ensure both outputs compile
 # Note: Fails with non-zero exit code if any hook fails
 validate: format
@@ -312,29 +312,29 @@ validate: format
       source ./.spack-activate.sh
     fi
 
-    if command -v pre-commit >/dev/null 2>&1 && [ -f ".pre-commit-config.yaml" ]; then
-      echo "==> Running all pre-commit hooks"
-      pre-commit run --all-files
+    if command -v prek >/dev/null 2>&1 && [ -f ".pre-commit-config.yaml" ]; then
+      echo "==> Running all prek hooks"
+      prek run --all-files
     else
-      echo "pre-commit not available or no .pre-commit-config.yaml; skipping hook runs" >&2
+      echo "prek not available or no .pre-commit-config.yaml; skipping hook runs" >&2
     fi
     just build
 
-# Upgrade pre-commit hooks to their latest versions
+# Upgrade prek hooks to their latest versions
 # Updates .pre-commit-config.yaml with newest hook versions (pinned to commit hashes)
-upgrade-pre-commit-dependencies:
+upgrade-prek-dependencies:
     #!/usr/bin/env bash
     set -euo pipefail
-    if command -v pre-commit >/dev/null 2>&1; then
+    if command -v prek >/dev/null 2>&1; then
       # Use --freeze to pin to commit hashes and avoid mutable tag warnings
-      pre-commit autoupdate --freeze
+      prek auto-update --freeze
     else
-      echo "pre-commit not found; run 'just setup' first" >&2
+      echo "prek not found; run 'just setup' first" >&2
       exit 1
     fi
 
-# Alias for upgrade-pre-commit-dependencies (legacy name)
-alias update-pre-commit := upgrade-pre-commit-dependencies
+# Alias for upgrade-prek-dependencies (legacy name)
+alias update-prek := upgrade-prek-dependencies
 
 # Upgrade Spack environment dependencies
 # Re-concretizes and reinstalls the Spack environment to pick up updates within version constraints
@@ -367,7 +367,7 @@ upgrade-spack-dependencies:
 
 # Upgrade all project dependencies
 # Runs all upgrade-*-dependencies recipes to update all dependency categories
-upgrade-dependencies: upgrade-spack-dependencies upgrade-pre-commit-dependencies
+upgrade-dependencies: upgrade-spack-dependencies upgrade-prek-dependencies
 
 # Build HTML documentation (outputs to build/html)
 build-html:

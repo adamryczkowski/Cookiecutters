@@ -17,7 +17,7 @@ This will:
 
 - Install Node.js and pnpm via mise (or use Spack if configured)
 - Install npm dependencies
-- Set up pre-commit hooks
+- Set up prek hooks
 
 ## Develop
 
@@ -32,7 +32,7 @@ The entry file is [slides.md](slides.md).
 
 ## Lint / Validate
 
-If pre-commit is configured, run:
+If prek is configured, run:
 
 - `just validate`
 
@@ -50,7 +50,7 @@ The project provides recipes to upgrade various dependency categories. You can u
 
 ### Upgrade all dependencies
 
-To upgrade all project dependencies (Spack environment, npm packages, and pre-commit hooks):
+To upgrade all project dependencies (Spack environment, npm packages, and prek hooks):
 
 ```bash
 just upgrade-dependencies
@@ -88,15 +88,15 @@ just upgrade-npm-dependencies
 
 > __Note:__ This upgrades dependencies within their version constraints. To upgrade to a new major version, edit `package.json` first.
 
-#### Pre-commit hooks
+#### Prek hooks
 
 Updates `.pre-commit-config.yaml` with the newest hook versions (pinned to commit hashes for reproducibility):
 
 ```bash
-just upgrade-pre-commit-dependencies
+just upgrade-prek-dependencies
 ```
 
-> __Note:__ Upgrading pre-commit hooks may introduce new linting rules that require code changes. Run `just validate` after upgrading to check for any issues.
+> __Note:__ Upgrading prek hooks may introduce new linting rules that require code changes. Run `just validate` after upgrading to check for any issues.
 
 ## References
 

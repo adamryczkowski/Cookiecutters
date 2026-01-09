@@ -1,16 +1,16 @@
 #!/usr/bin/env bash
 # Lint script for {{ cookiecutter.project_title }}
 # - Runs typos/codespell if available
-# - Runs basic pre-commit hooks if configured
+# - Runs basic prek hooks if configured
 set -euo pipefail
 
 ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "${ROOT_DIR}"
 
-# Prefer running via pre-commit if config exists and tool is available
-if [ -f ".pre-commit-config.yaml" ] && command -v pre-commit >/dev/null 2>&1; then
-  echo "Running pre-commit hooks..."
-  pre-commit run --all-files --hook-stage pre-commit
+# Prefer running via prek if config exists and tool is available
+if [ -f ".pre-commit-config.yaml" ] && command -v prek >/dev/null 2>&1; then
+  echo "Running prek hooks..."
+  prek run --all-files --hook-stage pre-commit
   exit 0
 fi
 
@@ -34,5 +34,5 @@ if command -v codespell >/dev/null 2>&1; then
 fi
 
 if [ "${ran_any}" -eq 0 ]; then
-  echo "No lint tools available (pre-commit/typos/codespell). Install pre-commit or typos/codespell to enable linting."
+  echo "No lint tools available (prek/typos/codespell). Install prek or typos/codespell to enable linting."
 fi

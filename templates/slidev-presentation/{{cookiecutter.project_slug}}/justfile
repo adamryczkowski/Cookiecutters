@@ -9,7 +9,7 @@ help:
 # Setup development environment
 # - Bootstraps Spack and installs Node.js if needed
 # - Ensures Node deps (npm/pnpm)
-# - Ensures pre-commit is available and hooks installed (if config exists)
+# - Ensures prek is available and hooks installed (if config exists)
 setup: install-deps install-hooks
     #!/usr/bin/env bash
     set -euo pipefail
@@ -85,24 +85,24 @@ install-deps:
       mise exec -- pnpm install --frozen-lockfile=false --silent
     fi
 
-# Install pre-commit hooks
+# Install prek hooks
 install-hooks:
     #!/usr/bin/env bash
     set -euo pipefail
 
-    # Ensure pre-commit is available
-    if ! command -v pre-commit >/dev/null 2>&1; then
+    # Ensure prek is available
+    if ! command -v prek >/dev/null 2>&1; then
       if command -v pipx >/dev/null 2>&1; then
-        pipx install pre-commit || true
+        pipx install prek || true
       else
-        python3 -m pip install --user pre-commit || true
+        python3 -m pip install --user prek || true
         export PATH="$HOME/.local/bin:${PATH}"
       fi
     fi
 
-    # Install pre-commit hooks if config exists
+    # Install prek hooks if config exists
     if [ -f .pre-commit-config.yaml ]; then
-      pre-commit install --install-hooks || true
+      prek install --install-hooks || true
     fi
 
 # Basic smoke tests only (no network). Ensures key files are present.
@@ -152,8 +152,8 @@ format: install-deps
       fi
     fi
 
-    # Ensure pre-commit is available
-    if ! command -v pre-commit >/dev/null 2>&1; then
+    # Ensure prek is available
+    if ! command -v prek >/dev/null 2>&1; then
       export PATH="$HOME/.local/bin:${PATH}"
     fi
 
@@ -163,7 +163,7 @@ format: install-deps
       local extra_args="${2:-}"
       echo "Running $hook_id..."
       local output
-      output=$(pre-commit run "$hook_id" --all-files $extra_args 2>&1) || true
+      output=$(prek run "$hook_id" --all-files $extra_args 2>&1) || true
       # Check if hook exists
       if echo "$output" | grep -q "No hook with id"; then
         return 0
@@ -197,33 +197,33 @@ validate: format
       source ./.spack-activate.sh
     fi
 
-    # Ensure pre-commit is available
-    if ! command -v pre-commit >/dev/null 2>&1; then
+    # Ensure prek is available
+    if ! command -v prek >/dev/null 2>&1; then
       export PATH="$HOME/.local/bin:${PATH}"
     fi
 
     if [ -f .pre-commit-config.yaml ]; then
-      pre-commit run --all-files
+      prek run --all-files
     else
       echo "No .pre-commit-config.yaml found; nothing to validate." >&2
       exit 1
     fi
     echo "Validate complete."
 
-# Upgrade pre-commit hooks to their latest versions
+# Upgrade prek hooks to their latest versions
 # Updates .pre-commit-config.yaml with newest hook versions (pinned to commit hashes)
-upgrade-pre-commit-dependencies:
+upgrade-prek-dependencies:
     #!/usr/bin/env bash
     set -euo pipefail
-    if command -v pre-commit >/dev/null 2>&1 && [ -f .pre-commit-config.yaml ]; then
+    if command -v prek >/dev/null 2>&1 && [ -f .pre-commit-config.yaml ]; then
       # Use --freeze to pin to commit hashes and avoid mutable tag warnings
-      pre-commit autoupdate --freeze
+      prek auto-update --freeze
     else
-      echo "pre-commit not configured; nothing to update."
+      echo "prek not configured; nothing to update."
     fi
 
-# Alias for upgrade-pre-commit-dependencies (legacy name)
-alias update-pre-commit := upgrade-pre-commit-dependencies
+# Alias for upgrade-prek-dependencies (legacy name)
+alias update-prek := upgrade-prek-dependencies
 
 # Upgrade npm/pnpm dependencies
 # Updates package.json dependencies to their latest compatible versions
@@ -326,5 +326,5 @@ upgrade-spack-dependencies:
 
 # Upgrade all project dependencies
 # Runs all upgrade-*-dependencies recipes to update all dependency categories
-# Includes: mise tools (or Spack), npm packages, and pre-commit hooks
-upgrade-dependencies: upgrade-mise-dependencies upgrade-spack-dependencies upgrade-npm-dependencies upgrade-pre-commit-dependencies
+# Includes: mise tools (or Spack), npm packages, and prek hooks
+upgrade-dependencies: upgrade-mise-dependencies upgrade-spack-dependencies upgrade-npm-dependencies upgrade-prek-dependencies

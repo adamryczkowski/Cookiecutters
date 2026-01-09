@@ -28,7 +28,7 @@ Runtimes:
 - Graphviz (dot binary; used by Graphviz and PlantUML backends)
 
 Optional tools:
-- pre-commit (for linting/formatting hooks)
+- prek (for linting/formatting hooks)
 - entr (for watch/rebuild loop)
 - fd or find (file discovery for watch)
 
@@ -116,15 +116,15 @@ Re-concretizes and reinstalls the Spack environment to pick up updates within ve
 just upgrade-spack-dependencies
 ----
 
-==== Pre-commit hooks
+==== Prek hooks
 
 Updates `.pre-commit-config.yaml` with the newest hook versions (pinned to commit hashes for reproducibility):
 
 ----
-just upgrade-pre-commit-dependencies
+just upgrade-prek-dependencies
 ----
 
-NOTE: Upgrading pre-commit hooks may introduce new linting rules that require code changes. Run `just validate` after upgrading to check for any issues.
+NOTE: Upgrading prek hooks may introduce new linting rules that require code changes. Run `just validate` after upgrading to check for any issues.
 
 == Project structure
 
