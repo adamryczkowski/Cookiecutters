@@ -1217,6 +1217,35 @@ test-the-template template_name:
     echo "Template '$tmpl' passed setup, test, validate, and package/test-package checks."
 
 # ------------------------------------------------------------------------------
+# Monorepo Builder commands
+# ------------------------------------------------------------------------------
+
+# Ensure monorepo-builder dependencies are installed
+[private]
+_monorepo_builder_setup:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    export POETRY_KEYRING_ENABLED=false
+    if [ ! -d "scripts/monorepo-builder/.venv" ]; then
+      echo "Installing monorepo-builder dependencies..."
+      (cd scripts/monorepo-builder && poetry install --quiet)
+    fi
+
+# Create a new monorepo from multiple cookiecutter templates
+create-monorepo *args: _monorepo_builder_setup
+    #!/usr/bin/env bash
+    set -euo pipefail
+    cd scripts/monorepo-builder
+    poetry run monorepo-builder create {{ args }}
+
+# List templates available for monorepo creation
+list-monorepo-templates *args: _monorepo_builder_setup
+    #!/usr/bin/env bash
+    set -euo pipefail
+    cd scripts/monorepo-builder
+    poetry run monorepo-builder list-templates {{ args }}
+
+# ------------------------------------------------------------------------------
 # Prek validation helpers and commands
 # ------------------------------------------------------------------------------
 

@@ -16,7 +16,31 @@ The monorepo builder allows users to:
   - Dependency-ordered build/test commands
   - `.monorepo.yaml` metadata file
 
+## Quick Start
+
+The easiest way to use the monorepo builder is through the root justfile:
+
+```bash
+# From the Cookiecutters repository root
+just create-monorepo
+
+# List available templates
+just list-monorepo-templates
+
+# Show verbose template details
+just list-monorepo-templates -V
+```
+
 ## Installation
+
+### Via Root Justfile (Recommended)
+
+The monorepo builder is automatically set up when you run `just create-monorepo`
+from the Cookiecutters repository root. No manual installation required.
+
+### Manual Installation
+
+If you need to run the tool directly:
 
 ```bash
 cd scripts/monorepo-builder
@@ -25,52 +49,153 @@ poetry install
 
 ## Usage
 
+### Creating a Monorepo
+
 ```bash
+# Interactive mode (recommended)
+just create-monorepo
+
+# Specify output directory
+just create-monorepo --output /path/to/output
+
+# Specify monorepo name
+just create-monorepo --name my-project
+```
+
+The interactive wizard will guide you through:
+
+1. **Monorepo configuration**: Name, location, and environment settings
+2. **Template selection**: Choose from available cookiecutter templates
+3. **Subproject configuration**: Configure each subproject's settings
+4. **Dependencies**: Specify dependencies between subprojects
+
+### Listing Templates
+
+```bash
+# List all available templates
+just list-monorepo-templates
+
+# Show excluded templates too
+just list-monorepo-templates --show-excluded
+
+# Filter by category
+just list-monorepo-templates --category python
+
+# Verbose output with variable details
+just list-monorepo-templates --verbose
+```
+
+### Direct CLI Usage
+
+If you prefer to run the CLI directly:
+
+```bash
+cd scripts/monorepo-builder
+
 # Show help
 poetry run monorepo-builder --help
 
-# Create a new monorepo (interactive)
+# Create a new monorepo
 poetry run monorepo-builder create
 
-# List available templates
+# List templates
 poetry run monorepo-builder list-templates
 ```
 
+## Generated Monorepo Structure
+
+When you create a monorepo, the following structure is generated:
+
+```text
+my-monorepo/
+├── .git/
+├── .gitignore                      # Root gitignore (aggregated)
+├── .pre-commit-config.yaml         # Root pre-commit config
+├── .editorconfig                   # Editor configuration
+├── .monorepo.yaml                  # Monorepo metadata
+├── justfile                        # Root justfile with modules
+├── README.md                       # Monorepo documentation
+├── scripts/
+│   └── common.just                 # Shared justfile recipes
+│
+├── lib-core/                       # Example: simple-python-1
+│   ├── .pre-commit-config.yaml     # orphan: true
+│   ├── justfile                    # Works as module
+│   ├── pyproject.toml
+│   └── ...
+│
+├── app-main/                       # Example: mcp-server-python
+│   ├── .pre-commit-config.yaml     # orphan: true
+│   ├── justfile                    # Works as module
+│   └── ...
+│
+└── docs/                           # Example: asciidoc-framework
+    ├── .pre-commit-config.yaml     # orphan: true
+    ├── justfile                    # Works as module
+    └── ...
+```
+
+## Available Templates
+
+The following templates can be combined into a monorepo:
+
+| Template                | Category      | Description                     |
+| ----------------------- | ------------- | ------------------------------- |
+| `simple-python-1`       | Python        | Simple Python library           |
+| `mcp-server-python`     | Python        | MCP server with Python          |
+| `simple-cpp23`          | C++           | C++23 project with CMake        |
+| `nanobind-cpp23-poetry` | Mixed         | Python bindings for C++23       |
+| `bash`                  | Shell         | Bash script project             |
+| `asciidoc-framework`    | Documentation | AsciiDoc documentation          |
+| `slidev-presentation`   | Presentation  | Slidev presentation project     |
+| `flutter-cpp-ffi`       | Mobile        | Flutter app with C++ FFI        |
+
+Note: `complex-python-1` is excluded as it generates its own monorepo structure.
+
 ## Development
 
-```bash
-# Install development dependencies
-poetry install
+### Running Tests
 
-# Run tests
-poetry run pytest
+```bash
+cd scripts/monorepo-builder
 
 # Run tests with coverage
 poetry run pytest --cov=monorepo_builder --cov-report=term-missing
 
-# Type checking
+# Run specific test
+poetry run pytest -v -k "test_name"
+```
+
+### Type Checking
+
+```bash
 poetry run pyright
 ```
 
-## Project Structure
+### Validation
 
-```text
-monorepo_builder/
-├── __init__.py
-├── __main__.py          # Entry point for python -m
-├── cli.py               # CLI commands (Typer)
-├── core/
-│   ├── __init__.py
-│   ├── builder.py       # Main orchestrator (future)
-│   ├── models.py        # Pydantic models
-│   └── exceptions.py    # Custom exceptions
-├── prompts/             # Interactive prompts (future)
-├── templates/           # Template discovery/generation (future)
-├── config/              # Config file processors (future)
-├── metadata/            # .monorepo.yaml handling (future)
-├── graph/               # Dependency graph (future)
-└── output/              # Root file generation (future)
+```bash
+# Run all checks
+just validate
+
+# Format code
+just format
 ```
+
+## Architecture
+
+The monorepo builder is organized into the following modules:
+
+- **`core/`**: Main orchestrator, models, and exceptions
+- **`prompts/`**: Interactive prompt handlers
+- **`templates/`**: Template discovery and generation
+- **`config/`**: Configuration file processors (YAML, TOML, justfile)
+- **`metadata/`**: `.monorepo.yaml` schema and handling
+- **`graph/`**: Dependency graph and topological sort
+- **`output/`**: Root file generation
+
+For detailed architecture documentation, see
+[docs/monorepo-builder-plan.md](../../docs/monorepo-builder-plan.md).
 
 ## License
 
