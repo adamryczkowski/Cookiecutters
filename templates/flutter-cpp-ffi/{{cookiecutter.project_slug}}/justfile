@@ -141,14 +141,14 @@ setup: mise-install ensure-spack install-deps install-hooks
 install-deps:
     mise exec -- flutter pub get
 
-# Install pre-commit hooks
+# Install prek hooks
 install-hooks:
     #!/usr/bin/env bash
     set -euo pipefail
     if [ -d .git ]; then
-      pre-commit install --install-hooks
+      prek install --install-hooks
     else
-      echo "Not a git repository; skipping pre-commit hook install"
+      echo "Not a git repository; skipping prek hook install"
     fi
 
 # Ensure required tools are available
@@ -159,7 +159,7 @@ ensure-tools:
     mise exec -- flutter --version >/dev/null 2>&1 || { echo "Flutter not found. Run 'just mise-install' first."; exit 1; }
     mise exec -- dart --version >/dev/null 2>&1 || { echo "Dart not found. Run 'just mise-install' first."; exit 1; }
     mise exec -- java -version >/dev/null 2>&1 || { echo "Java not found. Run 'just mise-install' first."; exit 1; }
-    command -v pre-commit >/dev/null 2>&1 || { echo "pre-commit not found. Install via pipx."; exit 1; }
+    command -v prek >/dev/null 2>&1 || { echo "prek not found. Install via pipx."; exit 1; }
     # Check Spack tools (cmake)
     if [ -f ".spack-activate.sh" ]; then
         source .spack-activate.sh
@@ -318,7 +318,7 @@ format: format-dart format-cpp
       local extra_args="${2:-}"
       echo "Running $hook_id..."
       local output
-      output=$(pre-commit run "$hook_id" --all-files $extra_args 2>&1) || true
+      output=$(prek run "$hook_id" --all-files $extra_args 2>&1) || true
       # Check if hook exists
       if echo "$output" | grep -q "No hook with id"; then
         return 0
@@ -353,20 +353,20 @@ format: format-dart format-cpp
 analyze:
     mise exec -- dart analyze --fatal-infos
 
-# Run all pre-commit hooks
+# Run all prek hooks
 validate: format
     #!/usr/bin/env bash
     export PATH="${HOME}/.local/bin:${PATH}"
-    echo "==> Running all pre-commit hooks"
-    pre-commit run --all-files
+    echo "==> Running all prek hooks"
+    prek run --all-files
 
-# Upgrade pre-commit hooks to their latest versions
+# Upgrade prek hooks to their latest versions
 # Updates .pre-commit-config.yaml with newest hook versions (pinned to commit hashes)
-upgrade-pre-commit-dependencies:
-    pre-commit autoupdate --freeze
+upgrade-prek-dependencies:
+    prek auto-update --freeze
 
-# Alias for upgrade-pre-commit-dependencies (legacy name)
-alias update-pre-commit := upgrade-pre-commit-dependencies
+# Alias for upgrade-prek-dependencies (legacy name)
+alias update-prek := upgrade-prek-dependencies
 
 # Upgrade Flutter/Dart dependencies
 # Updates pubspec.lock with the latest compatible versions of all packages
@@ -404,7 +404,7 @@ upgrade-spack-dependencies:
 
 # Upgrade all project dependencies
 # Runs all upgrade-*-dependencies recipes to update all dependency categories
-upgrade-dependencies: upgrade-spack-dependencies upgrade-flutter-dependencies upgrade-pre-commit-dependencies
+upgrade-dependencies: upgrade-spack-dependencies upgrade-flutter-dependencies upgrade-prek-dependencies
 
 # ---------------------------------------
 # FFI Bindings

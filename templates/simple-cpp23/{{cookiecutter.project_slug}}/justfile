@@ -15,7 +15,7 @@ help:
 # Public recipes (align with source repo)
 # ---------------------------------------
 
-# Setup dev environment: provision tools via Spack (if enabled) and install pre-commit hooks
+# Setup dev environment: provision tools via Spack (if enabled) and install prek hooks
 setup: ensure-tools ensure-spack install-hooks
 
 # Configure + build a specific compiler/config (compiler: gcc|llvm, build_type: debug|release)
@@ -51,7 +51,7 @@ format: ensure-tools
       local extra_args="${2:-}"
       echo "Running $hook_id..."
       local output
-      output=$(pre-commit run "$hook_id" --all-files $extra_args 2>&1) || true
+      output=$(prek run "$hook_id" --all-files $extra_args 2>&1) || true
       # Check if hook exists
       if echo "$output" | grep -q "No hook with id"; then
         return 0
@@ -78,29 +78,29 @@ format: ensure-tools
     run_fmt tidy-gitignore
     echo "==> Formatting complete"
 
-# Validate via pre-commit (runs format first, then all hooks)
+# Validate via prek (runs format first, then all hooks)
 # Fails with non-zero exit code if any hook fails.
 validate: format
     #!/usr/bin/env bash
     export PATH="${HOME}/.local/bin:${PATH}"
-    echo "==> Running all pre-commit hooks"
-    pre-commit run --all-files
+    echo "==> Running all prek hooks"
+    prek run --all-files
 
-# Upgrade pre-commit hooks to their latest versions
+# Upgrade prek hooks to their latest versions
 # Updates .pre-commit-config.yaml with newest hook versions (pinned to commit hashes)
-upgrade-pre-commit-dependencies:
+upgrade-prek-dependencies:
     #!/usr/bin/env bash
     set -euo pipefail
     export PATH="${HOME}/.local/bin:${PATH}"
-    if command -v pre-commit >/dev/null 2>&1; then
-      pre-commit autoupdate --freeze
+    if command -v prek >/dev/null 2>&1; then
+      prek auto-update --freeze
     else
-      echo "pre-commit not found; run 'just setup' first" >&2
+      echo "prek not found; run 'just setup' first" >&2
       exit 1
     fi
 
-# Alias for upgrade-pre-commit-dependencies (legacy name)
-alias update-pre-commit := upgrade-pre-commit-dependencies
+# Alias for upgrade-prek-dependencies (legacy name)
+alias update-prek := upgrade-prek-dependencies
 
 # Upgrade Spack environment dependencies
 # Re-concretizes and reinstalls the Spack environment to pick up updates within version constraints
@@ -133,7 +133,7 @@ upgrade-spack-dependencies:
 
 # Upgrade all project dependencies
 # Runs all upgrade-*-dependencies recipes to update all dependency categories
-upgrade-dependencies: upgrade-spack-dependencies upgrade-pre-commit-dependencies
+upgrade-dependencies: upgrade-spack-dependencies upgrade-prek-dependencies
 
 # Build all four configurations to ensure the matrix is healthy
 build-matrix: (build-dev "gcc") (build-release "gcc") (build-dev "llvm") (build-release "llvm")
@@ -360,7 +360,7 @@ ensure-tools:
       exit 1
     fi
     command -v conan >/dev/null 2>&1 || pipx install conan
-    command -v pre-commit >/dev/null 2>&1 || pipx install pre-commit
+    command -v prek >/dev/null 2>&1 || pipx install prek
     command -v gcovr >/dev/null 2>&1 || pipx install gcovr || true
 
 # Provision Spack environment with compiler and build tools
@@ -386,9 +386,9 @@ install-hooks: ensure-tools
     #!/usr/bin/env bash
     set -euo pipefail
     if [ -d .git ]; then
-      pre-commit install --install-hooks
+      prek install --install-hooks
     else
-      echo "Not a git repository; skipping pre-commit hook install" >&2
+      echo "Not a git repository; skipping prek hook install" >&2
     fi
 
 # CMake configure with Conan toolchain; compiler: gcc|llvm, build_type: debug|release

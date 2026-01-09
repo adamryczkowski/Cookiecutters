@@ -7,7 +7,7 @@ This template scaffolds a modern C++ project with:
 - Conan 2 dependency management (GoogleTest as test-require)
 - Spack for reproducible toolchain provisioning (compilers, CMake, Ninja)
 - just task runner with a CI-like matrix (gcc/clang × Debug/Release)
-- Pre-commit hooks (formatting, CMake lint/format, matrix check)
+- Prek hooks (formatting, CMake lint/format, matrix check)
 - Coverage workflows (llvm-cov for clang, gcovr for gcc)
 - Example library, CLI, and unit tests (GoogleTest)
 
@@ -129,7 +129,7 @@ References:
 - Clang source-based coverage: https://clang.llvm.org/docs/SourceBasedCodeCoverage.html
 - gcovr: https://gcovr.com/en/stable/
 
-## Pre-commit
+## Prek
 
 Configured in [.pre-commit-config.yaml](.pre-commit-config.yaml:1):
 
@@ -143,13 +143,13 @@ Install hooks:
 ```bash
 just setup
 # or individually:
-pre-commit install --install-hooks
+prek install --install-hooks
 ```
 
 Run hooks on all files:
 
 ```bash
-pre-commit run --all-files
+prek run --all-files
 ```
 
 ## IDE tips
@@ -194,7 +194,7 @@ just valgrind
 
 Pre-commit policy:
 - A pre-push hook runs the sanitizer suite via `just asan-ubsan`.
-- `tsan`, `msan`, and `valgrind` hooks are available as manual pre-commit hooks and can be invoked explicitly.
+- `tsan`, `msan`, and `valgrind` hooks are available as manual prek hooks and can be invoked explicitly.
 
 ## Upgrading Dependencies
 
@@ -218,15 +218,15 @@ Re-concretizes and reinstalls the Spack environment to pick up updates within ve
 just upgrade-spack-dependencies
 ```
 
-#### Pre-commit hooks
+#### Prek hooks
 
 Updates `.pre-commit-config.yaml` with the newest hook versions (pinned to commit hashes for reproducibility):
 
 ```bash
-just upgrade-pre-commit-dependencies
+just upgrade-prek-dependencies
 ```
 
-> **Note:** Upgrading pre-commit hooks may introduce new linting rules that require code changes. Run `just validate` after upgrading to check for any issues.
+> **Note:** Upgrading prek hooks may introduce new linting rules that require code changes. Run `just validate` after upgrading to check for any issues.
 
 ## License
 

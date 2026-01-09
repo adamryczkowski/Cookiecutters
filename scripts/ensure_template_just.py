@@ -8,7 +8,10 @@ from pathlib import Path
 from typing import List, Tuple
 
 
-REQUIRED_RECIPES = ("setup", "format", "validate", "update-pre-commit")
+REQUIRED_RECIPES = ("setup", "format", "validate", "update-prek")
+
+# Legacy alias that may still exist during migration
+LEGACY_ALIASES = {"update-prek": "update-pre-commit"}
 
 
 @dataclass(frozen=True)
@@ -89,7 +92,17 @@ def check_template(template_root: Path) -> TemplateCheckResult:
         )
 
     names = recipes_in_justfile(jf)
-    missing = tuple(req for req in REQUIRED_RECIPES if req not in names)
+    # Check for required recipes, accepting legacy aliases during migration
+    missing = []
+    for req in REQUIRED_RECIPES:
+        if req in names:
+            continue
+        # Check if a legacy alias exists for this recipe
+        legacy = LEGACY_ALIASES.get(req)
+        if legacy and legacy in names:
+            continue
+        missing.append(req)
+    missing = tuple(missing)
     return TemplateCheckResult(template_dir=template_root, justfile=jf, missing=missing)
 
 

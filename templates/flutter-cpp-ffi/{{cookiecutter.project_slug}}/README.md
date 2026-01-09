@@ -10,7 +10,7 @@ This is a Flutter application with C++23 native code integration via FFI (Foreig
 - C++23 native code for performance-critical operations
 - FFI bindings generated with `ffigen`
 - Comprehensive testing infrastructure
-- Pre-commit hooks for code quality
+- Prek hooks for code quality
 - Justfile-based workflow automation
 {%- if cookiecutter.use_riverpod == 'y' %}
 - Riverpod for state management
@@ -54,7 +54,7 @@ If you prefer to manage tools manually:
 - CMake 3.22+
 - LLVM/Clang 17+ (for C++23 support and ffigen)
 - [just](https://github.com/casey/just) command runner
-- [pre-commit](https://pre-commit.com/)
+- [prek](https://prek.j178.dev/)
 
 ## Quick Start
 
@@ -272,7 +272,7 @@ just asan-ubsan     # With sanitizers
 
 ## Code Quality
 
-Pre-commit hooks are configured for:
+Prek hooks are configured for:
 - Dart formatting and analysis
 - C++ formatting (clang-format) and static analysis (cppcheck)
 - YAML/JSON validation
@@ -316,15 +316,15 @@ just upgrade-flutter-dependencies
 
 > **Note:** This upgrades dependencies within their version constraints. To upgrade to a new major version, edit `pubspec.yaml` first.
 
-#### Pre-commit hooks
+#### Prek hooks
 
 Updates `.pre-commit-config.yaml` with the newest hook versions (pinned to commit hashes for reproducibility):
 
 ```bash
-just upgrade-pre-commit-dependencies
+just upgrade-prek-dependencies
 ```
 
-> **Note:** Upgrading pre-commit hooks may introduce new linting rules that require code changes. Run `just validate` after upgrading to check for any issues.
+> **Note:** Upgrading prek hooks may introduce new linting rules that require code changes. Run `just validate` after upgrading to check for any issues.
 
 ## Configuration
 

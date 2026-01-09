@@ -14,7 +14,7 @@ Key files:
 
 ## Quickstart
 
-1) Provision tools and dev environment (Spack + Poetry + pre-commit)
+1) Provision tools and dev environment (Spack + Poetry + prek)
 - just setup
 
 2) Build editable Python extension (auto-rebuild on import)
@@ -93,15 +93,15 @@ just upgrade-pip-dependencies
 
 > __Note:__ This upgrades dependencies within their version constraints. To upgrade to a new major version, edit `pyproject.toml` first.
 
-#### Pre-commit hooks
+#### Prek hooks
 
 Updates `.pre-commit-config.yaml` with the newest hook versions (pinned to commit hashes for reproducibility):
 
 ```bash
-just upgrade-pre-commit-dependencies
+just upgrade-prek-dependencies
 ```
 
-> __Note:__ Upgrading pre-commit hooks may introduce new linting rules that require code changes. Run `just validate` after upgrading to check for any issues.
+> __Note:__ Upgrading prek hooks may introduce new linting rules that require code changes. Run `just validate` after upgrading to check for any issues.
 
 ## Troubleshooting
 

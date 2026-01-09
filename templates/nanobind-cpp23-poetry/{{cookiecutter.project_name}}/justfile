@@ -6,7 +6,7 @@ set shell := ["bash", "-euo", "pipefail", "-c"]
 default:
     just --list
 
-# Ensure dev tools are available via pipx (conan, pre-commit, gcovr).
+# Ensure dev tools are available via pipx (conan, prek, gcovr).
 # Idempotent and safe to run multiple times.
 [private]
 ensure-tools:
@@ -18,7 +18,7 @@ ensure-tools:
       exit 1
     fi
     command -v conan >/dev/null 2>&1 || pipx install conan
-    command -v pre-commit >/dev/null 2>&1 || pipx install pre-commit
+    command -v prek >/dev/null 2>&1 || pipx install prek
     command -v gcovr >/dev/null 2>&1 || pipx install gcovr || true
 
 # Provision Spack environment with Python, compilers, and build tools
@@ -100,18 +100,18 @@ install-deps: install-poetry ensure-spack
     fi
     poetry install --with dev
 
-# Install pre-commit hooks into .git/hooks (ensures hooks are fetched)
+# Install prek hooks into .git/hooks (ensures hooks are fetched)
 [private]
 install-hooks: install-deps
     #!/usr/bin/env bash
     set -euo pipefail
     if [ -d .git ]; then
-      poetry run pre-commit install --install-hooks
+      poetry run prek install --install-hooks
     else
-      echo "Not a git repository; skipping pre-commit hook install" >&2
+      echo "Not a git repository; skipping prek hook install" >&2
     fi
 
-# Setup development environment: Spack + Poetry deps + pre-commit hooks
+# Setup development environment: Spack + Poetry deps + prek hooks
 setup: ensure-tools install-deps install-hooks
     #!/usr/bin/env bash
     set -euo pipefail
@@ -135,7 +135,7 @@ format: install-deps
       local extra_args="${2:-}"
       echo "Running $hook_id..."
       local output
-      output=$(pre-commit run "$hook_id" --all-files $extra_args 2>&1) || true
+      output=$(prek run "$hook_id" --all-files $extra_args 2>&1) || true
       # Check if hook exists
       if echo "$output" | grep -q "No hook with id"; then
         return 0
@@ -165,7 +165,7 @@ format: install-deps
     run_fmt typos
     echo "==> Formatting complete"
 
-# Validate via pre-commit (runs format first, then all hooks)
+# Validate via prek (runs format first, then all hooks)
 # Fails with non-zero exit code if any hook fails.
 validate: format
     #!/usr/bin/env bash
@@ -176,25 +176,25 @@ validate: format
       source ./.spack-activate.sh
     fi
     export PATH="${HOME}/.local/bin:${PATH}"
-    echo "==> Running all pre-commit hooks"
-    poetry run pre-commit run --all-files
+    echo "==> Running all prek hooks"
+    poetry run prek run --all-files
 
-# Upgrade pre-commit hooks to their latest versions
+# Upgrade prek hooks to their latest versions
 # Updates .pre-commit-config.yaml with newest hook versions (pinned to commit hashes)
-upgrade-pre-commit-dependencies:
+upgrade-prek-dependencies:
     #!/usr/bin/env bash
     set -euo pipefail
     export PATH="${HOME}/.local/bin:${PATH}"
-    if command -v pre-commit >/dev/null 2>&1; then
+    if command -v prek >/dev/null 2>&1; then
       # Use --freeze to pin to commit hashes and avoid mutable tag warnings
-      pre-commit autoupdate --freeze
+      prek auto-update --freeze
     else
-      echo "pre-commit not found; run 'just setup' first" >&2
+      echo "prek not found; run 'just setup' first" >&2
       exit 1
     fi
 
-# Alias for upgrade-pre-commit-dependencies (legacy name)
-alias update-pre-commit := upgrade-pre-commit-dependencies
+# Alias for upgrade-prek-dependencies (legacy name)
+alias update-prek := upgrade-prek-dependencies
 
 # Upgrade Poetry dependencies
 # Updates pyproject.toml dependencies to their latest compatible versions and regenerates lock file
@@ -234,7 +234,7 @@ upgrade-spack-dependencies:
 
 # Upgrade all project dependencies
 # Runs all upgrade-*-dependencies recipes to update all dependency categories
-upgrade-dependencies: upgrade-spack-dependencies upgrade-pip-dependencies upgrade-pre-commit-dependencies
+upgrade-dependencies: upgrade-spack-dependencies upgrade-pip-dependencies upgrade-prek-dependencies
 
 # -----------------------------
 # C++ core library workflows
