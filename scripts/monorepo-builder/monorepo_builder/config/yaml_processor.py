@@ -31,7 +31,10 @@ class YAMLProcessor:
         self._yaml.preserve_quotes = True
         self._yaml.default_flow_style = False
         # Indent settings for consistent formatting
-        self._yaml.indent(mapping=2, sequence=2, offset=2)
+        # mapping=2: indent mapping keys by 2 spaces
+        # sequence=4: indent sequence items by 4 spaces (2 for key + 2 for content)
+        # offset=2: offset the '-' by 2 spaces from the key
+        self._yaml.indent(mapping=2, sequence=4, offset=2)
 
     def read(self, path: Path) -> CommentedMap:
         """Read a YAML file preserving comments.
