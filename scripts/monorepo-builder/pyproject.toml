@@ -1,0 +1,57 @@
+[build-system]
+requires = ["poetry-core>=2.0.0"]
+build-backend = "poetry.core.masonry.api"
+
+[project]
+name = "monorepo-builder"
+version = "0.1.0"
+description = "Tool for combining multiple cookiecutter templates into a single monorepo"
+readme = "README.md"
+requires-python = ">= 3.12"
+authors = [{ name = "Adam" }]
+keywords = ["cookiecutter", "monorepo", "template", "builder"]
+
+[project.urls]
+Homepage = "https://github.com/example/monorepo-builder"
+
+[project.scripts]
+monorepo-builder = "monorepo_builder.cli:app"
+
+[tool.poetry]
+packages = [{ include = "monorepo_builder" }]
+
+[tool.poetry.dependencies]
+python = "^3.12"
+cookiecutter = "^2.6.0"
+pydantic = "^2.10.0"
+questionary = "^2.1.0"
+ruamel-yaml = "^0.18.0"
+tomlkit = "^0.13.0"
+rich = "^13.9.0"
+typer = "^0.15.0"
+
+[tool.poetry.group.dev.dependencies]
+prek = "^0.2.27"
+pyright = "^1.1.405"
+
+[tool.poetry.group.test.dependencies]
+pytest = "^8.3.0"
+pytest-mock = "^3.14.0"
+coverage = "^7.6.0"
+
+[tool.pyright]
+venvPath = "."
+venv = ".venv"
+
+[tool.pytest.ini_options]
+python_files = ["test_*.py", "*_test.py"]
+testpaths = ["tests"]
+
+[tool.coverage.run]
+source = ["monorepo_builder"]
+branch = true
+
+[tool.coverage.report]
+show_missing = true
+skip_empty = true
+fail_under = 0
