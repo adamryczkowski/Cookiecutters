@@ -14,7 +14,7 @@ help:
     echo "== Available templates =="
     just list-templates
 
-# Setup: ensure tools (pipx, cookiecutter, pre-commit) and install pre-commit hooks
+# Setup: ensure tools (pipx, cookiecutter, prek) and install prek hooks
 setup: ensure-tools install-hooks
 
 # Spack installation directory
@@ -53,8 +53,8 @@ ensure-tools: ensure-spack
     else
       cookiecutter --version || true
     fi
-    # Ensure pre-commit is present (align with template behavior)
-    command -v pre-commit >/dev/null 2>&1 || pipx install pre-commit
+    # Ensure prek is present (align with template behavior)
+    command -v prek >/dev/null 2>&1 || pipx install prek
     # Ensure poetry is present (needed for version-discovery)
     command -v poetry >/dev/null 2>&1 || pipx install poetry
     # Install version-discovery package
@@ -230,9 +230,9 @@ install-hooks: ensure-tools
     #!/usr/bin/env bash
     set -euo pipefail
     if [ -d .git ]; then
-      pre-commit install --install-hooks
+      prek install --install-hooks
     else
-      echo "Not a git repository; skipping pre-commit hook install" >&2
+      echo "Not a git repository; skipping prek hook install" >&2
     fi
 
 # List available templates in this repo
@@ -1081,22 +1081,22 @@ apply-the-template template_name project_path:
         echo "USE_SPACK=\"${use_spack:-false}\""
       } > "$gen_dir/.project-config"
     fi
-    # Stage all files so validation/pre-commit can see them
+    # Stage all files so validation/prek can see them
     git -C "$gen_dir" add -A
     echo "Created project at: $gen_dir."
-    # Prompt first, then always run update-pre-commit and validate to make the project ready.
+    # Prompt first, then always run update-prek and validate to make the project ready.
     if [ -t 0 ]; then
       # Ask both questions first to avoid waiting between prompts
-      read -r -p "Run 'just update-pre-commit' inside '$gen_dir' now? [Y/n] " _ans_update || _ans_update="y"
+      read -r -p "Run 'just update-prek' inside '$gen_dir' now? [Y/n] " _ans_update || _ans_update="y"
       read -r -p "Run 'just validate' inside '$gen_dir' now? [Y/n] " _ans_validate || _ans_validate="y"
 
-      # Run update-pre-commit BEFORE setup if user said yes
-      # This ensures pre-commit hooks are installed with the latest versions,
+      # Run update-prek BEFORE setup if user said yes
+      # This ensures prek hooks are installed with the latest versions,
       # avoiding two separate hook initializations (old versions, then new versions)
       case "${_ans_update:-y}" in
         [Yy]|[Yy][Ee][Ss]|"")
-          echo "Updating pre-commit hook versions before setup..."
-          (cd "$gen_dir" && pre-commit autoupdate || true)
+          echo "Updating prek hook versions before setup..."
+          (cd "$gen_dir" && prek auto-update || true)
           ;;
       esac
 
@@ -1111,7 +1111,7 @@ apply-the-template template_name project_path:
       esac
     else
       echo "Non-interactive shell detected; run inside the project:"
-      echo "  (cd \"$gen_dir\" && pre-commit autoupdate && just setup && just validate)"
+      echo "  (cd \"$gen_dir\" && prek auto-update && just setup && just validate)"
     fi
 
 # Test a template end-to-end using defaults, then run just setup/test/validate, and clean up.
@@ -1170,16 +1170,16 @@ test-the-template template_name:
       echo "No justfile found in generated project. Skipping setup/test/validate." >&2
       exit 4
     fi
-    # Initialize a temporary git repository so pre-commit can run inside validate
+    # Initialize a temporary git repository so prek can run inside validate
     (cd "$projdir" && git init)
     (cd "$projdir" && git config user.email "tester@example.com")
     (cd "$projdir" && git config user.name "Template Tester")
     if [ ! -f "$projdir/.gitignore" ]; then
       printf "%s\n" "build/" "dist/" ".cache/" "compile_commands.json" > "$projdir/.gitignore"
     fi
-    # Stage all files so validate/pre-commit can operate on a complete tree
+    # Stage all files so validate/prek can operate on a complete tree
     (cd "$projdir" && git add -A)
-    # Preemptively trust mise config files to avoid interactive prompts in CI/pre-commit
+    # Preemptively trust mise config files to avoid interactive prompts in CI/prek
     if command -v mise >/dev/null 2>&1; then (cd "$projdir" && mise trust -a || true); fi
     # Generate .project-config for Python templates when using Spack
     # This is needed because test-the-template bypasses apply-the-template which normally creates this file
@@ -1195,8 +1195,8 @@ test-the-template template_name:
         echo "Generated .project-config with USE_SPACK=true"
       fi
     fi
-    # Run pre-commit autoupdate before setup to ensure hooks are installed with latest versions
-    (cd "$projdir" && pre-commit autoupdate || true)
+    # Run prek auto-update before setup to ensure hooks are installed with latest versions
+    (cd "$projdir" && prek auto-update || true)
     (cd "$projdir" && env -u PROMPT_COMMAND just setup)
     (cd "$projdir" && just test)
     # Run validate once - fail immediately if hooks fail (no retry)
@@ -1217,26 +1217,26 @@ test-the-template template_name:
     echo "Template '$tmpl' passed setup, test, validate, and package/test-package checks."
 
 # ------------------------------------------------------------------------------
-# Pre-commit validation helpers and commands
+# Prek validation helpers and commands
 # ------------------------------------------------------------------------------
 
-# Bootstrap pre-commit availability and environments
+# Bootstrap prek availability and environments
 [private]
-_precommit_bootstrap:
+_prek_bootstrap:
     #!/usr/bin/env bash
     set -euo pipefail
     export PATH="${HOME}/.local/bin:${PATH}"
-    if ! command -v pre-commit >/dev/null 2>&1; then
-      echo "pre-commit is not installed. Run 'just setup' first (installs via pipx)." >&2
+    if ! command -v prek >/dev/null 2>&1; then
+      echo "prek is not installed. Run 'just setup' first (installs via pipx)." >&2
       exit 1
     fi
     # Ensure environments exist to avoid first-run latency during validation
-    pre-commit install --install-hooks >/dev/null 2>&1 || true
+    prek install --install-hooks >/dev/null 2>&1 || true
 
 # Run formatting hooks (fixers that modify files)
 
 # Shows a line before each formatter and reports only if files were modified.
-format: _precommit_bootstrap
+format: _prek_bootstrap
     #!/usr/bin/env bash
     set -euo pipefail
     export PATH="${HOME}/.local/bin:${PATH}"
@@ -1246,7 +1246,7 @@ format: _precommit_bootstrap
       local hook_id="$1"
       echo "Running $hook_id..."
       local output
-      output=$(pre-commit run "$hook_id" --all-files 2>&1) || true
+      output=$(prek run "$hook_id" --all-files 2>&1) || true
       # Check if hook exists
       if echo "$output" | grep -q "No hook with id"; then
         return 0
@@ -1264,21 +1264,21 @@ format: _precommit_bootstrap
     run_fmt format-justfiles
     echo "==> Formatting complete"
 
-# Validate all files with pre-commit (runs format first, then all hooks once)
+# Validate all files with prek (runs format first, then all hooks once)
 validate: format
     #!/usr/bin/env bash
     set -euo pipefail
     export PATH="${HOME}/.local/bin:${PATH}"
-    pre-commit run --all-files
+    prek run --all-files
 
-# Update pre-commit hook revisions to latest for this repository
-update-pre-commit:
+# Update prek hook revisions to latest for this repository
+update-prek:
     #!/usr/bin/env bash
     set -euo pipefail
     export PATH="${HOME}/.local/bin:${PATH}"
-    pre-commit autoupdate
+    prek auto-update
 
-## Validate only changed files with pre-commit (default: origin/HEAD..HEAD)
+## Validate only changed files with prek (default: origin/HEAD..HEAD)
 ## Usage:
 ##   just validate-changes                 # compare origin/HEAD..HEAD
 ##   just validate-changes base=origin/main
@@ -1303,5 +1303,5 @@ validate-changes base='origin/HEAD' head='HEAD': format
       fi
     fi
 
-    # Run pre-commit on the changed files (once, after format)
-    pre-commit run --from-ref "$base_ref" --to-ref "$head_ref"
+    # Run prek on the changed files (once, after format)
+    prek run --from-ref "$base_ref" --to-ref "$head_ref"
