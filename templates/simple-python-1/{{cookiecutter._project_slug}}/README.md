@@ -6,7 +6,7 @@
 
 - Spack-based system dependency management (Python runtime)
 - Poetry-based Python dependency management and packaging
-- Pre-commit hooks (formatting, linting, security, type-checking, tests)
+- Prek hooks (formatting, linting, security, type-checking, tests)
 - Justfile with common developer tasks
 - Pytest with coverage
 - Docs scaffold in `docs/`
@@ -21,7 +21,7 @@ The following are managed automatically by Spack (installed on first `just setup
 
 The following are installed via pipx/pip:
 - Poetry 2.x
-- pre-commit
+- prek
 
 ## Quickstart
 
@@ -37,7 +37,7 @@ Run tests with coverage:
 just test
 ```
 
-Run all pre-commit hooks on all files:
+Run all prek hooks on all files:
 
 ```bash
 just validate
@@ -97,15 +97,15 @@ just upgrade-pip-dependencies
 
 > **Note:** This upgrades dependencies within their version constraints. To upgrade to a new major version, edit `pyproject.toml` first.
 
-#### Pre-commit hooks
+#### Prek hooks
 
 Updates `.pre-commit-config.yaml` with the newest hook versions (pinned to commit hashes for reproducibility):
 
 ```bash
-just upgrade-pre-commit-dependencies
+just upgrade-prek-dependencies
 ```
 
-> **Note:** Upgrading pre-commit hooks may introduce new linting rules that require code changes. Run `just validate` after upgrading to check for any issues.
+> **Note:** Upgrading prek hooks may introduce new linting rules that require code changes. Run `just validate` after upgrading to check for any issues.
 
 ## Project layout
 

@@ -9,7 +9,7 @@ This document enumerates all improvements this template brings over a single Pyt
 - Spack-based system dependency management for Python runtime with automatic installation.
 - Poetry 2.x project with pyproject-based packaging and dependency groups (dev, test).
 - In-project virtualenv via poetry.toml for clear, repo-local environments.
-- Pre-commit ecosystem wired with quality, formatting, security, and typing hooks (Ruff lint/format, codespell, ripsecrets, Poetry checks, Pyright).
+- Prek ecosystem wired with quality, formatting, security, and typing hooks (Ruff lint/format, codespell, ripsecrets, Poetry checks, Pyright).
 - Justfile with reproducible, idempotent tasks: setup, test with coverage, validate, package wheel, clean, typecheck, valgrind helpers.
 - Pytest configured with coverage and test discovery patterns.
 - Minimal package layout with importable module and unit test.
@@ -31,19 +31,19 @@ This document enumerates all improvements this template brings over a single Pyt
   - Locked dependency management via Poetry; dev and test groups separate runtime vs tooling scopes.
   - In-project virtual environment pinned by [poetry.toml](templates/simple-python-1/{{cookiecutter.project_name}}/poetry.toml) (`.venv` inside repo), avoiding "global venv drift".
 - Code quality automation
-  - Pre-commit pipeline in [.pre-commit-config.yaml](templates/simple-python-1/{{cookiecutter.project_name}}/.pre-commit-config.yaml) with:
-    - Core pre-commit hooks (EOF, whitespace, JSON/TOML/YAML checks, merge/case conflicts, debug statements).
+  - Prek pipeline in [.pre-commit-config.yaml](templates/simple-python-1/{{cookiecutter.project_name}}/.pre-commit-config.yaml) with:
+    - Core prek hooks (EOF, whitespace, JSON/TOML/YAML checks, merge/case conflicts, debug statements).
     - Secret scanning with ripsecrets (fast, local-only).
     - Ruff lint and format for consistent style and autofixes.
     - Poetry integrity check to prevent committing broken config.
-    - Pyright static type checking aligned to the project’s .venv.
+    - Pyright static type checking aligned to the project's .venv.
     - Codespell for docs/text typos.
     - Local hooks to run pytest under coverage and optional Valgrind (manual stage).
 - Reproducible developer workflow
   - [justfile](templates/simple-python-1/{{cookiecutter.project_name}}/justfile) commands wrap common flows:
     - install-poetry, install-deps, install-hooks, setup.
-    - test (coverage), validate (pre-commit on all files including untracked), typecheck (pyright).
-    - package (wheel), clean (artefacts), update-pre-commit.
+    - test (coverage), validate (prek on all files including untracked), typecheck (pyright).
+    - package (wheel), clean (artefacts), update-prek.
     - memory diagnostics: valgrind, debug-malloc-test; sanitizer guidance.
   - Strict bash flags for safety in task recipes.
 - Testing and coverage
@@ -68,8 +68,8 @@ This document enumerates all improvements this template brings over a single Pyt
   - [pyproject.toml](templates/simple-python-1/{{cookiecutter.project_name}}/pyproject.toml): poetry-core backend; [project] metadata; [tool.poetry] package inclusion; dev group (pre-commit, pyright); test group (pytest, coverage). Pyright venvPath/venv, pytest discovery, coverage run/report.
   - [poetry.toml](templates/simple-python-1/{{cookiecutter.project_name}}/poetry.toml): in-project virtualenv.
 - Automation tasks
-  - [justfile](templates/simple-python-1/{{cookiecutter.project_name}}/justfile): setup, test, validate, typecheck, package, clean, valgrind, debug-malloc-test, asan-tsan-info; helper recipes for pipx/poetry install and pre-commit installation; fd-based file listing to include untracked files.
-- Pre-commit automation
+  - [justfile](templates/simple-python-1/{{cookiecutter.project_name}}/justfile): setup, test, validate, typecheck, package, clean, valgrind, debug-malloc-test, asan-tsan-info; helper recipes for pipx/poetry install and prek installation; fd-based file listing to include untracked files.
+- Prek automation
   - [.pre-commit-config.yaml](templates/simple-python-1/{{cookiecutter.project_name}}/.pre-commit-config.yaml): curated hooks
     - pre-commit-hooks repo: end-of-file-fixer, trailing-whitespace, check-added-large-files, check-merge-conflict, check-case-conflict, check-json, check-toml, check-yaml, mixed-line-ending, debug-statements.
     - ripsecrets: secret scanning.
@@ -123,9 +123,9 @@ This document enumerates all improvements this template brings over a single Pyt
 - Spack documentation: https://spack.readthedocs.io/en/latest/
 - Spack environments: https://spack.readthedocs.io/en/latest/environments.html
 - Spack getting started: https://spack.readthedocs.io/en/latest/getting_started.html
-- Poetry pre-commit hooks: https://python-poetry.org/docs/pre-commit-hooks
-- pre-commit framework documentation: https://pre-commit.com/
-- Ruff pre-commit hooks: https://github.com/astral-sh/ruff-pre-commit
+- Poetry prek hooks: https://python-poetry.org/docs/pre-commit-hooks
+- prek framework documentation: https://prek.j178.dev/
+- Ruff prek hooks: https://github.com/astral-sh/ruff-pre-commit
 - Pyright pre-commit hook (pyright-python): https://github.com/RobertCraigie/pyright-python
 - ripsecrets secret scanner: https://github.com/sirwart/ripsecrets
 

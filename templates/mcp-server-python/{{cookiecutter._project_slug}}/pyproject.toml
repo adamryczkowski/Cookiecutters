@@ -30,7 +30,7 @@ pydantic-settings = "^2.7.0"
 click = "^8.1.0"
 
 [tool.poetry.group.dev.dependencies]
-pre-commit = "^4.0.1"
+prek = "^0.2.27"
 pyright = "^1.1.405"
 
 [tool.poetry.group.test.dependencies]

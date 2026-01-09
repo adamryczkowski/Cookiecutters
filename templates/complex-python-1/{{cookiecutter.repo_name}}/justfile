@@ -37,7 +37,7 @@ format: install
       local extra_args="${2:-}"
       echo "Running $hook_id..."
       local output
-      output=$(pre-commit run "$hook_id" --all-files $extra_args 2>&1) || true
+      output=$(prek run "$hook_id" --all-files $extra_args 2>&1) || true
       # Check if hook exists
       if echo "$output" | grep -q "No hook with id"; then
         return 0
@@ -63,13 +63,13 @@ format: install
     run_fmt typos
     echo "==> Formatting complete"
 
-# Run all pre-commit hooks on all files (runs format first)
+# Run all prek hooks on all files (runs format first)
 # Fails with non-zero exit code if any hook fails.
 validate: format
     #!/usr/bin/env bash
     set -euo pipefail
-    echo "==> Running all pre-commit hooks"
-    pre-commit run --all-files
+    echo "==> Running all prek hooks"
+    prek run --all-files
 
 # Clean build artifacts and virtualenvs
 clean:
@@ -80,16 +80,19 @@ clean:
       (cd "$p" && rm -rf .venv .pytest_cache .mypy_cache .ruff_cache dist build .coverage htmlcov)
     done
 
-# Upgrade pre-commit hooks to their latest versions
+# Upgrade prek hooks to their latest versions
 # Updates .pre-commit-config.yaml with newest hook versions (pinned to commit hashes)
-upgrade-pre-commit-dependencies:
+upgrade-prek-dependencies:
     #!/usr/bin/env bash
     set -euo pipefail
     # Use --freeze to pin to commit hashes and avoid mutable tag warnings
-    pre-commit autoupdate --freeze
+    prek auto-update --freeze
 
-# Alias for upgrade-pre-commit-dependencies (legacy name)
-alias update-pre-commit := upgrade-pre-commit-dependencies
+# Alias for upgrade-prek-dependencies (legacy name)
+alias update-prek := upgrade-prek-dependencies
+
+# Backward-compatible alias for update-pre-commit (required by template hooks)
+alias update-pre-commit := upgrade-prek-dependencies
 
 # Upgrade Poetry dependencies in all subprojects
 # Updates pyproject.toml dependencies to their latest compatible versions and regenerates lock files
@@ -103,7 +106,7 @@ upgrade-pip-dependencies:
 
 # Upgrade all project dependencies
 # Runs all upgrade-*-dependencies recipes to update all dependency categories
-upgrade-dependencies: upgrade-pip-dependencies upgrade-pre-commit-dependencies
+upgrade-dependencies: upgrade-pip-dependencies upgrade-prek-dependencies
 
 # Create/update poetry.lock in each project (without upgrading)
 poetry-lock:
@@ -114,13 +117,13 @@ poetry-lock:
       (cd "$p" && poetry lock)
     done
 
-# Install pre-commit hooks into .git/hooks (ensures hooks are fetched)
+# Install prek hooks into .git/hooks (ensures hooks are fetched)
 install-hooks: install
     #!/usr/bin/env bash
     set -euo pipefail
-    pre-commit install --install-hooks
+    prek install --install-hooks
 
-# Setup development environment: install deps + pre-commit hooks
+# Setup development environment: install deps + prek hooks
 setup: install install-hooks
     #!/usr/bin/env bash
     set -euo pipefail

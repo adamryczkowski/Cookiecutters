@@ -10,7 +10,7 @@ Quick start:
 1. Install Poetry and Just.
 2. In the repo root, run:
 
-   - just setup        # install deps and set up pre-commit (if available)
+   - just setup        # install deps and set up prek (if available)
    - just validate     # install and test all projects
 
 == Upgrading Dependencies
@@ -37,13 +37,13 @@ just upgrade-pip-dependencies
 
 NOTE: This upgrades dependencies within their version constraints. To upgrade to a new major version, edit `pyproject.toml` first.
 
-==== Pre-commit hooks
+==== Prek hooks
 
 Updates `.pre-commit-config.yaml` with the newest hook versions (pinned to commit hashes for reproducibility):
 
 ----
-just upgrade-pre-commit-dependencies
+just upgrade-prek-dependencies
 ----
 
-NOTE: Upgrading pre-commit hooks may introduce new linting rules that require code changes. Run `just validate` after upgrading to check for any issues.
+NOTE: Upgrading prek hooks may introduce new linting rules that require code changes. Run `just validate` after upgrading to check for any issues.
 

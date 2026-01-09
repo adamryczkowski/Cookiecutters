@@ -142,7 +142,7 @@ just test-integration
 # Format code
 just format
 
-# Run all pre-commit hooks
+# Run all prek hooks
 just validate
 
 # Type checking
@@ -183,15 +183,15 @@ just upgrade-pip-dependencies
 
 > **Note:** This upgrades dependencies within their version constraints. To upgrade to a new major version, edit `pyproject.toml` first.
 
-#### Pre-commit hooks
+#### Prek hooks
 
 Updates `.pre-commit-config.yaml` with the newest hook versions (pinned to commit hashes for reproducibility):
 
 ```bash
-just upgrade-pre-commit-dependencies
+just upgrade-prek-dependencies
 ```
 
-> **Note:** Upgrading pre-commit hooks may introduce new linting rules that require code changes. Run `just validate` after upgrading to check for any issues.
+> **Note:** Upgrading prek hooks may introduce new linting rules that require code changes. Run `just validate` after upgrading to check for any issues.
 
 ## Systemd Service (Linux)
 

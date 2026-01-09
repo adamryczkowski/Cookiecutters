@@ -84,17 +84,17 @@ install-deps: install-poetry
     fi
     poetry install --with dev,test
 
-# Install pre-commit hooks into .git/hooks
+# Install prek hooks into .git/hooks
 install-hooks: install-deps
     #!/usr/bin/env bash
     set -euo pipefail
-    poetry run pre-commit install --install-hooks
+    poetry run prek install --install-hooks
 
 # =============================================================================
 # Setup
 # =============================================================================
 
-# Setup development environment: poetry deps + pre-commit hooks
+# Setup development environment: poetry deps + prek hooks
 setup: install-deps install-hooks
     #!/usr/bin/env bash
     set -euo pipefail
@@ -149,7 +149,7 @@ format: install-deps
       local extra_args="${2:-}"
       echo "Running $hook_id..."
       local output
-      output=$(poetry run pre-commit run "$hook_id" --all-files $extra_args 2>&1) || true
+      output=$(poetry run prek run "$hook_id" --all-files $extra_args 2>&1) || true
       if echo "$output" | grep -q "No hook with id"; then
         return 0
       fi
@@ -170,22 +170,25 @@ format: install-deps
     run_fmt format-justfile
     echo "==> Formatting complete"
 
-# Run all pre-commit hooks on all files (runs format first)
+# Run all prek hooks on all files (runs format first)
 validate: format
     #!/usr/bin/env bash
     set -euo pipefail
-    echo "==> Running all pre-commit hooks"
-    poetry run pre-commit run --all-files
+    echo "==> Running all prek hooks"
+    poetry run prek run --all-files
 
-# Upgrade pre-commit hooks to their latest versions
+# Upgrade prek hooks to their latest versions
 # Updates .pre-commit-config.yaml with newest hook versions (pinned to commit hashes)
-upgrade-pre-commit-dependencies:
+upgrade-prek-dependencies:
     #!/usr/bin/env bash
     set -euo pipefail
-    poetry run pre-commit autoupdate --freeze
+    poetry run prek auto-update --freeze
 
-# Alias for upgrade-pre-commit-dependencies (legacy name)
-alias update-pre-commit := upgrade-pre-commit-dependencies
+# Alias for upgrade-prek-dependencies (legacy name)
+alias update-prek := upgrade-prek-dependencies
+
+# Backward-compatible alias for update-pre-commit (required by template hooks)
+alias update-pre-commit := upgrade-prek-dependencies
 
 # Upgrade Poetry dependencies
 # Updates pyproject.toml dependencies to their latest compatible versions and regenerates lock file
@@ -196,7 +199,7 @@ upgrade-pip-dependencies:
 
 # Upgrade all project dependencies
 # Runs all upgrade-*-dependencies recipes to update all dependency categories
-upgrade-dependencies: upgrade-pip-dependencies upgrade-pre-commit-dependencies
+upgrade-dependencies: upgrade-pip-dependencies upgrade-prek-dependencies
 
 # =============================================================================
 # Build & Package
