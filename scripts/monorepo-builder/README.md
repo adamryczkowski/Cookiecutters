@@ -54,7 +54,7 @@ poetry run pyright
 
 ## Project Structure
 
-```
+```text
 monorepo_builder/
 ├── __init__.py
 ├── __main__.py          # Entry point for python -m

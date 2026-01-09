@@ -157,3 +157,9 @@ repos:
         entry: bash -lc 'env -u GIT_INDEX_FILE just test-the-template mcp-server-python'
         pass_filenames: false
         files: ^templates/mcp-server-python/
+      - id: test-monorepo-builder
+        name: 'Test monorepo-builder: validate and test'
+        language: system
+        entry: bash -lc 'cd scripts/monorepo-builder && just test'
+        pass_filenames: false
+        files: ^scripts/monorepo-builder/
