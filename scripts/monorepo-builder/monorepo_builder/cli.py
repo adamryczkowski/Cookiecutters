@@ -8,6 +8,8 @@ from rich.console import Console
 from rich.table import Table
 
 from monorepo_builder import __version__
+from monorepo_builder.core.models import MonorepoConfig
+from monorepo_builder.prompts import MonorepoPrompter, SubprojectPrompter
 from monorepo_builder.templates import TemplateCategory, TemplateDiscovery
 
 app = typer.Typer(
@@ -59,6 +61,14 @@ def create(
             help="Name of the monorepo.",
         ),
     ] = None,
+    templates_dir: Annotated[
+        Optional[Path],
+        typer.Option(
+            "--templates-dir",
+            "-t",
+            help="Path to templates directory (auto-detected if not specified).",
+        ),
+    ] = None,
 ) -> None:
     """Create a new monorepo from cookiecutter templates.
 
@@ -68,26 +78,83 @@ def create(
     console.print("[bold blue]Monorepo Builder[/bold blue]")
     console.print()
 
-    if name:
-        console.print(f"Creating monorepo: [green]{name}[/green]")
-    if output_dir:
-        console.print(f"Output directory: [green]{output_dir}[/green]")
+    try:
+        # Discover available templates
+        try:
+            discovery = TemplateDiscovery(templates_dir)
+        except FileNotFoundError as e:
+            console.print(f"[red]Error:[/red] {e}")
+            raise typer.Exit(1) from e
 
-    # TODO: Implement interactive prompts (Milestone 3)
-    # TODO: Implement template generation (Milestone 5)
+        available_templates = discovery.discover_templates()
 
-    console.print()
-    console.print(
-        "[yellow]Note:[/yellow] Interactive monorepo creation is not yet implemented."
-    )
-    console.print("This is a placeholder for Milestone 3 (Interactive Prompts).")
-    console.print()
-    console.print("Planned features:")
-    console.print("  • Interactive template selection")
-    console.print("  • Subproject configuration")
-    console.print("  • Dependency specification")
-    console.print("  • Root justfile generation")
-    console.print("  • .monorepo.yaml metadata")
+        if not available_templates:
+            console.print("[red]Error:[/red] No templates found.")
+            raise typer.Exit(1)
+
+        # Initialize prompters
+        monorepo_prompter = MonorepoPrompter(console=console)
+        subproject_prompter = SubprojectPrompter(console=console)
+
+        # Prompt for monorepo configuration
+        default_name = name or "my-monorepo"
+        monorepo_name, monorepo_path, environment = (
+            monorepo_prompter.prompt_full_config(
+                default_name=default_name,
+                default_location=output_dir,
+            )
+        )
+
+        # Prompt for subprojects
+        subprojects = subproject_prompter.prompt_multiple_subprojects(
+            available_templates=available_templates,
+            monorepo_path=monorepo_path,
+            min_subprojects=1,
+        )
+
+        # Display summary
+        subproject_prompter.display_subprojects_summary(subprojects)
+
+        # Confirm configuration
+        if not monorepo_prompter.confirm_configuration(
+            monorepo_name, monorepo_path, environment
+        ):
+            console.print("[yellow]Monorepo creation cancelled.[/yellow]")
+            raise typer.Exit(0)
+
+        # Create the MonorepoConfig
+        config = MonorepoConfig(
+            name=monorepo_name,
+            path=monorepo_path,
+            subprojects=subprojects,
+            environment=environment,
+        )
+
+        # Display final configuration
+        console.print()
+        console.print("[bold green]Configuration complete![/bold green]")
+        console.print()
+        console.print(f"Monorepo: [bold]{config.name}[/bold]")
+        console.print(f"Path: {config.path}")
+        console.print(f"Subprojects: {len(config.subprojects)}")
+        console.print()
+
+        # TODO: Implement template generation (Milestone 5)
+        console.print(
+            "[yellow]Note:[/yellow] Template generation is not yet implemented."
+        )
+        console.print("This will be added in Milestone 5.")
+        console.print()
+        console.print("Planned next steps:")
+        console.print("  • Generate subprojects from templates")
+        console.print("  • Create root justfile with modules")
+        console.print("  • Generate .monorepo.yaml metadata")
+        console.print("  • Set up root pre-commit configuration")
+
+    except KeyboardInterrupt:
+        console.print()
+        console.print("[yellow]Operation cancelled by user.[/yellow]")
+        raise typer.Exit(130) from None
 
 
 def _get_category_style(category: TemplateCategory) -> str:
