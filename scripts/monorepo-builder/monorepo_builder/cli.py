@@ -1,11 +1,14 @@
 """CLI interface for monorepo-builder using Typer."""
 
+from pathlib import Path
 from typing import Annotated, Optional
 
 import typer
 from rich.console import Console
+from rich.table import Table
 
 from monorepo_builder import __version__
+from monorepo_builder.templates import TemplateCategory, TemplateDiscovery
 
 app = typer.Typer(
     name="monorepo-builder",
@@ -71,14 +74,13 @@ def create(
         console.print(f"Output directory: [green]{output_dir}[/green]")
 
     # TODO: Implement interactive prompts (Milestone 3)
-    # TODO: Implement template discovery (Milestone 2)
     # TODO: Implement template generation (Milestone 5)
 
     console.print()
     console.print(
         "[yellow]Note:[/yellow] Interactive monorepo creation is not yet implemented."
     )
-    console.print("This is a placeholder for Milestone 1 (Project Foundation).")
+    console.print("This is a placeholder for Milestone 3 (Interactive Prompts).")
     console.print()
     console.print("Planned features:")
     console.print("  • Interactive template selection")
@@ -88,28 +90,158 @@ def create(
     console.print("  • .monorepo.yaml metadata")
 
 
+def _get_category_style(category: TemplateCategory) -> str:
+    """Get Rich style for a template category."""
+    styles = {
+        TemplateCategory.PYTHON: "green",
+        TemplateCategory.CPP: "blue",
+        TemplateCategory.MIXED: "magenta",
+        TemplateCategory.DOCUMENTATION: "cyan",
+        TemplateCategory.PRESENTATION: "yellow",
+        TemplateCategory.SHELL: "red",
+        TemplateCategory.MOBILE: "bright_blue",
+    }
+    return styles.get(category, "white")
+
+
 @app.command(name="list-templates")
-def list_templates() -> None:
+def list_templates(
+    templates_dir: Annotated[
+        Optional[Path],
+        typer.Option(
+            "--templates-dir",
+            "-t",
+            help="Path to templates directory (auto-detected if not specified).",
+        ),
+    ] = None,
+    show_excluded: Annotated[
+        bool,
+        typer.Option(
+            "--show-excluded",
+            "-e",
+            help="Show templates that are excluded from monorepo building.",
+        ),
+    ] = False,
+    category: Annotated[
+        Optional[str],
+        typer.Option(
+            "--category",
+            "-c",
+            help="Filter by category (python, cpp, documentation, etc.).",
+        ),
+    ] = None,
+    verbose: Annotated[
+        bool,
+        typer.Option(
+            "--verbose",
+            "-V",
+            help="Show additional details including cookiecutter variables.",
+        ),
+    ] = False,
+) -> None:
     """List available cookiecutter templates.
 
     Shows all templates that can be used to create subprojects in a monorepo.
+    Templates are discovered from the templates/ directory in the Cookiecutters
+    repository.
     """
+    try:
+        discovery = TemplateDiscovery(templates_dir)
+    except FileNotFoundError as e:
+        console.print(f"[red]Error:[/red] {e}")
+        raise typer.Exit(1) from e
+
+    templates = discovery.discover_templates(include_excluded=show_excluded)
+
+    # Filter by category if specified
+    if category:
+        try:
+            cat_filter = TemplateCategory(category.lower())
+            templates = [t for t in templates if t.category == cat_filter]
+        except ValueError:
+            valid_categories = ", ".join(c.value for c in TemplateCategory)
+            console.print(
+                f"[red]Error:[/red] Invalid category '{category}'. "
+                f"Valid categories: {valid_categories}"
+            )
+            raise typer.Exit(1) from None
+
+    if not templates:
+        console.print("[yellow]No templates found.[/yellow]")
+        if category:
+            console.print(f"No templates match category: {category}")
+        raise typer.Exit(0)
+
     console.print("[bold blue]Available Templates[/bold blue]")
     console.print()
 
-    # TODO: Implement template discovery (Milestone 2)
-    console.print("[yellow]Note:[/yellow] Template discovery is not yet implemented.")
-    console.print("This is a placeholder for Milestone 2 (Template Discovery).")
+    # Create a table for template display
+    table = Table(show_header=True, header_style="bold")
+    table.add_column("Template", style="bold white")
+    table.add_column("Category")
+    table.add_column("Description")
+    if show_excluded:
+        table.add_column("Status")
+
+    for template in templates:
+        cat_style = _get_category_style(template.category)
+        category_display = f"[{cat_style}]{template.category.value}[/{cat_style}]"
+
+        if show_excluded:
+            if template.excluded:
+                status = f"[red]Excluded: {template.exclusion_reason}[/red]"
+            else:
+                status = "[green]Available[/green]"
+            table.add_row(
+                template.name,
+                category_display,
+                template.description,
+                status,
+            )
+        else:
+            table.add_row(
+                template.name,
+                category_display,
+                template.description,
+            )
+
+    console.print(table)
+
+    # Show summary
     console.print()
-    console.print("Expected templates:")
-    console.print("  • simple-python-1 - Simple Python project with Poetry")
-    console.print("  • mcp-server-python - MCP server in Python")
-    console.print("  • simple-cpp23 - C++23 project with CMake")
-    console.print("  • nanobind-cpp23-poetry - Python bindings for C++23")
-    console.print("  • bash - Bash script project")
-    console.print("  • asciidoc-framework - AsciiDoc documentation")
-    console.print("  • slidev-presentation - Slidev presentation")
-    console.print("  • flutter-cpp-ffi - Flutter with C++ FFI")
+    available_count = len([t for t in templates if not t.excluded])
+    excluded_count = len([t for t in templates if t.excluded])
+
+    if show_excluded:
+        console.print(
+            f"[dim]Total: {len(templates)} templates "
+            f"({available_count} available, {excluded_count} excluded)[/dim]"
+        )
+    else:
+        console.print(f"[dim]Total: {available_count} templates available[/dim]")
+
+    # Show verbose details if requested
+    if verbose:
+        console.print()
+        console.print("[bold]Template Details:[/bold]")
+        for template in templates:
+            console.print()
+            console.print(f"[bold]{template.name}[/bold]")
+            console.print(f"  Path: {template.path}")
+            console.print(f"  Category: {template.category.value}")
+
+            # Show non-private variables
+            public_vars = {
+                k: v for k, v in template.variables.items() if not k.startswith("_")
+            }
+            if public_vars:
+                console.print("  Variables:")
+                for var_name, var_default in public_vars.items():
+                    if isinstance(var_default, list):
+                        default_display = f"[{', '.join(str(v) for v in var_default)}]"
+                    else:
+                        default_display = str(var_default)
+                    console.print(f"    • {var_name}: {default_display}")
 
 
 if __name__ == "__main__":
