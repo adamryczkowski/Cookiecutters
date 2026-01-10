@@ -1250,31 +1250,37 @@ This section outlines the phased implementation plan with concrete milestones.
   - [ ] Other templates as needed
 - [ ] **Deliverable:** All templates declare their environment requirements
 
-### Phase 2: Aggregation (Weeks 3-4)
+### Phase 2: Aggregation - SKIPPED
 
-#### Milestone 2.1: Spack Aggregator
+**Decision (January 2025):** This phase is intentionally skipped.
 
-- [ ] Implement `SpackAggregator` class
-- [ ] Implement spec merging with version conflict resolution
-- [ ] Implement source tracking (which subproject contributed each spec)
-- [ ] Add support for Spack's `include_concrete` (hierarchical mode)
-- [ ] Add unit tests for aggregation logic
-- [ ] **Deliverable:** Root `spack.yaml` can be generated/updated from subproject specs
+**Rationale:**
 
-#### Milestone 2.2: mise Aggregator
+Both mise and Spack have native monorepo support that makes custom aggregation unnecessary:
 
-- [ ] Implement `MiseAggregator` class
-- [ ] Implement tool merging with version conflict resolution
-- [ ] Add support for mise's `experimental_monorepo_root` (hierarchical mode)
-- [ ] Add unit tests for aggregation logic
-- [ ] **Deliverable:** Root `mise.toml` can be generated/updated from subproject tools
+1. **mise**: Uses `experimental_monorepo_root = true` which allows subprojects to maintain
+   their own `mise.toml` files. Tools are inherited from parent configs with overrides.
+   All descendant config files are implicitly trusted when the root is trusted.
 
-#### Milestone 2.3: Mamba Aggregator (Optional)
+2. **Spack**: Uses `include_concrete` to reference subproject `spack.yaml` files.
+   The root environment gathers information from existing environment's `spack.lock` files.
 
-- [ ] Implement `MambaAggregator` class
-- [ ] Implement package merging for `environment.yml`
-- [ ] Add unit tests for aggregation logic
-- [ ] **Deliverable:** Root `environment.yml` can be generated/updated from subproject packages
+3. **Conflict resolution is delegated to the developer**: Different subprojects can use
+   different versions of software. Whether that's an error depends on the use case.
+   The monorepo will happily use conflicting versions as long as they are in different
+   subprojects with their own environment configurations.
+
+**Approach:** Use hierarchical mode where:
+- Subprojects maintain their own complete config files (`spack.yaml`, `mise.toml`)
+- Root config files reference subproject configs (if needed)
+- Native tool support handles inheritance and merging
+- No custom aggregation or version conflict resolution is implemented
+
+**Benefits:**
+- Simpler implementation
+- Subprojects are more self-contained
+- Native tool support handles edge cases
+- Developer has full control over environment configuration per subproject
 
 ### Phase 3: Integration (Weeks 5-6)
 
@@ -1341,22 +1347,22 @@ This section outlines the phased implementation plan with concrete milestones.
 
 ### Milestone Summary
 
-| Phase | Milestone | Duration | Dependencies |
-|-------|-----------|----------|--------------|
-| 1 | Foundation | 2 weeks | None |
-| 2 | Aggregation | 2 weeks | Phase 1 |
-| 3 | Integration | 2 weeks | Phase 2 |
-| 4 | Removal | 2 weeks | Phase 3 |
-| 5 | Justfile & Docs | 2 weeks | Phase 4 |
-| **Total** | | **10 weeks** | |
+| Phase | Milestone | Duration | Dependencies | Status |
+|-------|-----------|----------|--------------|--------|
+| 1 | Foundation | 2 weeks | None | ✅ Complete |
+| 2 | Aggregation | SKIPPED | Phase 1 | ⏭️ Skipped (use native tool support) |
+| 3 | Integration | 2 weeks | Phase 1 | Pending |
+| 4 | Removal | 2 weeks | Phase 3 | Pending |
+| 5 | Justfile & Docs | 2 weeks | Phase 4 | Pending |
+| **Total** | | **8 weeks** | | |
 
 ### Success Criteria
 
 1. **Detection**: Builder correctly identifies environment tools from any template
-2. **Aggregation**: Root config files correctly aggregate specs/tools from all subprojects
-3. **Tracking**: `.monorepo.yaml` accurately tracks which subproject contributed what
-4. **Removal**: Orphaned specs/tools are removed when subprojects are deleted
-5. **Cleanup**: Empty config files are deleted when no subprojects need them
+2. **Hierarchical Config**: Subprojects maintain their own config files (`spack.yaml`, `mise.toml`)
+3. **Tracking**: `.monorepo.yaml` accurately tracks which environment tools each subproject uses
+4. **Native Tool Support**: Leverage mise's `experimental_monorepo_root` and Spack's `include_concrete`
+5. **Developer Control**: Conflict resolution is delegated to the developer, not automated
 6. **Backward Compatibility**: Existing monorepos continue to work
 7. **Test Coverage**: >90% coverage for environment module
 
@@ -1364,15 +1370,22 @@ This section outlines the phased implementation plan with concrete milestones.
 
 ## Summary
 
-This plan addresses the four key requirements:
+This plan addresses the key requirements using a **hierarchical approach** that leverages native tool support:
 
 1. **Detection**: Multi-layered approach using template metadata, file detection, and content analysis
 2. **Inference**: Examine root-level config files to determine current tool state
-3. **Modification**: Lazy initialization with aggregation of specs/tools from subprojects
-4. **Removal**: Track contributions per subproject, remove orphaned specs/tools, clean up empty files
+3. **Hierarchical Configuration**: Subprojects maintain their own config files; native tools handle inheritance
+4. **Developer Control**: Version conflicts are delegated to the developer, not automated
+
+**Key decision (January 2025):** Phase 2 (Aggregation) is intentionally skipped because:
+- Both mise and Spack have native monorepo support
+- Subprojects can use different versions of software without conflict
+- Conflict resolution depends on the use case and should be a developer decision
+
+**Native tool features leveraged:**
+- **mise**: `experimental_monorepo_root = true` enables hierarchical config inheritance
+- **Spack**: `include_concrete` allows referencing subproject environments
 
 The implementation follows the existing monorepo-builder architecture and maintains backward compatibility with existing templates and monorepos.
-
-**Key insight from research:** Both mise and Spack have native monorepo support features (`experimental_monorepo_root` and `include_concrete` respectively) that can simplify the implementation by using a hierarchical approach where subprojects maintain their own config files and the root config references them.
 
 **Mamba assessment:** Mamba/conda can partially replace Spack for standard C++ toolchains and Python environments, but lacks native monorepo support and cannot replace mise for Flutter/dev tools. The recommended approach is to use Spack + mise as the primary tools, with mamba as an optional addition for data science workflows.
