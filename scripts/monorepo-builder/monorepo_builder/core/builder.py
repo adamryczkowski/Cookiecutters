@@ -23,11 +23,17 @@ from monorepo_builder.core.exceptions import (
     MonorepoNotFoundError,
     SubprojectExistsError,
 )
-from monorepo_builder.core.models import MonorepoConfig, SubprojectConfig
+from monorepo_builder.core.models import (
+    EnvironmentToolInfo,
+    MonorepoConfig,
+    SubprojectConfig,
+)
+from monorepo_builder.environment.detector import EnvironmentDetector
 from monorepo_builder.graph.dependency import DependencyGraph
 from monorepo_builder.graph.topological import TopologicalSorter
 from monorepo_builder.metadata.reader import MetadataReader
-from monorepo_builder.metadata.schema import MONOREPO_METADATA_FILENAME
+from monorepo_builder.metadata.schema import MONOREPO_METADATA_FILENAME, ProjectMetadata
+from monorepo_builder.metadata.writer import MetadataWriter
 from monorepo_builder.output.root_files import GeneratedFiles, RootFileGenerator
 from monorepo_builder.templates.adapters import AdapterRegistry
 from monorepo_builder.templates.discovery import TemplateDiscovery
@@ -153,6 +159,8 @@ class MonorepoBuilder:
         adapter_registry: AdapterRegistry | None = None,
         root_file_generator: RootFileGenerator | None = None,
         metadata_reader: MetadataReader | None = None,
+        metadata_writer: MetadataWriter | None = None,
+        environment_detector: EnvironmentDetector | None = None,
     ) -> None:
         """Initialize the monorepo builder.
 
@@ -164,6 +172,8 @@ class MonorepoBuilder:
             adapter_registry: Optional adapter registry instance.
             root_file_generator: Optional root file generator instance.
             metadata_reader: Optional metadata reader instance.
+            metadata_writer: Optional metadata writer instance.
+            environment_detector: Optional environment detector instance.
         """
         self.console = console or Console()
         self._templates_dir = templates_dir
@@ -174,6 +184,8 @@ class MonorepoBuilder:
         self.adapter_registry = adapter_registry or AdapterRegistry()
         self.root_file_generator = root_file_generator or RootFileGenerator()
         self.metadata_reader = metadata_reader or MetadataReader()
+        self.metadata_writer = metadata_writer or MetadataWriter()
+        self.environment_detector = environment_detector or EnvironmentDetector()
 
         # Progress tracking
         self._progress = BuildProgress()
@@ -389,7 +401,8 @@ class MonorepoBuilder:
         2. Validates the new subproject doesn't conflict
         3. Generates the subproject from template
         4. Adapts it for monorepo context
-        5. Updates root files and metadata
+        5. Detects environment tools from the generated subproject
+        6. Updates root files and metadata with environment tracking
 
         Args:
             monorepo_path: Path to the existing monorepo.
@@ -438,6 +451,30 @@ class MonorepoBuilder:
         if gen_result.output_path:
             self._adapt_subproject(subproject, gen_result.output_path, monorepo_path)
 
+        # Detect environment tools from the generated subproject
+        env_info = EnvironmentToolInfo()
+        if gen_result.output_path and gen_result.output_path.exists():
+            env_requirements = self.environment_detector.detect(gen_result.output_path)
+            env_info = EnvironmentToolInfo.from_requirements(env_requirements)
+            logger.info(
+                "Detected environment tools for '%s': %s",
+                subproject.name,
+                env_info.tools,
+            )
+
+        # Create project metadata with environment info
+        project_metadata = ProjectMetadata(
+            template=subproject.template,
+            path=str(subproject.path),
+            dependencies=subproject.dependencies,
+            environment=env_info,
+        )
+
+        # Update .monorepo.yaml with the new project including environment info
+        self.metadata_writer.add_project(
+            monorepo_path, subproject.name, project_metadata
+        )
+
         # Build updated config for root file updates
         existing_subprojects = [
             SubprojectConfig(
@@ -456,7 +493,7 @@ class MonorepoBuilder:
             subprojects=existing_subprojects,
         )
 
-        # Update root files
+        # Update root files (justfile, README)
         self.root_file_generator.add_subproject_to_root(
             updated_config, subproject.name, monorepo_path
         )

@@ -5,9 +5,14 @@ from __future__ import annotations
 import re
 from datetime import datetime
 from pathlib import Path
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
+
+from monorepo_builder.environment.detector import EnvironmentTool
+
+if TYPE_CHECKING:
+    from monorepo_builder.environment.detector import EnvironmentRequirements
 
 
 class TemplateInfo(BaseModel):
@@ -222,11 +227,94 @@ class MonorepoConfig(BaseModel):
         return None
 
 
+class EnvironmentToolInfo(BaseModel):
+    """Environment tool information for a subproject.
+
+    This model tracks which environment management tools a subproject uses
+    and what specific packages/tools it contributes to the monorepo environment.
+
+    Attributes:
+        tools: List of environment tools used (spack, mise, mamba)
+        spack_specs: Spack package specs contributed by this project
+        mise_tools: mise tools and versions contributed by this project
+        mamba_packages: mamba/conda packages contributed by this project
+    """
+
+    model_config = ConfigDict(frozen=True)
+
+    tools: list[str] = Field(
+        default_factory=list,
+        description="List of environment tools used (spack, mise, mamba)",
+    )
+    spack_specs: list[str] = Field(
+        default_factory=list,
+        description="Spack package specs contributed by this project",
+    )
+    mise_tools: dict[str, str] = Field(
+        default_factory=dict,
+        description="mise tools and versions contributed by this project",
+    )
+    mamba_packages: list[str] = Field(
+        default_factory=list,
+        description="mamba/conda packages contributed by this project",
+    )
+
+    @classmethod
+    def from_requirements(
+        cls, requirements: "EnvironmentRequirements"
+    ) -> EnvironmentToolInfo:
+        """Create EnvironmentToolInfo from detected requirements.
+
+        Args:
+            requirements: The detected environment requirements.
+
+        Returns:
+            EnvironmentToolInfo instance.
+        """
+        # Import here to avoid circular import at module level
+        from monorepo_builder.environment.detector import EnvironmentRequirements
+
+        if not isinstance(requirements, EnvironmentRequirements):
+            msg = f"Expected EnvironmentRequirements, got {type(requirements)}"
+            raise TypeError(msg)
+
+        return cls(
+            tools=[
+                tool.value
+                for tool in requirements.tools
+                if tool != EnvironmentTool.NONE
+            ],
+            spack_specs=list(requirements.spack_specs),
+            mise_tools=requirements.mise_tools_dict,
+            mamba_packages=list(requirements.mamba_packages),
+        )
+
+    @property
+    def has_spack(self) -> bool:
+        """Check if Spack is used."""
+        return EnvironmentTool.SPACK.value in self.tools
+
+    @property
+    def has_mise(self) -> bool:
+        """Check if mise is used."""
+        return EnvironmentTool.MISE.value in self.tools
+
+    @property
+    def has_mamba(self) -> bool:
+        """Check if mamba/conda is used."""
+        return EnvironmentTool.MAMBA.value in self.tools
+
+    @property
+    def is_empty(self) -> bool:
+        """Check if no environment tools are configured."""
+        return not self.tools
+
+
 class ProjectMetadata(BaseModel):
     """Metadata for a single project in .monorepo.yaml.
 
     This model represents the stored metadata for a subproject,
-    including its template and dependencies.
+    including its template, dependencies, and environment tool information.
     """
 
     model_config = ConfigDict(frozen=True)
@@ -242,6 +330,10 @@ class ProjectMetadata(BaseModel):
     dependencies: list[str] = Field(
         default_factory=list,
         description="Names of projects this one depends on",
+    )
+    environment: EnvironmentToolInfo = Field(
+        default_factory=EnvironmentToolInfo,
+        description="Environment tool information for this project",
     )
 
 

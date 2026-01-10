@@ -265,4 +265,18 @@ class MetadataWriter:
         data["path"] = project.path
         if project.dependencies:
             data["dependencies"] = list(project.dependencies)
+
+        # Add environment info if present
+        if not project.environment.is_empty:
+            env_data = CommentedMap()
+            if project.environment.tools:
+                env_data["tools"] = list(project.environment.tools)
+            if project.environment.spack_specs:
+                env_data["spack_specs"] = list(project.environment.spack_specs)
+            if project.environment.mise_tools:
+                env_data["mise_tools"] = dict(project.environment.mise_tools)
+            if project.environment.mamba_packages:
+                env_data["mamba_packages"] = list(project.environment.mamba_packages)
+            data["environment"] = env_data
+
         return data

@@ -17,6 +17,7 @@ from monorepo_builder.core.exceptions import (
     InvalidConfigurationError,
     MonorepoNotFoundError,
 )
+from monorepo_builder.core.models import EnvironmentToolInfo
 from monorepo_builder.metadata.schema import (
     MONOREPO_METADATA_FILENAME,
     EnvironmentMetadata,
@@ -117,10 +118,20 @@ class MetadataReader:
 
             for name, project_data in projects_data.items():
                 if isinstance(project_data, dict):
+                    # Parse project environment info if present
+                    env_info_data = project_data.get("environment", {})
+                    env_info = EnvironmentToolInfo(
+                        tools=env_info_data.get("tools", []),
+                        spack_specs=env_info_data.get("spack_specs", []),
+                        mise_tools=env_info_data.get("mise_tools", {}),
+                        mamba_packages=env_info_data.get("mamba_packages", []),
+                    )
+
                     projects[name] = ProjectMetadata(
                         template=project_data.get("template", ""),
                         path=project_data.get("path", name),
                         dependencies=project_data.get("dependencies", []),
+                        environment=env_info,
                     )
 
             # Parse environment
