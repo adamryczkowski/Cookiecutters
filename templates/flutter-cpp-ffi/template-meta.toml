@@ -1,4 +1,4 @@
-# template-meta.toml - Minimal required metadata for monorepo compatibility
+# template-meta.toml - Metadata for monorepo compatibility
 # See: docs/monorepo-v2-implementation-plan.md Section 1.3
 
 [template]
@@ -13,3 +13,23 @@ is_monorepo_template = false
 # Note: Flutter uses pubspec.yaml for dependencies, but inter-project path
 # dependencies are not typically used in Flutter monorepos
 dependency_format = "none"
+
+[environment]
+# List of environment management tools this template uses
+# Values: "spack" | "mise" | "mamba" | "none"
+# This template uses both mise (for Flutter, Java, Android SDK) and Spack (for C++ toolchain)
+tools = ["mise", "spack"]
+
+# Spack-specific configuration
+[environment.spack]
+# Categories of packages this template needs from Spack
+# cpp-toolchain: gcc, llvm, cmake, ninja for native C++ code
+categories = ["cpp-toolchain"]
+
+# mise-specific configuration
+[environment.mise]
+# Categories of tools this template needs from mise
+# flutter: Flutter SDK for mobile development
+# java: Java JDK for Android development
+# android-sdk: Android SDK and NDK
+categories = ["flutter", "java", "android-sdk"]

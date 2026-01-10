@@ -1,4 +1,4 @@
-# template-meta.toml - Minimal required metadata for monorepo compatibility
+# template-meta.toml - Metadata for monorepo compatibility
 # See: docs/monorepo-v2-implementation-plan.md Section 1.3
 
 [template]
@@ -11,3 +11,17 @@ is_monorepo_template = false
 # Values: "poetry" | "cmake" | "npm" | "cargo" | "none"
 # If "none", the template doesn't support inter-project dependencies
 dependency_format = "poetry"
+
+[environment]
+# List of environment management tools this template uses
+# Values: "spack" | "mise" | "mamba" | "none"
+tools = ["spack"]
+
+# Spack-specific configuration
+[environment.spack]
+# Categories of packages this template needs from Spack
+categories = ["python"]
+
+# mise-specific configuration (empty for this template)
+[environment.mise]
+categories = []

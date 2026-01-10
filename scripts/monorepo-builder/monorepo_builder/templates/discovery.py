@@ -15,6 +15,9 @@ logger = logging.getLogger(__name__)
 # Valid dependency format values
 DependencyFormat = Literal["poetry", "cmake", "npm", "cargo", "none"]
 
+# Valid environment tool values
+EnvironmentToolType = Literal["spack", "mise", "mamba", "none"]
+
 
 class TemplateCategory(str, Enum):
     """Categories for template classification."""
@@ -26,6 +29,48 @@ class TemplateCategory(str, Enum):
     SHELL = "shell"
     MOBILE = "mobile"
     MIXED = "mixed"
+
+
+@dataclass(frozen=True)
+class TemplateEnvironmentInfo:
+    """Environment tool information from template-meta.toml.
+
+    This dataclass represents the environment management tools that a template
+    requires. This information is used during monorepo aggregation to create
+    root-level environment configuration files.
+
+    Attributes:
+        tools: List of environment tools used by this template.
+            Values: "spack" | "mise" | "mamba" | "none"
+        spack_categories: Categories of packages this template needs from Spack.
+            Examples: "python", "cpp-toolchain", "ruby"
+        mise_categories: Categories of tools this template needs from mise.
+            Examples: "node", "flutter", "java"
+    """
+
+    tools: tuple[EnvironmentToolType, ...] = field(default_factory=lambda: ("none",))
+    spack_categories: tuple[str, ...] = field(default_factory=tuple)
+    mise_categories: tuple[str, ...] = field(default_factory=tuple)
+
+    @property
+    def uses_spack(self) -> bool:
+        """Check if this template uses Spack."""
+        return "spack" in self.tools
+
+    @property
+    def uses_mise(self) -> bool:
+        """Check if this template uses mise."""
+        return "mise" in self.tools
+
+    @property
+    def uses_mamba(self) -> bool:
+        """Check if this template uses mamba/conda."""
+        return "mamba" in self.tools
+
+    @property
+    def has_environment_tools(self) -> bool:
+        """Check if this template uses any environment tools."""
+        return self.tools != ("none",) and len(self.tools) > 0
 
 
 @dataclass(frozen=True)
@@ -42,10 +87,14 @@ class TemplateMetadata:
         dependency_format: How to add inter-project path dependencies. Used during
             adding dependencies between subprojects after generation.
             Values: "poetry" | "cmake" | "npm" | "cargo" | "none"
+        environment: Environment tool information for this template.
     """
 
     is_monorepo_template: bool = False
     dependency_format: DependencyFormat = "none"
+    environment: TemplateEnvironmentInfo = field(
+        default_factory=TemplateEnvironmentInfo
+    )
 
 
 @dataclass(frozen=True)
@@ -343,9 +392,14 @@ class TemplateDiscovery:
     def _read_template_metadata(self, template_path: Path) -> TemplateMetadata:
         """Read template-meta.toml if it exists.
 
-        Only reads the two essential fields:
-        - is_monorepo_template: Used to filter templates in add-project
-        - dependency_format: Used to select the right dependency adapter
+        Reads the following sections:
+        - [template]: Core template metadata
+          - is_monorepo_template: Used to filter templates in add-project
+          - dependency_format: Used to select the right dependency adapter
+        - [environment]: Environment tool requirements
+          - tools: List of environment tools used
+          - spack.categories: Categories of Spack packages needed
+          - mise.categories: Categories of mise tools needed
 
         Args:
             template_path: Path to the template directory
@@ -380,9 +434,69 @@ class TemplateDiscovery:
             )
             dependency_format = "none"
 
+        # Read environment section
+        environment_info = self._read_environment_info(data, meta_path)
+
         return TemplateMetadata(
             is_monorepo_template=template_section.get("is_monorepo_template", False),
             dependency_format=dependency_format,
+            environment=environment_info,
+        )
+
+    def _read_environment_info(
+        self, data: dict[str, Any], meta_path: Path
+    ) -> TemplateEnvironmentInfo:
+        """Read environment information from template-meta.toml data.
+
+        Args:
+            data: Parsed TOML data
+            meta_path: Path to the template-meta.toml file (for logging)
+
+        Returns:
+            TemplateEnvironmentInfo with values from file or defaults
+        """
+        env_section = data.get("environment", {})
+
+        if not env_section:
+            # No environment section - return defaults
+            return TemplateEnvironmentInfo()
+
+        # Read and validate tools list
+        tools_raw = env_section.get("tools", ["none"])
+        if isinstance(tools_raw, str):
+            tools_raw = [tools_raw]
+
+        valid_tools = ("spack", "mise", "mamba", "none")
+        tools: list[EnvironmentToolType] = []
+        for tool in tools_raw:
+            if tool in valid_tools:
+                tools.append(tool)  # type: ignore[arg-type]
+            else:
+                logger.warning(
+                    "Invalid environment tool '%s' in %s, ignoring",
+                    tool,
+                    meta_path,
+                )
+
+        if not tools:
+            tools = ["none"]  # type: ignore[list-item]
+
+        # Read Spack categories
+        spack_section = env_section.get("spack", {})
+        spack_categories = spack_section.get("categories", [])
+        if isinstance(spack_categories, str):
+            spack_categories = [spack_categories]
+
+        # Read mise categories
+        mise_section = env_section.get("mise", {})
+        mise_categories = mise_section.get("categories", [])
+        if isinstance(mise_categories, str):
+            mise_categories = [mise_categories]
+
+        return TemplateEnvironmentInfo(
+            tools=tuple(tools),
+            spack_categories=tuple(spack_categories),
+            mise_categories=tuple(mise_categories),
         )
 
     def _extract_description(self, variables: dict[str, Any]) -> str:
