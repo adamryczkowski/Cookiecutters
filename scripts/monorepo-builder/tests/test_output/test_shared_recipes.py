@@ -89,6 +89,7 @@ class TestSharedRecipesGenerator:
         """Test that mise check is included when use_mise is True."""
         content = generator.generate(sample_config)
         assert "check-mise" in content
+        assert "check-mise-activated" in content
 
     def test_generate_excludes_mise_check_when_disabled(
         self, generator: SharedRecipesGenerator
@@ -105,6 +106,41 @@ class TestSharedRecipesGenerator:
         )
         content = generator.generate(config)
         assert "check-mise" not in content
+        assert "check-mise-activated" not in content
+
+    def test_generate_includes_spack_check_when_enabled(
+        self, generator: SharedRecipesGenerator
+    ) -> None:
+        """Test that Spack check is included when use_spack is True."""
+        config = MonorepoConfig(
+            name="test-monorepo",
+            path=Path("/tmp/test-monorepo"),
+            subprojects=[],
+            environment=EnvironmentConfig(
+                python_version="3.12",
+                use_spack=True,
+            ),
+        )
+        content = generator.generate(config)
+        assert "check-spack" in content
+        assert "check-spack-env" in content
+
+    def test_generate_excludes_spack_check_when_disabled(
+        self, generator: SharedRecipesGenerator
+    ) -> None:
+        """Test that Spack check is excluded when use_spack is False."""
+        config = MonorepoConfig(
+            name="test-monorepo",
+            path=Path("/tmp/test-monorepo"),
+            subprojects=[],
+            environment=EnvironmentConfig(
+                python_version="3.12",
+                use_spack=False,
+            ),
+        )
+        content = generator.generate(config)
+        assert "check-spack" not in content
+        assert "check-spack-env" not in content
 
     def test_generate_includes_python_check(
         self, generator: SharedRecipesGenerator, sample_config: MonorepoConfig
@@ -114,12 +150,45 @@ class TestSharedRecipesGenerator:
         assert "check-python" in content
         assert "3.12" in content
 
+    def test_generate_includes_check_env(
+        self, generator: SharedRecipesGenerator, sample_config: MonorepoConfig
+    ) -> None:
+        """Test that check-env recipe is included."""
+        content = generator.generate(sample_config)
+        assert "check-env" in content
+        assert "Checking environment tools" in content
+
     def test_generate_includes_for_each_project(
         self, generator: SharedRecipesGenerator, sample_config: MonorepoConfig
     ) -> None:
         """Test that for-each-project recipe is included."""
         content = generator.generate(sample_config)
         assert "for-each-project" in content
+
+    def test_generate_check_env_includes_mise_when_enabled(
+        self, generator: SharedRecipesGenerator, sample_config: MonorepoConfig
+    ) -> None:
+        """Test that check-env calls check-mise when mise is enabled."""
+        content = generator.generate(sample_config)
+        # The check-env recipe should call check-mise
+        assert "just check-mise" in content
+
+    def test_generate_check_env_includes_spack_when_enabled(
+        self, generator: SharedRecipesGenerator
+    ) -> None:
+        """Test that check-env calls check-spack when Spack is enabled."""
+        config = MonorepoConfig(
+            name="test-monorepo",
+            path=Path("/tmp/test-monorepo"),
+            subprojects=[],
+            environment=EnvironmentConfig(
+                python_version="3.12",
+                use_spack=True,
+            ),
+        )
+        content = generator.generate(config)
+        # The check-env recipe should call check-spack
+        assert "just check-spack" in content
 
     def test_generate_to_file_creates_file(
         self,

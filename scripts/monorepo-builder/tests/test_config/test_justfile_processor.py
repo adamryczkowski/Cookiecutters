@@ -363,6 +363,96 @@ class TestJustfileProcessorGenerateRootJustfile:
         assert "set shell" in result
         assert "setup:" in result
 
+    def test_generate_root_justfile_with_mise(self) -> None:
+        """Test generating root justfile with mise enabled."""
+        config = MonorepoConfig(
+            name="mise-monorepo",
+            path=Path("/tmp/mise-monorepo"),
+            subprojects=[],
+            environment=EnvironmentConfig(use_mise=True, use_spack=False),
+        )
+
+        processor = JustfileProcessor()
+        result = processor.generate_root_justfile(config)
+
+        # Should include mise setup recipe
+        assert "setup-env:" in result
+        assert "_setup-mise:" in result
+        assert "mise install" in result
+        # Should not include spack setup
+        assert "_setup-spack:" not in result
+
+    def test_generate_root_justfile_with_spack(self) -> None:
+        """Test generating root justfile with Spack enabled."""
+        config = MonorepoConfig(
+            name="spack-monorepo",
+            path=Path("/tmp/spack-monorepo"),
+            subprojects=[],
+            environment=EnvironmentConfig(use_mise=False, use_spack=True),
+        )
+
+        processor = JustfileProcessor()
+        result = processor.generate_root_justfile(config)
+
+        # Should include spack setup recipe
+        assert "setup-env:" in result
+        assert "_setup-spack:" in result
+        assert "spack install" in result
+        # Should not include mise setup
+        assert "_setup-mise:" not in result
+
+    def test_generate_root_justfile_with_both_tools(self) -> None:
+        """Test generating root justfile with both Spack and mise enabled."""
+        config = MonorepoConfig(
+            name="full-monorepo",
+            path=Path("/tmp/full-monorepo"),
+            subprojects=[],
+            environment=EnvironmentConfig(use_mise=True, use_spack=True),
+        )
+
+        processor = JustfileProcessor()
+        result = processor.generate_root_justfile(config)
+
+        # Should include both setup recipes
+        assert "setup-env:" in result
+        assert "_setup-spack:" in result
+        assert "_setup-mise:" in result
+        assert "spack install" in result
+        assert "mise install" in result
+
+    def test_generate_root_justfile_no_tools(self) -> None:
+        """Test generating root justfile with no environment tools."""
+        config = MonorepoConfig(
+            name="no-tools-monorepo",
+            path=Path("/tmp/no-tools-monorepo"),
+            subprojects=[],
+            environment=EnvironmentConfig(use_mise=False, use_spack=False),
+        )
+
+        processor = JustfileProcessor()
+        result = processor.generate_root_justfile(config)
+
+        # Should still have setup-env but with no-op message
+        assert "setup-env:" in result
+        assert "No environment tools configured" in result
+        assert "_setup-spack:" not in result
+        assert "_setup-mise:" not in result
+
+    def test_setup_depends_on_setup_env(self) -> None:
+        """Test that setup recipe depends on setup-env."""
+        config = MonorepoConfig(
+            name="test-monorepo",
+            path=Path("/tmp/test-monorepo"),
+            subprojects=[],
+            environment=EnvironmentConfig(use_mise=True),
+        )
+
+        processor = JustfileProcessor()
+        result = processor.generate_root_justfile(config)
+
+        # setup should depend on setup-env
+        assert "setup: setup-env" in result
+
 
 class TestJustfileProcessorGenerateCommonJust:
     """Tests for JustfileProcessor.generate_common_just method."""

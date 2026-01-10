@@ -1330,20 +1330,20 @@ Both mise and Spack have native monorepo support that makes custom aggregation u
 
 #### Milestone 5.1: Justfile Integration
 
-- [ ] Add environment setup recipes to root justfile template
-- [ ] Implement `setup-env` recipe that handles Spack and mise
-- [ ] Add conditional recipes based on which tools are present
-- [ ] **Deliverable:** `just setup-env` works for any monorepo configuration
+- [x] Add environment setup recipes to root justfile template
+- [x] Implement `setup-env` recipe that handles Spack and mise
+- [x] Add conditional recipes based on which tools are present
+- [x] **Deliverable:** `just setup-env` works for any monorepo configuration
 
 #### Milestone 5.2: Documentation and Testing
 
-- [ ] Write user documentation for environment management
-- [ ] Add end-to-end tests with real templates:
-  - [ ] Python + C++ monorepo (Spack only)
-  - [ ] Node.js + Python monorepo (mise + Spack)
-  - [ ] Full-stack monorepo (mise + Spack + mamba)
-- [ ] Update existing documentation
-- [ ] **Deliverable:** Complete documentation and test coverage
+- [x] Write user documentation for environment management
+- [x] Add end-to-end tests with real templates:
+  - [x] Python + C++ monorepo (Spack only)
+  - [x] Node.js + Python monorepo (mise + Spack)
+  - [x] Full-stack monorepo (mise + Spack + mamba)
+- [x] Update existing documentation
+- [x] **Deliverable:** Complete documentation and test coverage
 
 ### Milestone Summary
 
@@ -1353,7 +1353,7 @@ Both mise and Spack have native monorepo support that makes custom aggregation u
 | 2 | Aggregation | SKIPPED | Phase 1 | ⏭️ Skipped (use native tool support) |
 | 3 | Integration | 2 weeks | Phase 1 | Pending |
 | 4 | Removal | 2 weeks | Phase 3 | Pending |
-| 5 | Justfile & Docs | 2 weeks | Phase 4 | Pending |
+| 5 | Justfile & Docs | 2 weeks | Phase 4 | ✅ Complete |
 | **Total** | | **8 weeks** | | |
 
 ### Success Criteria

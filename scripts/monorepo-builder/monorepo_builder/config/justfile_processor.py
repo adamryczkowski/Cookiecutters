@@ -381,8 +381,16 @@ class JustfileProcessor:
                 "help:",
                 "    just --list",
                 "",
+            ]
+        )
+
+        # Add environment setup recipes
+        lines.extend(self._generate_environment_recipes(config))
+
+        lines.extend(
+            [
                 "# Setup all projects in dependency order",
-                "setup:",
+                "setup: setup-env",
                 "    #!/usr/bin/env bash",
                 "    set -euo pipefail",
                 "    for project in $(just _get-ordered-projects); do",
@@ -461,6 +469,92 @@ class JustfileProcessor:
         )
 
         return "\n".join(lines) + "\n"
+
+    def _generate_environment_recipes(self, config: MonorepoConfig) -> list[str]:
+        """Generate environment setup recipes based on configuration.
+
+        Args:
+            config: The monorepo configuration.
+
+        Returns:
+            List of lines for environment recipes.
+        """
+        lines: list[str] = []
+
+        use_spack = config.environment.use_spack
+        use_mise = config.environment.use_mise
+
+        # Generate setup-env recipe that orchestrates all environment setup
+        lines.extend(
+            [
+                "# === Environment Setup ===",
+                "",
+                "# Setup all environment tools (Spack, mise)",
+                "setup-env:",
+            ]
+        )
+
+        if use_spack:
+            lines.append("    just _setup-spack")
+        if use_mise:
+            lines.append("    just _setup-mise")
+        if not use_spack and not use_mise:
+            lines.append('    @echo "No environment tools configured"')
+
+        lines.append("")
+
+        # Generate Spack setup recipe (conditional)
+        if use_spack:
+            lines.extend(
+                [
+                    "# Setup Spack environment (if spack.yaml exists)",
+                    "[private]",
+                    "_setup-spack:",
+                    "    #!/usr/bin/env bash",
+                    "    set -euo pipefail",
+                    "    if [[ -f spack.yaml ]]; then",
+                    '        echo "==> Setting up Spack environment"',
+                    "        if ! command -v spack >/dev/null 2>&1; then",
+                    '            echo "[ERROR] Spack is not installed" >&2',
+                    "            exit 1",
+                    "        fi",
+                    "        spack env activate -d .",
+                    "        spack concretize --fresh",
+                    "        spack install",
+                    '        echo "==> Spack environment ready"',
+                    "    else",
+                    '        echo "[INFO] No spack.yaml found, skipping Spack setup"',
+                    "    fi",
+                    "",
+                ]
+            )
+
+        # Generate mise setup recipe (conditional)
+        if use_mise:
+            lines.extend(
+                [
+                    "# Setup mise environment (if mise.toml exists)",
+                    "[private]",
+                    "_setup-mise:",
+                    "    #!/usr/bin/env bash",
+                    "    set -euo pipefail",
+                    "    if [[ -f mise.toml ]] || [[ -f .mise.toml ]]; then",
+                    '        echo "==> Setting up mise environment"',
+                    "        if ! command -v mise >/dev/null 2>&1; then",
+                    '            echo "[ERROR] mise is not installed" >&2',
+                    "            exit 1",
+                    "        fi",
+                    "        mise trust --all",
+                    "        mise install",
+                    '        echo "==> mise environment ready"',
+                    "    else",
+                    '        echo "[INFO] No mise.toml found, skipping mise setup"',
+                    "    fi",
+                    "",
+                ]
+            )
+
+        return lines
 
     def generate_common_just(self) -> str:
         """Generate scripts/common.just with shared recipes.

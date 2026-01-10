@@ -80,7 +80,36 @@ class SharedRecipesGenerator:
             "",
         ]
 
-        # Add environment-specific recipes based on config
+        # Add Spack-related recipes
+        if config.environment.use_spack:
+            lines.extend(
+                [
+                    "# Check if Spack is available",
+                    "[private]",
+                    "check-spack:",
+                    "    #!/usr/bin/env bash",
+                    "    if ! command -v spack >/dev/null 2>&1; then",
+                    '        echo "[ERROR] Spack is not installed" >&2',
+                    '        echo "[INFO] Install from: https://spack.readthedocs.io/en/latest/getting_started.html" >&2',
+                    "        exit 1",
+                    "    fi",
+                    '    echo "[OK] Spack is available: $(spack --version)"',
+                    "",
+                    "# Check if Spack environment is active",
+                    "[private]",
+                    "check-spack-env:",
+                    "    #!/usr/bin/env bash",
+                    '    if [[ -z "${SPACK_ENV:-}" ]]; then',
+                    '        echo "[WARN] Spack environment is not active" >&2',
+                    '        echo "[INFO] Run: spack env activate -d ." >&2',
+                    "    else",
+                    '        echo "[OK] Spack environment active: $SPACK_ENV"',
+                    "    fi",
+                    "",
+                ]
+            )
+
+        # Add mise-related recipes
         if config.environment.use_mise:
             lines.extend(
                 [
@@ -90,7 +119,20 @@ class SharedRecipesGenerator:
                     "    #!/usr/bin/env bash",
                     "    if ! command -v mise >/dev/null 2>&1; then",
                     '        echo "[ERROR] mise is not installed" >&2',
+                    '        echo "[INFO] Install from: https://mise.jdx.dev/getting-started.html" >&2',
                     "        exit 1",
+                    "    fi",
+                    '    echo "[OK] mise is available: $(mise --version)"',
+                    "",
+                    "# Check if mise is activated in current shell",
+                    "[private]",
+                    "check-mise-activated:",
+                    "    #!/usr/bin/env bash",
+                    '    if [[ -z "${MISE_SHELL:-}" ]]; then',
+                    '        echo "[WARN] mise is not activated in this shell" >&2',
+                    '        echo "[INFO] Run: eval "$(mise activate bash)"" >&2',
+                    "    else",
+                    '        echo "[OK] mise is activated"',
                     "    fi",
                     "",
                 ]
@@ -107,8 +149,32 @@ class SharedRecipesGenerator:
                 '    actual=$(python3 --version 2>&1 | grep -oP "\\d+\\.\\d+")',
                 '    if [[ "$actual" != "$expected" ]]; then',
                 '        echo "[WARN] Expected Python $expected, got $actual" >&2',
+                "    else",
+                '        echo "[OK] Python $actual"',
                 "    fi",
                 "",
+                "# Check all environment tools",
+                "[private]",
+                "check-env:",
+                "    #!/usr/bin/env bash",
+                '    echo "==> Checking environment tools"',
+            ]
+        )
+
+        # Add conditional checks based on config
+        if config.environment.use_spack:
+            lines.append("    just check-spack || true")
+            lines.append("    just check-spack-env || true")
+        if config.environment.use_mise:
+            lines.append("    just check-mise || true")
+            lines.append("    just check-mise-activated || true")
+        lines.append("    just check-python || true")
+        lines.append('    echo "==> Environment check complete"')
+        lines.append("")
+
+        # Add build recipes
+        lines.extend(
+            [
                 "# === Build Recipes ===",
                 "",
                 "# Run a command in each subproject directory",

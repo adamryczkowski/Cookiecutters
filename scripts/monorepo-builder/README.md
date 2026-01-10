@@ -115,6 +115,8 @@ my-monorepo/
 ├── .monorepo.yaml                  # Monorepo metadata
 ├── justfile                        # Root justfile with modules
 ├── README.md                       # Monorepo documentation
+├── spack.yaml                      # Spack environment (if enabled)
+├── mise.toml                       # mise configuration (if enabled)
 ├── scripts/
 │   └── common.just                 # Shared justfile recipes
 │
@@ -182,6 +184,51 @@ just validate
 just format
 ```
 
+## Environment Management
+
+The monorepo builder supports two environment management tools:
+
+| Tool      | Purpose                                          | Default |
+| --------- | ------------------------------------------------ | ------- |
+| **Spack** | System-level packages, compilers, C++ toolchains | Off     |
+| **mise**  | Development tool versions (Node.js, pnpm, etc.)  | On      |
+
+### Generated Recipes
+
+When environment tools are enabled, the root justfile includes:
+
+- `setup-env` - Sets up all configured environment tools
+- `_setup-spack` - Sets up Spack environment (if enabled)
+- `_setup-mise` - Sets up mise environment (if enabled)
+
+The `setup` recipe automatically calls `setup-env` before setting up subprojects:
+
+```bash
+# Setup environment and all projects
+just setup
+
+# Setup only environment tools
+just setup-env
+
+# Check environment status
+just check-env
+```
+
+### Configuration
+
+Environment tools are configured during monorepo creation:
+
+```python
+environment=EnvironmentConfig(
+    python_version="3.12",
+    use_spack=True,   # Enable Spack
+    use_mise=True,    # Enable mise (default)
+)
+```
+
+For detailed documentation, see
+[docs/monorepo-environment-management.md](../../docs/monorepo-environment-management.md).
+
 ## Architecture
 
 The monorepo builder is organized into the following modules:
@@ -193,6 +240,7 @@ The monorepo builder is organized into the following modules:
 - **`metadata/`**: `.monorepo.yaml` schema and handling
 - **`graph/`**: Dependency graph and topological sort
 - **`output/`**: Root file generation
+- **`environment/`**: Environment tool detection and management
 
 For detailed architecture documentation, see
 [docs/monorepo-builder-plan.md](../../docs/monorepo-builder-plan.md).
