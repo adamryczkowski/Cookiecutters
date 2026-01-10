@@ -1,15 +1,13 @@
-# Template Metafile for simple-python-1
-# This file describes the tool requirements for this template.
-# Used by spack-version-discovery to find and validate tool versions.
+# template-meta.toml - Minimal required metadata for monorepo compatibility
+# See: docs/monorepo-v2-implementation-plan.md Section 1.3
 
 [template]
-name = "simple-python-1"
-version = "1.0.0"
-description = "A simple Python project template with poetry, pytest, and pre-commit"
+# Whether this template is itself a monorepo template (should be excluded from add-project)
+# Used during: Template selection in add-project to filter out monorepo templates
+is_monorepo_template = false
 
-[tools.python]
-version = ">=3.12"
-required = true
-spack_package = "python"
-prefer_installed = true
-prefer_buildcache = true
+# How to add inter-project path dependencies
+# Used during: Adding dependencies between subprojects after generation
+# Values: "poetry" | "cmake" | "npm" | "cargo" | "none"
+# If "none", the template doesn't support inter-project dependencies
+dependency_format = "poetry"

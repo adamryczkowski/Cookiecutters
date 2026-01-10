@@ -1,20 +1,15 @@
-# Template metadata for flutter-cpp-ffi
+# template-meta.toml - Minimal required metadata for monorepo compatibility
+# See: docs/monorepo-v2-implementation-plan.md Section 1.3
 
 [template]
-name = "flutter-cpp-ffi"
-description = "Flutter + C++23 FFI template for Android"
-version = "0.1.0"
-author = "Cookiecutter Templates"
+# Whether this template is itself a monorepo template (should be excluded from add-project)
+# Used during: Template selection in add-project to filter out monorepo templates
+is_monorepo_template = false
 
-[requirements]
-flutter = ">=3.27.0"
-dart = ">=3.6.0"
-cmake = ">=3.22"
-ndk = ">=r27"
-
-[features]
-platforms = ["android"]
-cpp_standard = "C++23"
-state_management = ["riverpod"]
-routing = ["go_router"]
-testing = ["unit", "widget", "golden", "integration"]
+# How to add inter-project path dependencies
+# Used during: Adding dependencies between subprojects after generation
+# Values: "poetry" | "cmake" | "npm" | "cargo" | "none"
+# If "none", the template doesn't support inter-project dependencies
+# Note: Flutter uses pubspec.yaml for dependencies, but inter-project path
+# dependencies are not typically used in Flutter monorepos
+dependency_format = "none"

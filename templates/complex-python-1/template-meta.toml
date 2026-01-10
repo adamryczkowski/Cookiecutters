@@ -1,0 +1,15 @@
+# template-meta.toml - Minimal required metadata for monorepo compatibility
+# See: docs/monorepo-v2-implementation-plan.md Section 1.3
+
+[template]
+# Whether this template is itself a monorepo template (should be excluded from add-project)
+# Used during: Template selection in add-project to filter out monorepo templates
+# Note: This template generates a monorepo structure with library and application
+# subprojects, so it should not be used as a subproject in another monorepo
+is_monorepo_template = true
+
+# How to add inter-project path dependencies
+# Used during: Adding dependencies between subprojects after generation
+# Values: "poetry" | "cmake" | "npm" | "cargo" | "none"
+# If "none", the template doesn't support inter-project dependencies
+dependency_format = "poetry"

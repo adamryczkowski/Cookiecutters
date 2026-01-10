@@ -3,10 +3,17 @@
 from __future__ import annotations
 
 from pathlib import Path
+from typing import get_args
 
 import pytest
 
-from monorepo_builder.templates import TemplateCategory, TemplateDiscovery, TemplateInfo
+from monorepo_builder.templates import (
+    TemplateCategory,
+    TemplateDiscovery,
+    TemplateInfo,
+    TemplateMetadata,
+)
+from monorepo_builder.templates.discovery import DependencyFormat
 
 
 class TestTemplateInfo:
@@ -337,3 +344,189 @@ class TestTemplateCategory:
         """Test that invalid category string raises ValueError."""
         with pytest.raises(ValueError):
             TemplateCategory("invalid")
+
+
+class TestTemplateMetadata:
+    """Tests for TemplateMetadata dataclass."""
+
+    def test_default_values(self) -> None:
+        """Test that TemplateMetadata has correct default values."""
+        metadata = TemplateMetadata()
+        assert metadata.is_monorepo_template is False
+        assert metadata.dependency_format == "none"
+
+    def test_custom_values(self) -> None:
+        """Test creating TemplateMetadata with custom values."""
+        metadata = TemplateMetadata(
+            is_monorepo_template=True,
+            dependency_format="poetry",
+        )
+        assert metadata.is_monorepo_template is True
+        assert metadata.dependency_format == "poetry"
+
+    def test_valid_dependency_formats(self) -> None:
+        """Test all valid dependency formats."""
+        # Use get_args to get the literal values from DependencyFormat type
+        valid_formats = get_args(DependencyFormat)
+        for fmt in valid_formats:
+            metadata = TemplateMetadata(dependency_format=fmt)
+            assert metadata.dependency_format == fmt
+
+
+class TestTemplateInfoWithMetadata:
+    """Tests for TemplateInfo with metadata integration."""
+
+    def test_metadata_default_is_default_metadata(self) -> None:
+        """Test that metadata defaults to a default TemplateMetadata instance."""
+        info = TemplateInfo(
+            name="test",
+            path=Path("/tmp/test"),
+            description="Test",
+            category=TemplateCategory.PYTHON,
+        )
+        # Default metadata should be a TemplateMetadata with default values
+        assert info.metadata == TemplateMetadata()
+        assert info.metadata.is_monorepo_template is False
+        assert info.metadata.dependency_format == "none"
+
+    def test_metadata_can_be_set(self) -> None:
+        """Test that metadata can be set."""
+        metadata = TemplateMetadata(
+            is_monorepo_template=True,
+            dependency_format="poetry",
+        )
+        info = TemplateInfo(
+            name="test",
+            path=Path("/tmp/test"),
+            description="Test",
+            category=TemplateCategory.PYTHON,
+            metadata=metadata,
+        )
+        assert info.metadata is not None
+        assert info.metadata.is_monorepo_template is True
+        assert info.metadata.dependency_format == "poetry"
+
+    def test_is_monorepo_template_property(self) -> None:
+        """Test the is_monorepo_template convenience property."""
+        # Without metadata
+        info_no_meta = TemplateInfo(
+            name="test",
+            path=Path("/tmp/test"),
+            description="Test",
+            category=TemplateCategory.PYTHON,
+        )
+        assert info_no_meta.is_monorepo_template is False
+
+        # With metadata set to True
+        info_with_meta = TemplateInfo(
+            name="test",
+            path=Path("/tmp/test"),
+            description="Test",
+            category=TemplateCategory.PYTHON,
+            metadata=TemplateMetadata(is_monorepo_template=True),
+        )
+        assert info_with_meta.is_monorepo_template is True
+
+    def test_dependency_format_property(self) -> None:
+        """Test the dependency_format convenience property."""
+        # Without metadata
+        info_no_meta = TemplateInfo(
+            name="test",
+            path=Path("/tmp/test"),
+            description="Test",
+            category=TemplateCategory.PYTHON,
+        )
+        assert info_no_meta.dependency_format == "none"
+
+        # With metadata
+        info_with_meta = TemplateInfo(
+            name="test",
+            path=Path("/tmp/test"),
+            description="Test",
+            category=TemplateCategory.PYTHON,
+            metadata=TemplateMetadata(dependency_format="poetry"),
+        )
+        assert info_with_meta.dependency_format == "poetry"
+
+
+class TestTemplateMetadataParsing:
+    """Tests for template metadata parsing from template-meta.toml files."""
+
+    def test_parse_metadata_from_template(
+        self, real_templates_dir: Path | None
+    ) -> None:
+        """Test that metadata is parsed from real templates."""
+        if real_templates_dir is None:
+            pytest.skip("Real templates directory not available")
+
+        discovery = TemplateDiscovery(real_templates_dir)
+
+        # Check simple-python-1 metadata
+        info = discovery.get_template_info("simple-python-1")
+        assert info is not None
+        assert info.metadata is not None
+        assert info.metadata.is_monorepo_template is False
+        assert info.metadata.dependency_format == "poetry"
+
+    def test_all_templates_have_metadata(self, real_templates_dir: Path | None) -> None:
+        """Test that all templates have template-meta.toml files."""
+        if real_templates_dir is None:
+            pytest.skip("Real templates directory not available")
+
+        discovery = TemplateDiscovery(real_templates_dir)
+        templates = discovery.discover_templates(include_excluded=True)
+
+        for template in templates:
+            assert template.metadata is not None, (
+                f"Template {template.name} is missing metadata"
+            )
+
+    def test_complex_python_1_is_monorepo_template(
+        self, real_templates_dir: Path | None
+    ) -> None:
+        """Test that complex-python-1 is marked as a monorepo template."""
+        if real_templates_dir is None:
+            pytest.skip("Real templates directory not available")
+
+        discovery = TemplateDiscovery(real_templates_dir)
+        info = discovery.get_template_info("complex-python-1")
+
+        assert info is not None
+        assert info.metadata is not None
+        assert info.metadata.is_monorepo_template is True
+        assert info.is_monorepo_template is True
+
+    def test_dependency_formats_are_correct(
+        self, real_templates_dir: Path | None
+    ) -> None:
+        """Test that dependency formats are correctly assigned."""
+        if real_templates_dir is None:
+            pytest.skip("Real templates directory not available")
+
+        discovery = TemplateDiscovery(real_templates_dir)
+
+        # Poetry-based templates
+        for name in ["simple-python-1", "mcp-server-python", "nanobind-cpp23-poetry"]:
+            info = discovery.get_template_info(name)
+            assert info is not None, f"Template {name} not found"
+            assert info.dependency_format == "poetry", (
+                f"Template {name} should use poetry"
+            )
+
+        # CMake-based template
+        cpp_info = discovery.get_template_info("simple-cpp23")
+        assert cpp_info is not None
+        assert cpp_info.dependency_format == "cmake"
+
+        # npm-based template
+        slidev_info = discovery.get_template_info("slidev-presentation")
+        assert slidev_info is not None
+        assert slidev_info.dependency_format == "npm"
+
+        # Templates with no dependency management
+        for name in ["bash", "asciidoc-framework"]:
+            info = discovery.get_template_info(name)
+            assert info is not None, f"Template {name} not found"
+            assert info.dependency_format == "none", (
+                f"Template {name} should have no dependency format"
+            )

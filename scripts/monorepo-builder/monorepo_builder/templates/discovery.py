@@ -3,10 +3,17 @@
 from __future__ import annotations
 
 import json
+import logging
+import tomllib
 from dataclasses import dataclass, field
 from enum import Enum
 from pathlib import Path
-from typing import Any
+from typing import Any, Literal
+
+logger = logging.getLogger(__name__)
+
+# Valid dependency format values
+DependencyFormat = Literal["poetry", "cmake", "npm", "cargo", "none"]
 
 
 class TemplateCategory(str, Enum):
@@ -22,6 +29,26 @@ class TemplateCategory(str, Enum):
 
 
 @dataclass(frozen=True)
+class TemplateMetadata:
+    """Metadata from template-meta.toml (minimal, only essential fields).
+
+    This dataclass represents the minimal required metadata that cannot be
+    reliably inferred from other sources.
+
+    Attributes:
+        is_monorepo_template: Whether this template is itself a monorepo template
+            (should be excluded from add-project). Used during template selection
+            in add-project to filter out monorepo templates.
+        dependency_format: How to add inter-project path dependencies. Used during
+            adding dependencies between subprojects after generation.
+            Values: "poetry" | "cmake" | "npm" | "cargo" | "none"
+    """
+
+    is_monorepo_template: bool = False
+    dependency_format: DependencyFormat = "none"
+
+
+@dataclass(frozen=True)
 class TemplateInfo:
     """Information about a cookiecutter template.
 
@@ -33,6 +60,7 @@ class TemplateInfo:
         variables: Dictionary of cookiecutter variables from cookiecutter.json
         excluded: Whether this template is excluded from monorepo building
         exclusion_reason: Reason for exclusion if excluded
+        metadata: Template metadata from template-meta.toml
     """
 
     name: str
@@ -42,6 +70,7 @@ class TemplateInfo:
     variables: dict[str, Any] = field(default_factory=dict)
     excluded: bool = False
     exclusion_reason: str | None = None
+    metadata: TemplateMetadata = field(default_factory=TemplateMetadata)
 
     @property
     def display_name(self) -> str:
@@ -57,6 +86,21 @@ class TemplateInfo:
     def has_cpp(self) -> bool:
         """Check if template involves C++."""
         return self.category in (TemplateCategory.CPP, TemplateCategory.MIXED)
+
+    @property
+    def is_monorepo_template(self) -> bool:
+        """Check if this template is a monorepo template."""
+        return self.metadata.is_monorepo_template
+
+    @property
+    def dependency_format(self) -> DependencyFormat:
+        """Get the dependency format for this template."""
+        return self.metadata.dependency_format
+
+    @property
+    def supports_path_dependencies(self) -> bool:
+        """Check if this template supports inter-project path dependencies."""
+        return self.metadata.dependency_format != "none"
 
 
 # Template metadata that cannot be extracted from cookiecutter.json
@@ -262,6 +306,9 @@ class TemplateDiscovery:
 
         template_name = template_path.name
 
+        # Read template-meta.toml if it exists
+        template_metadata = self._read_template_metadata(template_path)
+
         # Get metadata from our registry, or use defaults
         if template_name in _TEMPLATE_METADATA:
             category, description_override, excluded, exclusion_reason = (
@@ -274,6 +321,11 @@ class TemplateDiscovery:
             excluded = False
             exclusion_reason = None
 
+        # If template-meta.toml indicates this is a monorepo template, mark as excluded
+        if template_metadata.is_monorepo_template and not excluded:
+            excluded = True
+            exclusion_reason = "Monorepo template (from template-meta.toml)"
+
         # Extract description from cookiecutter.json or use override
         description = description_override or self._extract_description(variables)
 
@@ -285,6 +337,52 @@ class TemplateDiscovery:
             variables=variables,
             excluded=excluded,
             exclusion_reason=exclusion_reason,
+            metadata=template_metadata,
+        )
+
+    def _read_template_metadata(self, template_path: Path) -> TemplateMetadata:
+        """Read template-meta.toml if it exists.
+
+        Only reads the two essential fields:
+        - is_monorepo_template: Used to filter templates in add-project
+        - dependency_format: Used to select the right dependency adapter
+
+        Args:
+            template_path: Path to the template directory
+
+        Returns:
+            TemplateMetadata with values from file or defaults if file doesn't exist
+        """
+        meta_path = template_path / "template-meta.toml"
+
+        if not meta_path.exists():
+            # Return defaults - template is usable but won't support dependencies
+            logger.debug("No template-meta.toml found at %s", meta_path)
+            return TemplateMetadata()
+
+        try:
+            with open(meta_path, "rb") as f:
+                data = tomllib.load(f)
+        except tomllib.TOMLDecodeError as e:
+            logger.warning("Failed to parse %s: %s", meta_path, e)
+            return TemplateMetadata()
+
+        template_section = data.get("template", {})
+
+        # Validate dependency_format value
+        dependency_format = template_section.get("dependency_format", "none")
+        valid_formats = ("poetry", "cmake", "npm", "cargo", "none")
+        if dependency_format not in valid_formats:
+            logger.warning(
+                "Invalid dependency_format '%s' in %s, using 'none'",
+                dependency_format,
+                meta_path,
+            )
+            dependency_format = "none"
+
+        return TemplateMetadata(
+            is_monorepo_template=template_section.get("is_monorepo_template", False),
+            dependency_format=dependency_format,
         )
 
     def _extract_description(self, variables: dict[str, Any]) -> str:

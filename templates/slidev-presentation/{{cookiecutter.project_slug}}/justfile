@@ -328,3 +328,42 @@ upgrade-spack-dependencies:
 # Runs all upgrade-*-dependencies recipes to update all dependency categories
 # Includes: mise tools (or Spack), npm packages, and prek hooks
 upgrade-dependencies: upgrade-mise-dependencies upgrade-spack-dependencies upgrade-npm-dependencies upgrade-prek-dependencies
+
+# Clean build artifacts and caches
+# Removes node_modules, dist, and other generated files
+clean:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    echo "==> Cleaning build artifacts..."
+
+    # Remove node_modules
+    if [ -d node_modules ]; then
+      rm -rf node_modules
+      echo "Removed node_modules/"
+    fi
+
+    # Remove dist directory (Slidev build output)
+    if [ -d dist ]; then
+      rm -rf dist
+      echo "Removed dist/"
+    fi
+
+    # Remove .slidev cache
+    if [ -d .slidev ]; then
+      rm -rf .slidev
+      echo "Removed .slidev/"
+    fi
+
+    # Remove Spack environment if present
+    if [ -d .spack-env ]; then
+      rm -rf .spack-env
+      echo "Removed .spack-env/"
+    fi
+
+    # Remove activation script if present
+    if [ -f .spack-activate.sh ]; then
+      rm -f .spack-activate.sh
+      echo "Removed .spack-activate.sh"
+    fi
+
+    echo "==> Clean complete"

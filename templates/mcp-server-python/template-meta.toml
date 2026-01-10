@@ -1,36 +1,13 @@
+# template-meta.toml - Minimal required metadata for monorepo compatibility
+# See: docs/monorepo-v2-implementation-plan.md Section 1.3
+
 [template]
-name = "mcp-server-python"
-description = "A production-ready MCP (Model Context Protocol) server template using FastMCP"
-version = "1.0.0"
-author = "Adam"
-license = "MIT"
+# Whether this template is itself a monorepo template (should be excluded from add-project)
+# Used during: Template selection in add-project to filter out monorepo templates
+is_monorepo_template = false
 
-[template.features]
-language = "python"
-framework = "fastmcp"
-build_system = "poetry"
-task_runner = "just"
-pre_commit = true
-testing = ["pytest", "pytest-asyncio", "coverage"]
-type_checking = "pyright"
-linting = ["ruff"]
-formatting = ["ruff-format"]
-
-[template.requirements]
-python = ">=3.12"
-poetry = ">=2.0.0"
-just = ">=1.0.0"
-
-[template.structure]
-# Main package with MCP server implementation
-package = "{{ cookiecutter.package_name }}"
-# Test directories
-tests = ["tests/unit", "tests/integration", "tests/e2e"]
-# Scripts directory
-scripts = "scripts"
-
-[template.mcp]
-# MCP-specific configuration
-transport_modes = ["stdio", "streamable-http"]
-default_port = 8765
-features = ["tools", "resources", "prompts"]
+# How to add inter-project path dependencies
+# Used during: Adding dependencies between subprojects after generation
+# Values: "poetry" | "cmake" | "npm" | "cargo" | "none"
+# If "none", the template doesn't support inter-project dependencies
+dependency_format = "poetry"

@@ -1,15 +1,13 @@
-# Template metadata for version discovery
-# This file specifies the tool requirements for the slidev-presentation template
+# template-meta.toml - Minimal required metadata for monorepo compatibility
+# See: docs/monorepo-v2-implementation-plan.md Section 1.3
 
 [template]
-name = "slidev-presentation"
-description = "A Slidev presentation-as-code template showcasing features and best practices"
+# Whether this template is itself a monorepo template (should be excluded from add-project)
+# Used during: Template selection in add-project to filter out monorepo templates
+is_monorepo_template = false
 
-# Tool requirements
-# Each tool specifies a name, version constraint, and optional spack package name
-
-[[tools]]
-name = "node-js"
-version_constraint = ">=18"
-spack_package = "node-js"
-description = "Node.js runtime for Slidev (LTS versions: 18, 20, 22, 24)"
+# How to add inter-project path dependencies
+# Used during: Adding dependencies between subprojects after generation
+# Values: "poetry" | "cmake" | "npm" | "cargo" | "none"
+# If "none", the template doesn't support inter-project dependencies
+dependency_format = "npm"
