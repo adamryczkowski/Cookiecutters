@@ -9,6 +9,8 @@ Key components:
 - EnvironmentDetector: Detects environment tools from subproject directories
 - MonorepoEnvironmentInference: Infers environment state from root config files
 - MonorepoEnvironmentState: Current state of environment tools in a monorepo
+- EnvironmentRemover: Removes environment contributions when subprojects are deleted
+- RemovalResult: Result of removing a subproject's environment contributions
 """
 
 from __future__ import annotations
@@ -22,11 +24,17 @@ from monorepo_builder.environment.inference import (
     MonorepoEnvironmentInference,
     MonorepoEnvironmentState,
 )
+from monorepo_builder.environment.remover import (
+    EnvironmentRemover,
+    RemovalResult,
+)
 
 __all__ = [
     "EnvironmentDetector",
+    "EnvironmentRemover",
     "EnvironmentRequirements",
     "EnvironmentTool",
     "MonorepoEnvironmentInference",
     "MonorepoEnvironmentState",
+    "RemovalResult",
 ]

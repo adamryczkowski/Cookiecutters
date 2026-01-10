@@ -662,5 +662,235 @@ def info(
         console.print("[dim]No subprojects configured.[/dim]")
 
 
+@app.command()
+def remove(
+    project_name: Annotated[
+        Optional[str],
+        typer.Argument(
+            help="Name of the subproject to remove.",
+        ),
+    ] = None,
+    monorepo_dir: Annotated[
+        Optional[Path],
+        typer.Option(
+            "--monorepo",
+            "-m",
+            help="Path to the monorepo directory (defaults to current directory).",
+        ),
+    ] = None,
+    delete_directory: Annotated[
+        bool,
+        typer.Option(
+            "--delete",
+            "-d",
+            help="Delete the subproject directory after removal.",
+        ),
+    ] = False,
+    force: Annotated[
+        bool,
+        typer.Option(
+            "--force",
+            "-f",
+            help="Skip confirmation prompt.",
+        ),
+    ] = False,
+) -> None:
+    """Remove a subproject from an existing monorepo.
+
+    This command removes a subproject from the monorepo metadata and optionally
+    deletes its directory. It also cleans up orphaned environment configuration
+    files (spack.yaml, mise.toml, environment.yml) if no other projects need them.
+    """
+    console.print("[bold blue]Monorepo Builder - Remove Subproject[/bold blue]")
+    console.print()
+
+    try:
+        # Determine monorepo path
+        monorepo_path = monorepo_dir or Path.cwd()
+        monorepo_path = monorepo_path.resolve()
+
+        # Read existing metadata
+        metadata_reader = MetadataReader()
+        try:
+            metadata = metadata_reader.read(monorepo_path)
+        except MonorepoNotFoundError:
+            console.print(
+                f"[red]Error:[/red] '{monorepo_path}' is not a valid monorepo."
+            )
+            console.print(
+                "[dim]A valid monorepo must contain a .monorepo.yaml file.[/dim]"
+            )
+            raise typer.Exit(1) from None
+
+        # Display existing monorepo info
+        console.print(f"Monorepo: [bold]{metadata.name}[/bold]")
+        console.print(f"Path: {monorepo_path}")
+        console.print()
+
+        # Get list of existing projects
+        existing_projects = list(metadata.projects.keys())
+        if not existing_projects:
+            console.print("[yellow]No subprojects to remove.[/yellow]")
+            raise typer.Exit(0)
+
+        # If no project name provided, prompt for selection
+        if project_name is None:
+            console.print("[bold]Existing subprojects:[/bold]")
+            for proj_name in existing_projects:
+                proj = metadata.projects[proj_name]
+                env_tools = (
+                    ", ".join(proj.environment.tools)
+                    if proj.environment.tools
+                    else "none"
+                )
+                console.print(
+                    f"  • [green]{proj_name}[/green] ({proj.template}) - env: {env_tools}"
+                )
+            console.print()
+
+            project_name = questionary.select(
+                "Select subproject to remove:",
+                choices=sorted(existing_projects),
+            ).ask()
+
+            if project_name is None:
+                raise KeyboardInterrupt("User cancelled the prompt")
+
+        # Validate project exists
+        if project_name not in existing_projects:
+            console.print(
+                f"[red]Error:[/red] Project '{project_name}' not found in monorepo."
+            )
+            console.print()
+            console.print("[bold]Available projects:[/bold]")
+            for proj_name in existing_projects:
+                console.print(f"  • {proj_name}")
+            raise typer.Exit(1)
+
+        project = metadata.projects[project_name]
+        project_path = monorepo_path / project.path
+
+        # Check for dependents (projects that depend on this one)
+        dependents = []
+        for other_name, other_project in metadata.projects.items():
+            if (
+                other_name != project_name
+                and project_name in other_project.dependencies
+            ):
+                dependents.append(other_name)
+
+        if dependents:
+            console.print(
+                f"[yellow]Warning:[/yellow] The following projects depend on '{project_name}':"
+            )
+            for dep in dependents:
+                console.print(f"  • {dep}")
+            console.print()
+            console.print(
+                "[yellow]Removing this project may break these dependencies.[/yellow]"
+            )
+            console.print()
+
+        # Show what will be removed
+        console.print("[bold]Removal summary:[/bold]")
+        console.print(f"  Project: [green]{project_name}[/green]")
+        console.print(f"  Template: {project.template}")
+        console.print(f"  Path: {project.path}")
+        if project.environment.tools:
+            console.print(
+                f"  Environment tools: {', '.join(project.environment.tools)}"
+            )
+
+        # Check for orphaned environment tools
+        from monorepo_builder.environment.remover import EnvironmentRemover
+
+        env_remover = EnvironmentRemover()
+        orphaned_tools = env_remover.check_orphaned_tools(metadata, project_name)
+
+        if orphaned_tools:
+            console.print()
+            console.print(
+                "[yellow]The following environment tools will be cleaned up "
+                "(no longer needed by other projects):[/yellow]"
+            )
+            for tool in orphaned_tools:
+                console.print(f"  • {tool}")
+
+        if delete_directory:
+            console.print()
+            if project_path.exists():
+                console.print(
+                    f"[yellow]Directory will be deleted:[/yellow] {project_path}"
+                )
+            else:
+                console.print(f"[dim]Directory does not exist:[/dim] {project_path}")
+
+        console.print()
+
+        # Confirm removal
+        if not force:
+            confirm = questionary.confirm(
+                f"Remove '{project_name}' from the monorepo?",
+                default=False,
+            ).ask()
+
+            if confirm is None:
+                raise KeyboardInterrupt("User cancelled the prompt")
+
+            if not confirm:
+                console.print("[yellow]Operation cancelled.[/yellow]")
+                raise typer.Exit(0)
+
+        # Perform removal
+        console.print()
+        console.print("[dim]Removing subproject...[/dim]")
+
+        builder = MonorepoBuilder(console=console)
+
+        try:
+            result = builder.remove_subproject(
+                monorepo_path=monorepo_path,
+                project_name=project_name,
+                delete_directory=delete_directory,
+            )
+
+            if result.success:
+                console.print()
+                console.print(
+                    f"[bold green]✓ Subproject '{project_name}' removed successfully![/bold green]"
+                )
+
+                if orphaned_tools:
+                    console.print()
+                    console.print("[bold]Cleaned up environment files:[/bold]")
+                    for tool in orphaned_tools:
+                        console.print(f"  • {tool}")
+
+                if delete_directory and project_path.exists() is False:
+                    console.print()
+                    console.print(f"[dim]Deleted directory: {project_path}[/dim]")
+            else:
+                console.print()
+                console.print("[bold red]✗ Failed to remove subproject[/bold red]")
+                for error in result.errors:
+                    console.print(f"  [red]• {error}[/red]")
+                raise typer.Exit(1)
+
+        except InvalidConfigurationError as e:
+            console.print()
+            console.print(f"[bold red]Error:[/bold red] {e.message}")
+            raise typer.Exit(1) from e
+
+        except MonorepoBuilderError as e:
+            console.print()
+            console.print(f"[bold red]Error:[/bold red] {e.message}")
+            raise typer.Exit(1) from e
+
+    except KeyboardInterrupt:
+        console.print()
+        console.print("[yellow]Operation cancelled by user.[/yellow]")
+        raise typer.Exit(130) from None
+
+
 if __name__ == "__main__":
     app()

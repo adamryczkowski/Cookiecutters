@@ -29,6 +29,7 @@ from monorepo_builder.core.models import (
     SubprojectConfig,
 )
 from monorepo_builder.environment.detector import EnvironmentDetector
+from monorepo_builder.environment.remover import EnvironmentRemover
 from monorepo_builder.graph.dependency import DependencyGraph
 from monorepo_builder.graph.topological import TopologicalSorter
 from monorepo_builder.metadata.reader import MetadataReader
@@ -161,6 +162,7 @@ class MonorepoBuilder:
         metadata_reader: MetadataReader | None = None,
         metadata_writer: MetadataWriter | None = None,
         environment_detector: EnvironmentDetector | None = None,
+        environment_remover: EnvironmentRemover | None = None,
     ) -> None:
         """Initialize the monorepo builder.
 
@@ -174,6 +176,7 @@ class MonorepoBuilder:
             metadata_reader: Optional metadata reader instance.
             metadata_writer: Optional metadata writer instance.
             environment_detector: Optional environment detector instance.
+            environment_remover: Optional environment remover instance.
         """
         self.console = console or Console()
         self._templates_dir = templates_dir
@@ -186,6 +189,7 @@ class MonorepoBuilder:
         self.metadata_reader = metadata_reader or MetadataReader()
         self.metadata_writer = metadata_writer or MetadataWriter()
         self.environment_detector = environment_detector or EnvironmentDetector()
+        self.environment_remover = environment_remover or EnvironmentRemover()
 
         # Progress tracking
         self._progress = BuildProgress()
@@ -497,6 +501,97 @@ class MonorepoBuilder:
         self.root_file_generator.add_subproject_to_root(
             updated_config, subproject.name, monorepo_path
         )
+
+        result.success = True
+        result.monorepo_path = monorepo_path
+        return result
+
+    def remove_subproject(
+        self,
+        monorepo_path: Path,
+        project_name: str,
+        *,
+        delete_directory: bool = False,
+    ) -> BuildResult:
+        """Remove a subproject from an existing monorepo.
+
+        This method:
+        1. Reads existing monorepo metadata
+        2. Validates the project exists
+        3. Removes environment contributions (cleans up orphaned config files)
+        4. Updates .monorepo.yaml to remove the project entry
+        5. Optionally deletes the subproject directory
+
+        Args:
+            monorepo_path: Path to the existing monorepo.
+            project_name: Name of the project to remove.
+            delete_directory: If True, delete the subproject directory.
+
+        Returns:
+            BuildResult with success status and details.
+
+        Raises:
+            MonorepoNotFoundError: If monorepo doesn't exist.
+            InvalidConfigurationError: If project doesn't exist.
+        """
+        result = BuildResult(success=False)
+
+        # Verify monorepo exists
+        metadata_path = monorepo_path / MONOREPO_METADATA_FILENAME
+        if not metadata_path.exists():
+            raise MonorepoNotFoundError(str(monorepo_path))
+
+        # Read existing metadata
+        metadata = self.metadata_reader.read(monorepo_path)
+
+        # Check if project exists
+        if project_name not in metadata.projects:
+            raise InvalidConfigurationError(
+                f"Project '{project_name}' not found in monorepo",
+                field="project_name",
+                value=project_name,
+            )
+
+        project = metadata.projects[project_name]
+        project_path = monorepo_path / project.path
+
+        # Remove environment contributions (clean up orphaned config files)
+        env_result = self.environment_remover.remove_project_environment(
+            monorepo_root=monorepo_path,
+            project_name=project_name,
+            metadata=metadata,
+        )
+
+        if env_result.has_errors:
+            for error in env_result.errors:
+                result.errors.append(error)
+                logger.warning("Environment removal error: %s", error)
+
+        # Log what was cleaned up
+        if env_result.any_files_deleted:
+            logger.info(
+                "Cleaned up orphaned environment files for '%s': %s",
+                project_name,
+                env_result.removed_tools,
+            )
+
+        # Remove from .monorepo.yaml
+        removed = self.metadata_writer.remove_project(monorepo_path, project_name)
+        if not removed:
+            result.errors.append(f"Failed to remove '{project_name}' from metadata")
+            return result
+
+        logger.info("Removed project '%s' from .monorepo.yaml", project_name)
+
+        # Optionally delete the subproject directory
+        if delete_directory and project_path.exists():
+            try:
+                shutil.rmtree(project_path)
+                logger.info("Deleted subproject directory: %s", project_path)
+            except OSError as e:
+                error_msg = f"Failed to delete directory '{project_path}': {e}"
+                result.errors.append(error_msg)
+                logger.error(error_msg)
 
         result.success = True
         result.monorepo_path = monorepo_path
