@@ -363,3 +363,219 @@ class TestVersionDiscoveryServiceIntegration:
         report = await service.process_metafile(sample_metafile)
 
         assert report.metafile_path == sample_metafile
+
+
+class TestVersionDeduplication:
+    """Tests for version deduplication in VersionDiscoveryService."""
+
+    @pytest.fixture
+    def service(self) -> VersionDiscoveryService:
+        """Create a VersionDiscoveryService instance with mock sources."""
+        return VersionDiscoveryService(sources=[])
+
+    @pytest.mark.asyncio
+    async def test_deduplicate_same_version_same_source(
+        self, service: VersionDiscoveryService
+    ) -> None:
+        """Test that duplicate versions from the same source are deduplicated."""
+        # Two sources returning the same version from the same source type
+        service.sources = [
+            MockSource(
+                VersionSource.SPACK_INSTALLED,
+                90,
+                [
+                    VersionInfo(
+                        version="3.14.2",
+                        source=VersionSource.SPACK_INSTALLED,
+                        is_installed=True,
+                        priority=90,
+                    ),
+                ],
+            ),
+            MockSource(
+                VersionSource.SPACK_INSTALLED,
+                90,
+                [
+                    VersionInfo(
+                        version="3.14.2",
+                        source=VersionSource.SPACK_INSTALLED,
+                        is_installed=True,
+                        priority=90,
+                    ),
+                ],
+            ),
+        ]
+        requirement = ToolRequirement(name="cmake")
+
+        versions = await service.discover_versions(requirement)
+
+        # Should only have one entry for 3.14.2 from spack_installed
+        spack_installed_versions = [
+            v
+            for v in versions
+            if v.version == "3.14.2" and v.source == VersionSource.SPACK_INSTALLED
+        ]
+        assert len(spack_installed_versions) == 1
+
+    @pytest.mark.asyncio
+    async def test_deduplicate_prefers_version_with_path(
+        self, service: VersionDiscoveryService
+    ) -> None:
+        """Test that when deduplicating, version with path is preferred."""
+        service.sources = [
+            MockSource(
+                VersionSource.SPACK_INSTALLED,
+                90,
+                [
+                    VersionInfo(
+                        version="3.14.2",
+                        source=VersionSource.SPACK_INSTALLED,
+                        is_installed=True,
+                        priority=90,
+                        path=None,  # No path
+                    ),
+                ],
+            ),
+            MockSource(
+                VersionSource.SPACK_INSTALLED,
+                90,
+                [
+                    VersionInfo(
+                        version="3.14.2",
+                        source=VersionSource.SPACK_INSTALLED,
+                        is_installed=True,
+                        priority=90,
+                        path=Path("/opt/spack/cmake/3.14.2/bin/cmake"),  # Has path
+                    ),
+                ],
+            ),
+        ]
+        requirement = ToolRequirement(name="cmake")
+
+        versions = await service.discover_versions(requirement)
+
+        # Should have the version with the path
+        cmake_versions = [
+            v
+            for v in versions
+            if v.version == "3.14.2" and v.source == VersionSource.SPACK_INSTALLED
+        ]
+        assert len(cmake_versions) == 1
+        assert cmake_versions[0].path == Path("/opt/spack/cmake/3.14.2/bin/cmake")
+
+    @pytest.mark.asyncio
+    async def test_deduplicate_keeps_different_sources(
+        self, service: VersionDiscoveryService
+    ) -> None:
+        """Test that same version from different sources is kept."""
+        service.sources = [
+            MockSource(
+                VersionSource.SYSTEM_PATH,
+                100,
+                [
+                    VersionInfo(
+                        version="3.14.2",
+                        source=VersionSource.SYSTEM_PATH,
+                        is_installed=True,
+                        priority=100,
+                        path=Path("/usr/bin/cmake"),
+                    ),
+                ],
+            ),
+            MockSource(
+                VersionSource.SPACK_INSTALLED,
+                90,
+                [
+                    VersionInfo(
+                        version="3.14.2",
+                        source=VersionSource.SPACK_INSTALLED,
+                        is_installed=True,
+                        priority=90,
+                        path=Path("/opt/spack/cmake/3.14.2/bin/cmake"),
+                    ),
+                ],
+            ),
+        ]
+        requirement = ToolRequirement(name="cmake")
+
+        versions = await service.discover_versions(requirement)
+
+        # Should have both versions (different sources)
+        assert len(versions) == 2
+        sources = {v.source for v in versions}
+        assert VersionSource.SYSTEM_PATH in sources
+        assert VersionSource.SPACK_INSTALLED in sources
+
+    @pytest.mark.asyncio
+    async def test_deduplicate_keeps_different_versions(
+        self, service: VersionDiscoveryService
+    ) -> None:
+        """Test that different versions from the same source are kept."""
+        service.sources = [
+            MockSource(
+                VersionSource.SPACK_INSTALLED,
+                90,
+                [
+                    VersionInfo(
+                        version="3.14.2",
+                        source=VersionSource.SPACK_INSTALLED,
+                        is_installed=True,
+                        priority=90,
+                    ),
+                    VersionInfo(
+                        version="3.20.0",
+                        source=VersionSource.SPACK_INSTALLED,
+                        is_installed=True,
+                        priority=90,
+                    ),
+                ],
+            ),
+        ]
+        requirement = ToolRequirement(name="cmake")
+
+        versions = await service.discover_versions(requirement)
+
+        # Should have both versions
+        assert len(versions) == 2
+        version_strings = {v.version for v in versions}
+        assert "3.14.2" in version_strings
+        assert "3.20.0" in version_strings
+
+    @pytest.mark.asyncio
+    async def test_deduplicate_multiple_duplicates(
+        self, service: VersionDiscoveryService
+    ) -> None:
+        """Test deduplication with multiple duplicate versions."""
+        service.sources = [
+            MockSource(
+                VersionSource.SPACK_INSTALLED,
+                90,
+                [
+                    VersionInfo(
+                        version="3.14.2",
+                        source=VersionSource.SPACK_INSTALLED,
+                        is_installed=True,
+                        priority=90,
+                    ),
+                    VersionInfo(
+                        version="3.14.2",
+                        source=VersionSource.SPACK_INSTALLED,
+                        is_installed=True,
+                        priority=90,
+                    ),
+                    VersionInfo(
+                        version="3.14.2",
+                        source=VersionSource.SPACK_INSTALLED,
+                        is_installed=True,
+                        priority=90,
+                    ),
+                ],
+            ),
+        ]
+        requirement = ToolRequirement(name="cmake")
+
+        versions = await service.discover_versions(requirement)
+
+        # Should only have one entry
+        assert len(versions) == 1
+        assert versions[0].version == "3.14.2"

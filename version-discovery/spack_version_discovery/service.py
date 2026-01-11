@@ -9,6 +9,7 @@ from spack_version_discovery.models import (
     TemplateMetafile,
     ToolRequirement,
     VersionInfo,
+    VersionSource,
 )
 from spack_version_discovery.parser import MetafileParser
 from spack_version_discovery.selector import VersionSelector
@@ -58,7 +59,7 @@ class VersionDiscoveryService:
             requirement: The tool requirement
 
         Returns:
-            List of discovered versions from all sources
+            List of discovered versions from all sources (deduplicated)
         """
         all_versions: list[VersionInfo] = []
 
@@ -74,7 +75,33 @@ class VersionDiscoveryService:
                 all_versions.extend(result)
             # Silently ignore exceptions from individual sources
 
-        return all_versions
+        # Deduplicate versions by (version, source) tuple
+        # When duplicates exist, prefer the one with a valid path
+        return self._deduplicate_versions(all_versions)
+
+    def _deduplicate_versions(
+        self,
+        versions: list[VersionInfo],
+    ) -> list[VersionInfo]:
+        """Deduplicate versions by (version, source) tuple.
+
+        When duplicates exist, prefer the one with a valid path.
+
+        Args:
+            versions: List of versions to deduplicate
+
+        Returns:
+            Deduplicated list of versions
+        """
+        seen: dict[tuple[str, VersionSource], VersionInfo] = {}
+        for v in versions:
+            key = (v.version, v.source)
+            if key not in seen:
+                seen[key] = v
+            elif v.path and not seen[key].path:
+                # Prefer version with a valid path
+                seen[key] = v
+        return list(seen.values())
 
     async def _discover_from_source(
         self,
