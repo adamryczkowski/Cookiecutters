@@ -69,6 +69,96 @@ The interactive wizard will guide you through:
 3. **Subproject configuration**: Configure each subproject's settings
 4. **Dependencies**: Specify dependencies between subprojects
 
+### Adding Subprojects to an Existing Monorepo
+
+After creating a monorepo, you can add new subprojects at any time:
+
+```bash
+# From within the generated monorepo directory
+just add-subproject
+
+# Or specify the monorepo path explicitly
+cd /path/to/my-monorepo
+monorepo-builder add .
+
+# Override template source location
+monorepo-builder add . --templates-dir /path/to/templates
+```
+
+The add command will:
+
+1. **Detect template source**: Automatically finds templates from:
+   - The `template_source` stored in `.monorepo.yaml` (if available)
+   - Fallback to `~/.local/share/Cookiecutters/templates`
+2. **Show available templates**: Lists templates compatible with the monorepo
+3. **Configure the new subproject**: Name, path, and template settings
+4. **Handle dependencies**: Specify dependencies on existing subprojects
+5. **Update root files**: Automatically updates justfile, pre-commit config, etc.
+
+#### Template Source Configuration
+
+When a monorepo is created, the template source is stored in `.monorepo.yaml`:
+
+```yaml
+# .monorepo.yaml
+version: "1.1"
+name: my-monorepo
+template_source:
+  type: "local"
+  path: "/home/user/Cookiecutters/templates"
+  # OR for remote:
+  # type: "git"
+  # url: "https://github.com/user/Cookiecutters.git"
+  # checkout: "main"
+```
+
+If the template source is not available, you can:
+
+1. **Clone to the standard location**:
+
+   ```bash
+   git clone https://github.com/user/Cookiecutters.git ~/.local/share/Cookiecutters
+   ```
+
+2. **Symlink an existing checkout**:
+
+   ```bash
+   ln -s /path/to/existing/Cookiecutters ~/.local/share/Cookiecutters
+   ```
+
+3. **Specify explicitly** with `--templates-dir`:
+
+   ```bash
+   monorepo-builder add . --templates-dir /path/to/templates
+   ```
+
+#### Handling New Environment Tools
+
+When adding a subproject that requires new environment tools (e.g., adding a C++
+project to a Python-only monorepo), the tool will:
+
+1. **Detect new requirements**: Identify tools like Spack, mise, or mamba
+2. **Warn about required actions**: List configuration files that need to be created
+3. **Offer automatic configuration**: Optionally create minimal config files
+
+Example output:
+
+```text
+⚠ New Environment Tools Required
+
+The new subproject requires environment tools not currently configured:
+  • spack
+
+Required actions:
+  1. Create root spack.yaml with Spack environment configuration
+  2. Update justfile with Spack setup recipes
+
+How would you like to proceed?
+  ❯ Proceed and create configuration files automatically
+    Proceed but I will configure manually
+    Cancel and choose a different template
+```
+
 ### Listing Templates
 
 ```bash
@@ -97,6 +187,12 @@ poetry run monorepo-builder --help
 
 # Create a new monorepo
 poetry run monorepo-builder create
+
+# Add a subproject to an existing monorepo
+poetry run monorepo-builder add /path/to/monorepo
+
+# Add with explicit templates directory
+poetry run monorepo-builder add /path/to/monorepo --templates-dir /path/to/templates
 
 # List templates
 poetry run monorepo-builder list-templates
@@ -234,13 +330,23 @@ For detailed documentation, see
 The monorepo builder is organized into the following modules:
 
 - **`core/`**: Main orchestrator, models, and exceptions
+  - `builder.py`: Main `MonorepoBuilder` class for create/add operations
+  - `models.py`: Pydantic models including `TemplateSourceConfig`
+  - `exceptions.py`: Custom exceptions like `TemplateSourceError`
 - **`prompts/`**: Interactive prompt handlers
-- **`templates/`**: Template discovery and generation
+- **`templates/`**: Template discovery, generation, and source resolution
+  - `discovery.py`: Discovers available templates from a directory
+  - `generator.py`: Generates subprojects from templates
+  - `source_detector.py`: Detects template source from metadata or fallback
+  - `source_resolver.py`: Resolves sources (local/git) to local paths
+  - `adapters.py`: Adapts generated templates for monorepo context
 - **`config/`**: Configuration file processors (YAML, TOML, justfile)
 - **`metadata/`**: `.monorepo.yaml` schema and handling
 - **`graph/`**: Dependency graph and topological sort
 - **`output/`**: Root file generation
 - **`environment/`**: Environment tool detection and management
+  - `detector.py`: Detects environment tools from subprojects
+  - `config_generator.py`: Generates environment config files (spack.yaml, etc.)
 
 For detailed architecture documentation, see
 [docs/monorepo-builder-plan.md](../../docs/monorepo-builder-plan.md).

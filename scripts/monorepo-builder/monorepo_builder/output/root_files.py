@@ -431,10 +431,21 @@ indent_size = 4
         Raises:
             InvalidConfigurationError: If files cannot be updated.
         """
+        # Find the subproject to get its path
+        subproject = config.get_subproject(subproject_name)
+
         # Update justfile
         justfile_path = output_dir / "justfile"
-        if justfile_path.exists():
-            self._justfile_processor.add_module(justfile_path, subproject_name)
+        if justfile_path.exists() and subproject:
+            # When the subproject path differs from its name, we must include
+            # the path in the module declaration so just can find the justfile.
+            subproject_path_str = str(subproject.path)
+            if subproject_path_str != subproject_name:
+                self._justfile_processor.add_module(
+                    justfile_path, subproject_name, subproject_path_str
+                )
+            else:
+                self._justfile_processor.add_module(justfile_path, subproject_name)
 
         # Update .monorepo.yaml
         self._metadata_writer.write_from_config(config)

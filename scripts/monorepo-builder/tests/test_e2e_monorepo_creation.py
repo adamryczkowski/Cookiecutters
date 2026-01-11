@@ -1,4 +1,4 @@
-"""End-to-end tests for monorepo creation.
+"""End-to-end tests for monorepo creation and add-subproject.
 
 These tests verify the complete monorepo creation workflow,
 including the scenario from the user interaction where:
@@ -6,6 +6,12 @@ including the scenario from the user interaction where:
 - One subproject has a path different from its name (e.g., lib at lib/simple)
 - Dependencies are configured between subprojects
 - The generated justfile should work with `just setup`
+
+Additionally, tests verify the add-subproject workflow:
+- Adding subprojects to an existing monorepo
+- Template source detection from metadata and fallback
+- Environment tool compatibility checking
+- Root file updates after adding subprojects
 """
 
 from __future__ import annotations
@@ -736,3 +742,431 @@ setup:
         # Different Python versions
         assert "/usr/bin/python3.14" in simple_content
         assert "/usr/bin/python3.13" in cli_content
+
+
+class TestE2EAddSubproject:
+    """End-to-end tests for adding subprojects to existing monorepos.
+
+    These tests verify the complete add-subproject workflow:
+    1. Template source detection from metadata and fallback
+    2. Adding a new subproject to an existing monorepo
+    3. Root file updates (justfile, pre-commit, metadata)
+    4. Environment tool compatibility checking
+    """
+
+    @pytest.fixture
+    def temp_dir(self) -> Generator[Path, None, None]:
+        """Create a temporary directory."""
+        with tempfile.TemporaryDirectory() as tmpdir:
+            yield Path(tmpdir)
+
+    @pytest.fixture
+    def existing_monorepo(self, temp_dir: Path) -> Path:
+        """Create an existing monorepo with one subproject."""
+        import yaml
+
+        monorepo_path = temp_dir / "my-monorepo"
+        monorepo_path.mkdir()
+
+        # Create .monorepo.yaml with template_source
+        templates_dir = temp_dir / "templates"
+        templates_dir.mkdir()
+
+        metadata = {
+            "version": "1.1",
+            "name": "my-monorepo",
+            "created_with": "cookiecutters-monorepo-builder",
+            "created_at": "2025-01-09T12:00:00Z",
+            "template_source": {
+                "type": "local",
+                "path": str(templates_dir),
+            },
+            "projects": {
+                "lib-core": {
+                    "template": "simple-python-1",
+                    "path": "lib-core",
+                    "dependencies": [],
+                    "environment": {"tools": ["mise"]},
+                }
+            },
+            "environment": {
+                "python_version": "3.12",
+                "use_spack": False,
+                "use_mise": True,
+            },
+        }
+
+        with open(monorepo_path / ".monorepo.yaml", "w") as f:
+            yaml.dump(metadata, f)
+
+        # Create existing subproject
+        lib_core = monorepo_path / "lib-core"
+        lib_core.mkdir()
+        (lib_core / "justfile").write_text(
+            "# lib-core justfile\nsetup:\n    @echo setup"
+        )
+
+        # Create root justfile
+        (monorepo_path / "justfile").write_text(
+            "# Root justfile\nmod lib-core 'lib-core'\n"
+        )
+
+        # Create scripts directory
+        scripts_dir = monorepo_path / "scripts"
+        scripts_dir.mkdir()
+        (scripts_dir / "common.just").write_text("# Common recipes\n")
+
+        return monorepo_path
+
+    @pytest.fixture
+    def mock_templates_dir(self, temp_dir: Path) -> Path:
+        """Create a mock templates directory with a simple template."""
+        import json
+
+        templates_dir = temp_dir / "templates"
+        templates_dir.mkdir(exist_ok=True)
+
+        # Create simple-python-1 template
+        template_dir = templates_dir / "simple-python-1"
+        template_dir.mkdir()
+
+        cookiecutter_json = {
+            "project_name": "my-project",
+            "_project_slug": "{{ cookiecutter.project_name|lower|replace(' ', '-') }}",
+            "project_description": "A simple Python project",
+            "author_name": "Author",
+            "author_email": "author@example.com",
+        }
+        with open(template_dir / "cookiecutter.json", "w") as f:
+            json.dump(cookiecutter_json, f)
+
+        # Create template output directory
+        output_dir = template_dir / "{{cookiecutter._project_slug}}"
+        output_dir.mkdir()
+        (output_dir / "README.md").write_text("# {{ cookiecutter.project_name }}")
+        (output_dir / "justfile").write_text("# Justfile\nsetup:\n    @echo setup")
+
+        return templates_dir
+
+    def test_template_source_detection_from_metadata(
+        self, existing_monorepo: Path
+    ) -> None:
+        """Test that template source is detected from .monorepo.yaml."""
+        from monorepo_builder.metadata.reader import MetadataReader
+        from monorepo_builder.templates.source_detector import TemplateSourceDetector
+
+        # Read metadata
+        reader = MetadataReader()
+        metadata = reader.read(existing_monorepo)
+
+        # Detect template source
+        detector = TemplateSourceDetector()
+        source = detector.detect(metadata)
+
+        assert source is not None
+        assert source.type == "local"
+        assert source.path is not None
+        assert "templates" in source.path
+
+    def test_template_source_fallback(
+        self, temp_dir: Path, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        """Test fallback to standard location when metadata has no source."""
+
+        from monorepo_builder.core.models import MonorepoMetadata
+        from monorepo_builder.templates.source_detector import TemplateSourceDetector
+
+        # Create fallback templates directory
+        fallback_dir = temp_dir / "fallback" / "templates"
+        fallback_dir.mkdir(parents=True)
+
+        monkeypatch.setattr(
+            "monorepo_builder.templates.source_detector.FALLBACK_TEMPLATES_PATH",
+            fallback_dir,
+        )
+
+        # Create metadata without template_source
+        metadata = MonorepoMetadata(
+            name="test-monorepo",
+            projects={},
+        )
+
+        # Detect template source - should use fallback
+        detector = TemplateSourceDetector()
+        source = detector.detect(metadata)
+
+        assert source.type == "local"
+        assert source.path == str(fallback_dir)
+
+    def test_add_subproject_updates_metadata(
+        self, existing_monorepo: Path, mock_templates_dir: Path
+    ) -> None:
+        """Test that adding a subproject updates .monorepo.yaml."""
+        import yaml
+
+        from monorepo_builder.core.builder import MonorepoBuilder
+        from monorepo_builder.core.models import SubprojectConfig
+        from monorepo_builder.templates.generator import GenerationResult
+
+        # Create mock discovery and generator
+        mock_discovery = MagicMock()
+        mock_template = MagicMock()
+        mock_template.name = "simple-python-1"
+        mock_discovery.discover_templates.return_value = [mock_template]
+
+        def mock_generate(
+            config: SubprojectConfig,
+            monorepo_path: Path,
+            overwrite: bool = False,
+            accept_hooks: bool = True,
+        ) -> GenerationResult:
+            subproject_path = monorepo_path / config.path
+            subproject_path.mkdir(parents=True, exist_ok=True)
+            (subproject_path / "justfile").write_text(
+                "# New subproject\nsetup:\n    @echo setup"
+            )
+            return GenerationResult(
+                success=True,
+                output_path=subproject_path,
+                template_name=config.template,
+            )
+
+        mock_generator = MagicMock()
+        mock_generator.generate_subproject.side_effect = mock_generate
+
+        # Create builder and add subproject
+        builder = MonorepoBuilder(
+            discovery=mock_discovery,
+            generator=mock_generator,
+        )
+
+        new_subproject = SubprojectConfig(
+            name="app-main",
+            template="simple-python-1",
+            path=Path("app-main"),
+            dependencies=["lib-core"],
+        )
+
+        result = builder.add_subproject(
+            existing_monorepo,
+            new_subproject,
+        )
+
+        assert result.success, f"Add subproject failed: {result.errors}"
+
+        # Verify metadata was updated
+        with open(existing_monorepo / ".monorepo.yaml") as f:
+            updated_metadata = yaml.safe_load(f)
+
+        assert "app-main" in updated_metadata["projects"]
+        assert updated_metadata["projects"]["app-main"]["template"] == "simple-python-1"
+        assert updated_metadata["projects"]["app-main"]["dependencies"] == ["lib-core"]
+
+    def test_add_subproject_updates_justfile(
+        self, existing_monorepo: Path, mock_templates_dir: Path
+    ) -> None:
+        """Test that adding a subproject updates the root justfile."""
+        from monorepo_builder.core.builder import MonorepoBuilder
+        from monorepo_builder.core.models import SubprojectConfig
+        from monorepo_builder.templates.generator import GenerationResult
+
+        # Create mock components
+        mock_discovery = MagicMock()
+        mock_template = MagicMock()
+        mock_template.name = "simple-python-1"
+        mock_discovery.discover_templates.return_value = [mock_template]
+
+        def mock_generate(
+            config: SubprojectConfig,
+            monorepo_path: Path,
+            overwrite: bool = False,
+            accept_hooks: bool = True,
+        ) -> GenerationResult:
+            subproject_path = monorepo_path / config.path
+            subproject_path.mkdir(parents=True, exist_ok=True)
+            (subproject_path / "justfile").write_text(
+                "# New subproject\nsetup:\n    @echo setup"
+            )
+            return GenerationResult(
+                success=True,
+                output_path=subproject_path,
+                template_name=config.template,
+            )
+
+        mock_generator = MagicMock()
+        mock_generator.generate_subproject.side_effect = mock_generate
+
+        builder = MonorepoBuilder(
+            discovery=mock_discovery,
+            generator=mock_generator,
+        )
+
+        new_subproject = SubprojectConfig(
+            name="app-main",
+            template="simple-python-1",
+            path=Path("app-main"),
+            dependencies=[],
+        )
+
+        result = builder.add_subproject(
+            existing_monorepo,
+            new_subproject,
+        )
+
+        assert result.success
+
+        # Verify justfile was updated
+        justfile_content = (existing_monorepo / "justfile").read_text()
+        assert "mod app-main" in justfile_content
+
+    def test_add_subproject_with_nested_path(
+        self, existing_monorepo: Path, mock_templates_dir: Path
+    ) -> None:
+        """Test adding a subproject with a nested path."""
+        from monorepo_builder.core.builder import MonorepoBuilder
+        from monorepo_builder.core.models import SubprojectConfig
+        from monorepo_builder.templates.generator import GenerationResult
+
+        mock_discovery = MagicMock()
+        mock_template = MagicMock()
+        mock_template.name = "simple-python-1"
+        mock_discovery.discover_templates.return_value = [mock_template]
+
+        def mock_generate(
+            config: SubprojectConfig,
+            monorepo_path: Path,
+            overwrite: bool = False,
+            accept_hooks: bool = True,
+        ) -> GenerationResult:
+            subproject_path = monorepo_path / config.path
+            subproject_path.mkdir(parents=True, exist_ok=True)
+            (subproject_path / "justfile").write_text(
+                "# Nested subproject\nsetup:\n    @echo setup"
+            )
+            return GenerationResult(
+                success=True,
+                output_path=subproject_path,
+                template_name=config.template,
+            )
+
+        mock_generator = MagicMock()
+        mock_generator.generate_subproject.side_effect = mock_generate
+
+        builder = MonorepoBuilder(
+            discovery=mock_discovery,
+            generator=mock_generator,
+        )
+
+        # Add subproject with nested path
+        new_subproject = SubprojectConfig(
+            name="utils",
+            template="simple-python-1",
+            path=Path("libs/utils"),
+            dependencies=[],
+        )
+
+        result = builder.add_subproject(
+            existing_monorepo,
+            new_subproject,
+        )
+
+        assert result.success
+
+        # Verify justfile has correct module declaration with path
+        justfile_content = (existing_monorepo / "justfile").read_text()
+        assert "libs/utils" in justfile_content
+
+        # Verify directory was created
+        assert (existing_monorepo / "libs" / "utils").exists()
+
+    def test_add_subproject_detects_circular_dependency(
+        self, existing_monorepo: Path, mock_templates_dir: Path
+    ) -> None:
+        """Test that circular dependencies are detected and raise an exception.
+
+        When a circular dependency exists in the monorepo metadata, adding
+        a new subproject should raise a CircularDependencyError.
+        """
+        import yaml
+
+        from monorepo_builder.core.builder import MonorepoBuilder
+        from monorepo_builder.core.exceptions import CircularDependencyError
+        from monorepo_builder.core.models import SubprojectConfig
+        from monorepo_builder.templates.generator import GenerationResult
+
+        # lib-core already exists, we'll add app-main depending on lib-core
+        # then try to add another project that creates a cycle
+
+        mock_discovery = MagicMock()
+        mock_template = MagicMock()
+        mock_template.name = "simple-python-1"
+        mock_discovery.discover_templates.return_value = [mock_template]
+
+        def mock_generate(
+            config: SubprojectConfig,
+            monorepo_path: Path,
+            overwrite: bool = False,
+            accept_hooks: bool = True,
+        ) -> GenerationResult:
+            subproject_path = monorepo_path / config.path
+            subproject_path.mkdir(parents=True, exist_ok=True)
+            (subproject_path / "justfile").write_text(
+                "# Subproject\nsetup:\n    @echo setup"
+            )
+            return GenerationResult(
+                success=True,
+                output_path=subproject_path,
+                template_name=config.template,
+            )
+
+        mock_generator = MagicMock()
+        mock_generator.generate_subproject.side_effect = mock_generate
+
+        builder = MonorepoBuilder(
+            discovery=mock_discovery,
+            generator=mock_generator,
+        )
+
+        # First add app-main depending on lib-core (should succeed)
+        app_main = SubprojectConfig(
+            name="app-main",
+            template="simple-python-1",
+            path=Path("app-main"),
+            dependencies=["lib-core"],
+        )
+
+        result1 = builder.add_subproject(
+            existing_monorepo,
+            app_main,
+        )
+        assert result1.success
+
+        # Now update lib-core to depend on app-main (creating a cycle)
+        # This would be done by modifying metadata directly
+        with open(existing_monorepo / ".monorepo.yaml") as f:
+            metadata = yaml.safe_load(f)
+
+        metadata["projects"]["lib-core"]["dependencies"] = ["app-main"]
+
+        with open(existing_monorepo / ".monorepo.yaml", "w") as f:
+            yaml.dump(metadata, f)
+
+        # Try to add another project - the builder should detect the existing cycle
+        # when building the dependency graph for README generation
+        new_project = SubprojectConfig(
+            name="utils",
+            template="simple-python-1",
+            path=Path("utils"),
+            dependencies=[],
+        )
+
+        # This should raise CircularDependencyError due to the existing cycle
+        with pytest.raises(CircularDependencyError) as exc_info:
+            builder.add_subproject(
+                existing_monorepo,
+                new_project,
+            )
+
+        # Verify the error message mentions the cycle
+        assert "lib-core" in str(exc_info.value)
+        assert "app-main" in str(exc_info.value)
