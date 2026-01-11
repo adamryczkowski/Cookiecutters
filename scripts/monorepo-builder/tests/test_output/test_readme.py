@@ -272,3 +272,44 @@ class TestReadmeGenerator:
         content = generator.generate(config)
         # Should not have dependency graph section when no dependencies
         assert "### Dependency Graph" not in content
+
+
+class TestReadmeAddSubprojectDocumentation:
+    """Tests for add-subproject documentation in README."""
+
+    def test_generate_includes_add_subproject_command(
+        self, generator: ReadmeGenerator, sample_config: MonorepoConfig
+    ) -> None:
+        """Test that generated README includes add-subproject command."""
+        content = generator.generate(sample_config)
+        assert "just add-subproject" in content
+
+    def test_generate_includes_add_subproject_description(
+        self, generator: ReadmeGenerator, sample_config: MonorepoConfig
+    ) -> None:
+        """Test that generated README includes add-subproject description."""
+        content = generator.generate(sample_config)
+        # Should describe what the command does
+        assert "add" in content.lower() and "subproject" in content.lower()
+
+    def test_generate_includes_add_subproject_in_commands_section(
+        self, generator: ReadmeGenerator, sample_config: MonorepoConfig
+    ) -> None:
+        """Test that add-subproject is documented in commands section."""
+        content = generator.generate(sample_config)
+        # Find the Commands section and verify add-subproject is there
+        commands_section_start = content.find("## Commands")
+        assert commands_section_start != -1
+        # Find the next top-level section (## followed by a letter, not ###)
+        # by looking for "\n## " pattern after the Commands section
+        remaining_content = content[commands_section_start + len("## Commands") :]
+        next_section_match = remaining_content.find("\n## ")
+        if next_section_match == -1:
+            commands_section = content[commands_section_start:]
+        else:
+            commands_section = content[
+                commands_section_start : commands_section_start
+                + len("## Commands")
+                + next_section_match
+            ]
+        assert "add-subproject" in commands_section

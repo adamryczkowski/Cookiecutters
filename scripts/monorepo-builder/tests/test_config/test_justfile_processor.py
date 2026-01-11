@@ -454,6 +454,75 @@ class TestJustfileProcessorGenerateRootJustfile:
         assert "setup: setup-env" in result
 
 
+class TestJustfileProcessorAddSubprojectRecipe:
+    """Tests for add-subproject recipe in generated justfile."""
+
+    def test_generate_root_justfile_includes_add_subproject_recipe(self) -> None:
+        """Test that generated root justfile includes add-subproject recipe."""
+        config = MonorepoConfig(
+            name="my-monorepo",
+            path=Path("/tmp/my-monorepo"),
+            subprojects=[
+                SubprojectConfig(
+                    name="lib-core",
+                    template="simple-python-1",
+                    path=Path("lib-core"),
+                ),
+            ],
+            environment=EnvironmentConfig(),
+        )
+
+        processor = JustfileProcessor()
+        result = processor.generate_root_justfile(config)
+
+        assert "add-subproject:" in result
+
+    def test_add_subproject_recipe_invokes_monorepo_builder(self) -> None:
+        """Test that add-subproject recipe invokes monorepo-builder add."""
+        config = MonorepoConfig(
+            name="my-monorepo",
+            path=Path("/tmp/my-monorepo"),
+            subprojects=[],
+            environment=EnvironmentConfig(),
+        )
+
+        processor = JustfileProcessor()
+        result = processor.generate_root_justfile(config)
+
+        # Should invoke monorepo-builder add command
+        assert "monorepo-builder add" in result
+
+    def test_add_subproject_recipe_has_docstring(self) -> None:
+        """Test that add-subproject recipe has a descriptive comment."""
+        config = MonorepoConfig(
+            name="my-monorepo",
+            path=Path("/tmp/my-monorepo"),
+            subprojects=[],
+            environment=EnvironmentConfig(),
+        )
+
+        processor = JustfileProcessor()
+        result = processor.generate_root_justfile(config)
+
+        # Should have a comment describing the recipe
+        assert "Add a new subproject" in result
+
+    def test_add_subproject_recipe_handles_missing_monorepo_builder(self) -> None:
+        """Test that add-subproject recipe handles missing monorepo-builder gracefully."""
+        config = MonorepoConfig(
+            name="my-monorepo",
+            path=Path("/tmp/my-monorepo"),
+            subprojects=[],
+            environment=EnvironmentConfig(),
+        )
+
+        processor = JustfileProcessor()
+        result = processor.generate_root_justfile(config)
+
+        # Should check if monorepo-builder is available
+        assert "command -v monorepo-builder" in result or "pipx run" in result
+
+
 class TestJustfileProcessorGenerateCommonJust:
     """Tests for JustfileProcessor.generate_common_just method."""
 

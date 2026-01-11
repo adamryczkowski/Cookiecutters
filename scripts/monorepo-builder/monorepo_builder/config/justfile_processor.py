@@ -475,7 +475,42 @@ class JustfileProcessor:
             ]
         )
 
+        # Add add-subproject recipe
+        lines.extend(self._generate_add_subproject_recipe())
+
         return "\n".join(lines) + "\n"
+
+    def _generate_add_subproject_recipe(self) -> list[str]:
+        """Generate the add-subproject recipe for adding new subprojects.
+
+        This recipe invokes monorepo-builder to add a new subproject
+        to the existing monorepo, handling the case where monorepo-builder
+        may not be installed.
+
+        Returns:
+            List of lines for the add-subproject recipe.
+        """
+        return [
+            "",
+            "# === Subproject Management ===",
+            "",
+            "# Add a new subproject to this monorepo",
+            "add-subproject:",
+            "    #!/usr/bin/env bash",
+            "    set -euo pipefail",
+            '    echo "==> Adding new subproject to monorepo"',
+            "    if command -v monorepo-builder >/dev/null 2>&1; then",
+            "        monorepo-builder add",
+            "    elif command -v pipx >/dev/null 2>&1; then",
+            '        echo "[INFO] monorepo-builder not found, running via pipx..."',
+            "        pipx run monorepo-builder add",
+            "    else",
+            '        echo "[ERROR] monorepo-builder is not installed" >&2',
+            '        echo "[INFO] Install with: pipx install monorepo-builder" >&2',
+            '        echo "[INFO] Or run: pipx run monorepo-builder add" >&2',
+            "        exit 1",
+            "    fi",
+        ]
 
     def _generate_environment_recipes(self, config: MonorepoConfig) -> list[str]:
         """Generate environment setup recipes based on configuration.

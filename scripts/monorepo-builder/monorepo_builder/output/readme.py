@@ -198,7 +198,26 @@ just validate
 
 # Clean all projects
 just clean
+
+# Add a new subproject to the monorepo
+just add-subproject
 ```
+
+### Adding New Subprojects
+
+To add a new subproject to this monorepo, run:
+
+```bash
+just add-subproject
+```
+
+This will launch an interactive wizard that guides you through:
+- Selecting a template for the new subproject
+- Configuring the subproject name and path
+- Specifying dependencies on existing subprojects
+
+The command requires `monorepo-builder` to be installed. If not available,
+it will attempt to run via `pipx`.
 
 ### Subproject Commands
 
