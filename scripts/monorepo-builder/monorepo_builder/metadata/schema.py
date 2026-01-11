@@ -13,6 +13,7 @@ from monorepo_builder.core.models import (
     EnvironmentMetadata,
     MonorepoMetadata,
     ProjectMetadata,
+    TemplateSourceConfig,
 )
 
 # Re-export the schema models for convenience
@@ -20,10 +21,12 @@ __all__ = [
     "MonorepoMetadata",
     "ProjectMetadata",
     "EnvironmentMetadata",
+    "TemplateSourceConfig",
 ]
 
 # Schema version constant
-SCHEMA_VERSION = "1.0"
+# Version 1.1 adds template_source field to MonorepoMetadata
+SCHEMA_VERSION = "1.1"
 
 # Default file name for monorepo metadata
 MONOREPO_METADATA_FILENAME = ".monorepo.yaml"

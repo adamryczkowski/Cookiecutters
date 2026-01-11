@@ -236,6 +236,18 @@ class MetadataWriter:
         # Add created_at as ISO format string
         data["created_at"] = metadata.created_at.isoformat()
 
+        # Add template_source section if present
+        if metadata.template_source is not None:
+            template_source = CommentedMap()
+            template_source["type"] = metadata.template_source.type
+            if metadata.template_source.path is not None:
+                template_source["path"] = metadata.template_source.path
+            if metadata.template_source.url is not None:
+                template_source["url"] = metadata.template_source.url
+            if metadata.template_source.checkout is not None:
+                template_source["checkout"] = metadata.template_source.checkout
+            data["template_source"] = template_source
+
         # Add projects section
         projects = CommentedMap()
         for name, project in metadata.projects.items():

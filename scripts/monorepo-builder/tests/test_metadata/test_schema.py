@@ -6,6 +6,7 @@ from monorepo_builder.metadata.schema import (
     EnvironmentMetadata,
     MonorepoMetadata,
     ProjectMetadata,
+    TemplateSourceConfig,
 )
 
 
@@ -13,8 +14,8 @@ class TestSchemaConstants:
     """Tests for schema constants."""
 
     def test_schema_version(self) -> None:
-        """Test that schema version is defined."""
-        assert SCHEMA_VERSION == "1.0"
+        """Test that schema version is defined as 1.1 (includes template_source)."""
+        assert SCHEMA_VERSION == "1.1"
 
     def test_metadata_filename(self) -> None:
         """Test that metadata filename is defined."""
@@ -28,7 +29,17 @@ class TestSchemaReexports:
         """Test that MonorepoMetadata is re-exported."""
         metadata = MonorepoMetadata(name="test")
         assert metadata.name == "test"
+        # Default version is still 1.0 for backward compatibility
         assert metadata.version == "1.0"
+
+    def test_template_source_config_reexported(self) -> None:
+        """Test that TemplateSourceConfig is re-exported."""
+        source = TemplateSourceConfig(
+            type="local",
+            path="/home/user/templates",
+        )
+        assert source.type == "local"
+        assert source.path == "/home/user/templates"
 
     def test_project_metadata_reexported(self) -> None:
         """Test that ProjectMetadata is re-exported."""

@@ -5,7 +5,7 @@ from __future__ import annotations
 import re
 from datetime import datetime
 from pathlib import Path
-from typing import TYPE_CHECKING, Any
+from typing import TYPE_CHECKING, Any, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
@@ -58,6 +58,40 @@ class TemplateInfo(BaseModel):
                 )
                 raise ValueError(msg)
         return v
+
+
+class TemplateSourceConfig(BaseModel):
+    """Configuration for template source location.
+
+    This model tracks where the Cookiecutter templates came from,
+    enabling the add-subproject functionality to find templates
+    for adding new subprojects to an existing monorepo.
+
+    Attributes:
+        type: Type of template source ("local", "git", or "github").
+        path: Local path to templates directory (for local sources).
+        url: Git URL for remote templates (for git/github sources).
+        checkout: Branch, tag, or commit to checkout (for git/github sources).
+    """
+
+    model_config = ConfigDict(frozen=True)
+
+    type: Literal["local", "git", "github"] = Field(
+        ...,
+        description="Type of template source",
+    )
+    path: str | None = Field(
+        default=None,
+        description="Local path to templates directory",
+    )
+    url: str | None = Field(
+        default=None,
+        description="Git URL for remote templates",
+    )
+    checkout: str | None = Field(
+        default=None,
+        description="Branch, tag, or commit to checkout",
+    )
 
 
 class EnvironmentConfig(BaseModel):
@@ -361,6 +395,15 @@ class MonorepoMetadata(BaseModel):
 
     This model represents the complete metadata stored in the
     .monorepo.yaml file at the root of a monorepo.
+
+    Attributes:
+        version: Schema version for the .monorepo.yaml file.
+        name: Name of the monorepo.
+        created_with: Tool that created this monorepo.
+        created_at: Timestamp when the monorepo was created.
+        template_source: Optional template source configuration for add-subproject.
+        projects: Map of project names to their metadata.
+        environment: Environment configuration.
     """
 
     model_config = ConfigDict(frozen=True)
@@ -380,6 +423,10 @@ class MonorepoMetadata(BaseModel):
     created_at: datetime = Field(
         default_factory=datetime.now,
         description="Timestamp when the monorepo was created",
+    )
+    template_source: TemplateSourceConfig | None = Field(
+        default=None,
+        description="Template source configuration for add-subproject functionality",
     )
     projects: dict[str, ProjectMetadata] = Field(
         default_factory=dict,

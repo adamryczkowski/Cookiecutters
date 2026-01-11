@@ -10,6 +10,7 @@ from monorepo_builder.core.models import (
     EnvironmentConfig,
     MonorepoConfig,
     SubprojectConfig,
+    TemplateSourceConfig,
 )
 from monorepo_builder.metadata.reader import MetadataReader
 from monorepo_builder.metadata.schema import (
@@ -377,3 +378,136 @@ class TestMetadataWriter:
         assert "app-main" in read_metadata.projects
         # New project should be added
         assert "scripts" in read_metadata.projects
+
+    def test_write_metadata_with_local_template_source(
+        self,
+        writer: MetadataWriter,
+        reader: MetadataReader,
+        tmp_path: Path,
+    ) -> None:
+        """Test writing metadata with local template source."""
+        template_source = TemplateSourceConfig(
+            type="local",
+            path="/home/user/Cookiecutters/templates",
+        )
+        metadata = MonorepoMetadata(
+            name="test-monorepo",
+            template_source=template_source,
+            projects={},
+        )
+
+        writer.write(tmp_path, metadata)
+
+        # Verify the file contains template_source
+        content = (tmp_path / MONOREPO_METADATA_FILENAME).read_text()
+        assert "template_source:" in content
+        assert "type: local" in content
+        assert "/home/user/Cookiecutters/templates" in content
+
+        # Verify it can be read back
+        read_metadata = reader.read(tmp_path)
+        assert read_metadata.template_source is not None
+        assert read_metadata.template_source.type == "local"
+        assert (
+            read_metadata.template_source.path == "/home/user/Cookiecutters/templates"
+        )
+
+    def test_write_metadata_with_git_template_source(
+        self,
+        writer: MetadataWriter,
+        reader: MetadataReader,
+        tmp_path: Path,
+    ) -> None:
+        """Test writing metadata with Git template source."""
+        template_source = TemplateSourceConfig(
+            type="git",
+            url="https://github.com/user/Cookiecutters.git",
+            checkout="main",
+        )
+        metadata = MonorepoMetadata(
+            version="1.1",
+            name="test-monorepo",
+            template_source=template_source,
+            projects={},
+        )
+
+        writer.write(tmp_path, metadata)
+
+        # Verify the file contains template_source
+        content = (tmp_path / MONOREPO_METADATA_FILENAME).read_text()
+        assert "template_source:" in content
+        assert "type: git" in content
+        assert "https://github.com/user/Cookiecutters.git" in content
+        assert "checkout: main" in content
+
+        # Verify it can be read back
+        read_metadata = reader.read(tmp_path)
+        assert read_metadata.template_source is not None
+        assert read_metadata.template_source.type == "git"
+        assert (
+            read_metadata.template_source.url
+            == "https://github.com/user/Cookiecutters.git"
+        )
+        assert read_metadata.template_source.checkout == "main"
+
+    def test_write_metadata_without_template_source(
+        self,
+        writer: MetadataWriter,
+        reader: MetadataReader,
+        tmp_path: Path,
+    ) -> None:
+        """Test writing metadata without template source (backward compat)."""
+        metadata = MonorepoMetadata(
+            name="test-monorepo",
+            projects={},
+        )
+
+        writer.write(tmp_path, metadata)
+
+        # Verify the file does NOT contain template_source
+        content = (tmp_path / MONOREPO_METADATA_FILENAME).read_text()
+        assert "template_source:" not in content
+
+        # Verify it can be read back with None template_source
+        read_metadata = reader.read(tmp_path)
+        assert read_metadata.template_source is None
+
+    def test_write_preserves_template_source_on_add_project(
+        self,
+        writer: MetadataWriter,
+        reader: MetadataReader,
+        tmp_path: Path,
+    ) -> None:
+        """Test that add_project preserves template_source."""
+        template_source = TemplateSourceConfig(
+            type="local",
+            path="/home/user/Cookiecutters/templates",
+        )
+        metadata = MonorepoMetadata(
+            name="test-monorepo",
+            template_source=template_source,
+            projects={
+                "lib-core": ProjectMetadata(
+                    template="simple-python-1",
+                    path="lib-core",
+                ),
+            },
+        )
+
+        writer.write(tmp_path, metadata)
+
+        # Add a new project
+        new_project = ProjectMetadata(
+            template="bash",
+            path="scripts",
+            dependencies=[],
+        )
+        writer.add_project(tmp_path, "scripts", new_project)
+
+        # Verify template_source is preserved
+        read_metadata = reader.read(tmp_path)
+        assert read_metadata.template_source is not None
+        assert read_metadata.template_source.type == "local"
+        assert (
+            read_metadata.template_source.path == "/home/user/Cookiecutters/templates"
+        )

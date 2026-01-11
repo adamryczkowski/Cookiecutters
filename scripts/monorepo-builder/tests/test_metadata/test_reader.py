@@ -228,3 +228,89 @@ projects:
         metadata = reader.read(tmp_path)
 
         assert metadata.projects["app"].dependencies == ["lib-a", "lib-b", "lib-c"]
+
+    def test_read_with_local_template_source(
+        self, reader: MetadataReader, tmp_path: Path
+    ) -> None:
+        """Test reading metadata with local template source."""
+        content = """\
+name: test-monorepo
+template_source:
+  type: local
+  path: /home/user/Cookiecutters/templates
+projects: {}
+"""
+        metadata_path = tmp_path / MONOREPO_METADATA_FILENAME
+        metadata_path.write_text(content)
+
+        metadata = reader.read(tmp_path)
+
+        assert metadata.template_source is not None
+        assert metadata.template_source.type == "local"
+        assert metadata.template_source.path == "/home/user/Cookiecutters/templates"
+        assert metadata.template_source.url is None
+        assert metadata.template_source.checkout is None
+
+    def test_read_with_git_template_source(
+        self, reader: MetadataReader, tmp_path: Path
+    ) -> None:
+        """Test reading metadata with Git template source."""
+        content = """\
+version: "1.1"
+name: test-monorepo
+template_source:
+  type: git
+  url: https://github.com/user/Cookiecutters.git
+  checkout: main
+projects: {}
+"""
+        metadata_path = tmp_path / MONOREPO_METADATA_FILENAME
+        metadata_path.write_text(content)
+
+        metadata = reader.read(tmp_path)
+
+        assert metadata.version == "1.1"
+        assert metadata.template_source is not None
+        assert metadata.template_source.type == "git"
+        assert (
+            metadata.template_source.url == "https://github.com/user/Cookiecutters.git"
+        )
+        assert metadata.template_source.checkout == "main"
+        assert metadata.template_source.path is None
+
+    def test_read_without_template_source(
+        self, reader: MetadataReader, tmp_path: Path
+    ) -> None:
+        """Test reading metadata without template source (backward compat)."""
+        content = """\
+name: test-monorepo
+projects: {}
+"""
+        metadata_path = tmp_path / MONOREPO_METADATA_FILENAME
+        metadata_path.write_text(content)
+
+        metadata = reader.read(tmp_path)
+
+        assert metadata.template_source is None
+
+    def test_read_with_github_template_source(
+        self, reader: MetadataReader, tmp_path: Path
+    ) -> None:
+        """Test reading metadata with GitHub template source."""
+        content = """\
+name: test-monorepo
+template_source:
+  type: github
+  url: https://github.com/user/Cookiecutters.git
+projects: {}
+"""
+        metadata_path = tmp_path / MONOREPO_METADATA_FILENAME
+        metadata_path.write_text(content)
+
+        metadata = reader.read(tmp_path)
+
+        assert metadata.template_source is not None
+        assert metadata.template_source.type == "github"
+        assert (
+            metadata.template_source.url == "https://github.com/user/Cookiecutters.git"
+        )

@@ -13,6 +13,7 @@ from monorepo_builder.core.models import (
     ProjectMetadata,
     SubprojectConfig,
     TemplateInfo,
+    TemplateSourceConfig,
 )
 
 
@@ -398,3 +399,126 @@ class TestMonorepoMetadata:
         assert metadata.environment.python_version == "3.12"
         assert metadata.environment.use_spack is False
         assert metadata.environment.use_mise is True
+
+    def test_monorepo_metadata_with_template_source(self) -> None:
+        """Test creating MonorepoMetadata with template_source field."""
+        template_source = TemplateSourceConfig(
+            type="local",
+            path="/home/user/Cookiecutters/templates",
+        )
+        metadata = MonorepoMetadata(
+            name="my-monorepo",
+            template_source=template_source,
+            projects={},
+        )
+        assert metadata.template_source is not None
+        assert metadata.template_source.type == "local"
+        assert metadata.template_source.path == "/home/user/Cookiecutters/templates"
+
+    def test_monorepo_metadata_without_template_source(self) -> None:
+        """Test creating MonorepoMetadata without template_source (backward compat)."""
+        metadata = MonorepoMetadata(
+            name="my-monorepo",
+            projects={},
+        )
+        assert metadata.template_source is None
+
+    def test_monorepo_metadata_version_1_1_with_template_source(self) -> None:
+        """Test that version 1.1 is used when template_source is present."""
+        template_source = TemplateSourceConfig(
+            type="git",
+            url="https://github.com/user/Cookiecutters.git",
+        )
+        metadata = MonorepoMetadata(
+            version="1.1",
+            name="my-monorepo",
+            template_source=template_source,
+            projects={},
+        )
+        assert metadata.version == "1.1"
+
+
+class TestTemplateSourceConfig:
+    """Tests for TemplateSourceConfig model."""
+
+    def test_valid_local_source(self) -> None:
+        """Test creating a valid local template source."""
+        source = TemplateSourceConfig(
+            type="local",
+            path="/home/user/Cookiecutters/templates",
+        )
+        assert source.type == "local"
+        assert source.path == "/home/user/Cookiecutters/templates"
+        assert source.url is None
+        assert source.checkout is None
+
+    def test_valid_git_source(self) -> None:
+        """Test creating a valid Git template source."""
+        source = TemplateSourceConfig(
+            type="git",
+            url="https://github.com/user/Cookiecutters.git",
+            checkout="main",
+        )
+        assert source.type == "git"
+        assert source.url == "https://github.com/user/Cookiecutters.git"
+        assert source.checkout == "main"
+        assert source.path is None
+
+    def test_valid_github_source(self) -> None:
+        """Test creating a valid GitHub template source."""
+        source = TemplateSourceConfig(
+            type="github",
+            url="https://github.com/user/Cookiecutters.git",
+        )
+        assert source.type == "github"
+        assert source.url == "https://github.com/user/Cookiecutters.git"
+        assert source.checkout is None
+
+    def test_invalid_type(self) -> None:
+        """Test that invalid source types are rejected."""
+        with pytest.raises(ValidationError) as exc_info:
+            TemplateSourceConfig(
+                type="invalid",  # type: ignore[arg-type]
+                path="/some/path",
+            )
+        assert "type" in str(exc_info.value).lower()
+
+    def test_local_source_without_path(self) -> None:
+        """Test that local source without path is allowed (validation at use time)."""
+        # The model allows None for path, validation happens at resolution time
+        source = TemplateSourceConfig(
+            type="local",
+        )
+        assert source.type == "local"
+        assert source.path is None
+
+    def test_git_source_without_url(self) -> None:
+        """Test that git source without url is allowed (validation at use time)."""
+        # The model allows None for url, validation happens at resolution time
+        source = TemplateSourceConfig(
+            type="git",
+        )
+        assert source.type == "git"
+        assert source.url is None
+
+    def test_template_source_is_frozen(self) -> None:
+        """Test that TemplateSourceConfig is immutable."""
+        source = TemplateSourceConfig(
+            type="local",
+            path="/home/user/templates",
+        )
+        with pytest.raises(ValidationError):
+            source.type = "git"  # type: ignore[misc]
+
+    def test_template_source_with_all_fields(self) -> None:
+        """Test creating TemplateSourceConfig with all fields."""
+        source = TemplateSourceConfig(
+            type="git",
+            path="/local/cache/path",
+            url="https://github.com/user/Cookiecutters.git",
+            checkout="v1.0.0",
+        )
+        assert source.type == "git"
+        assert source.path == "/local/cache/path"
+        assert source.url == "https://github.com/user/Cookiecutters.git"
+        assert source.checkout == "v1.0.0"

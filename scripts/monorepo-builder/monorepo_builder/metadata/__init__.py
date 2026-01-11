@@ -11,6 +11,7 @@ from monorepo_builder.metadata.schema import (
     EnvironmentMetadata,
     MonorepoMetadata,
     ProjectMetadata,
+    TemplateSourceConfig,
 )
 from monorepo_builder.metadata.writer import MetadataWriter
 
@@ -22,6 +23,7 @@ __all__ = [
     "MonorepoMetadata",
     "ProjectMetadata",
     "EnvironmentMetadata",
+    "TemplateSourceConfig",
     # Constants
     "SCHEMA_VERSION",
     "MONOREPO_METADATA_FILENAME",

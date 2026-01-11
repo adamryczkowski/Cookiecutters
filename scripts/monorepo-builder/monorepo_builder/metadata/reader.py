@@ -17,7 +17,7 @@ from monorepo_builder.core.exceptions import (
     InvalidConfigurationError,
     MonorepoNotFoundError,
 )
-from monorepo_builder.core.models import EnvironmentToolInfo
+from monorepo_builder.core.models import EnvironmentToolInfo, TemplateSourceConfig
 from monorepo_builder.metadata.schema import (
     MONOREPO_METADATA_FILENAME,
     EnvironmentMetadata,
@@ -142,6 +142,19 @@ class MetadataReader:
                 use_mise=env_data.get("use_mise", True),
             )
 
+            # Parse template_source if present
+            template_source: TemplateSourceConfig | None = None
+            template_source_data = data.get("template_source")
+            if template_source_data is not None and isinstance(
+                template_source_data, dict
+            ):
+                template_source = TemplateSourceConfig(
+                    type=template_source_data.get("type", "local"),
+                    path=template_source_data.get("path"),
+                    url=template_source_data.get("url"),
+                    checkout=template_source_data.get("checkout"),
+                )
+
             # Parse created_at if present
             created_at = data.get("created_at")
             if isinstance(created_at, str):
@@ -154,6 +167,7 @@ class MetadataReader:
                 name=data.get("name", ""),
                 created_with=data.get("created_with", "cookiecutters-monorepo-builder"),
                 created_at=created_at,
+                template_source=template_source,
                 projects=projects,
                 environment=environment,
             )
