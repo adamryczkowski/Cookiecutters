@@ -29,6 +29,7 @@ from monorepo_builder.templates.source_detector import (
     TemplateSourceDetector,
     TemplateSourceError,
 )
+from monorepo_builder.templates.source_resolver import TemplateSourceResolver
 from monorepo_builder.templates.validation import (
     RECOMMENDED_JUSTFILE_ACTIONS,
     REQUIRED_JUSTFILE_ACTIONS,
@@ -60,6 +61,7 @@ __all__ = [
     "TemplateMetadata",
     "TemplateSourceDetector",
     "TemplateSourceError",
+    "TemplateSourceResolver",
     "TemplateValidator",
     "ValidationIssue",
     "ValidationResult",
