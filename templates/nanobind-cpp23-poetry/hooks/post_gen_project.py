@@ -8,9 +8,19 @@ from pathlib import Path
 import stat
 
 
+def is_monorepo_context() -> bool:
+    """Check if running in monorepo-builder context.
+
+    When MONOREPO_BUILDER=1 is set, the template is being generated
+    as a subproject within a monorepo. In this case, git init should
+    be skipped because the monorepo has its own git repository.
+    """
+    return os.environ.get("MONOREPO_BUILDER") == "1"
+
+
 def run(cmd: list[str], env: dict[str, str] | None = None) -> tuple[int, str]:
     """Run a command and return (returncode, combined stdout+stderr).
-    
+
     Args:
         cmd: Command and arguments to run.
         env: Optional environment variables to set (merged with os.environ).
@@ -46,7 +56,10 @@ def main() -> None:
     lines.append(f"post-gen at: {root}")
 
     # Initialize a git repository if none exists (idempotent)
-    if not (root / ".git").exists():
+    # Skip git init when running in monorepo context (MONOREPO_BUILDER=1)
+    if is_monorepo_context():
+        lines.append("git init: SKIPPED (monorepo context)")
+    elif not (root / ".git").exists():
         code, out = run(["git", "init", "-q"])
         if code == 0:
             lines.append("git init: OK")

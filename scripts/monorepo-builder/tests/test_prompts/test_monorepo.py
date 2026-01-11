@@ -101,15 +101,15 @@ class TestPromptLocation:
 
 
 class TestPromptEnvironmentOptions:
-    """Tests for prompt_environment_options method."""
+    """Tests for prompt_environment_options method.
+
+    Note: Python version is no longer prompted - it's fixed at "3.12" to ensure
+    compatibility with Python >= 3.12 without imposing constraints on users.
+    """
 
     @patch("monorepo_builder.prompts.monorepo.questionary.confirm")
-    @patch("monorepo_builder.prompts.monorepo.questionary.text")
-    def test_returns_environment_config(
-        self, mock_text: MagicMock, mock_confirm: MagicMock
-    ) -> None:
+    def test_returns_environment_config(self, mock_confirm: MagicMock) -> None:
         """Returns EnvironmentConfig with user choices."""
-        mock_text.return_value.ask.return_value = "3.12"
         mock_confirm.return_value.ask.side_effect = [True, False]  # mise, spack
 
         prompter = MonorepoPrompter()
@@ -121,42 +121,22 @@ class TestPromptEnvironmentOptions:
         assert result.use_spack is False
 
     @patch("monorepo_builder.prompts.monorepo.questionary.confirm")
-    @patch("monorepo_builder.prompts.monorepo.questionary.text")
-    def test_uses_custom_defaults(
-        self, mock_text: MagicMock, mock_confirm: MagicMock
-    ) -> None:
-        """Uses provided default values."""
-        mock_text.return_value.ask.return_value = "3.11"
+    def test_uses_custom_defaults(self, mock_confirm: MagicMock) -> None:
+        """Uses provided default values for mise and spack."""
         mock_confirm.return_value.ask.side_effect = [False, True]
 
         prompter = MonorepoPrompter()
         prompter.prompt_environment_options(
-            default_python_version="3.11",
             default_use_mise=False,
             default_use_spack=True,
         )
 
-        # Check text was called with custom default
-        text_kwargs = mock_text.call_args[1]
-        assert text_kwargs["default"] == "3.11"
-
-    @patch("monorepo_builder.prompts.monorepo.questionary.text")
-    def test_raises_on_python_version_cancel(self, mock_text: MagicMock) -> None:
-        """Raises KeyboardInterrupt when user cancels Python version prompt."""
-        mock_text.return_value.ask.return_value = None
-
-        prompter = MonorepoPrompter()
-
-        with pytest.raises(KeyboardInterrupt):
-            prompter.prompt_environment_options()
+        # Check confirm was called (for mise and spack)
+        assert mock_confirm.call_count == 2
 
     @patch("monorepo_builder.prompts.monorepo.questionary.confirm")
-    @patch("monorepo_builder.prompts.monorepo.questionary.text")
-    def test_raises_on_mise_cancel(
-        self, mock_text: MagicMock, mock_confirm: MagicMock
-    ) -> None:
+    def test_raises_on_mise_cancel(self, mock_confirm: MagicMock) -> None:
         """Raises KeyboardInterrupt when user cancels mise prompt."""
-        mock_text.return_value.ask.return_value = "3.12"
         mock_confirm.return_value.ask.return_value = None
 
         prompter = MonorepoPrompter()
@@ -180,12 +160,13 @@ class TestPromptFullConfig:
     ) -> None:
         """Returns tuple of (name, path, environment_config)."""
         location = tmp_path / "test-monorepo"
-        mock_text.return_value.ask.side_effect = ["test-monorepo", "3.12"]
+        # Only name is prompted via text (Python version is no longer prompted)
+        mock_text.return_value.ask.return_value = "test-monorepo"
         mock_path.return_value.ask.return_value = str(location)
         mock_confirm.return_value.ask.side_effect = [True, False]
 
         prompter = MonorepoPrompter()
-        name, path, env = prompter.prompt_full_config()
+        name, path, env = prompter.prompt_full_config(cookiecutters_root=tmp_path)
 
         assert name == "test-monorepo"
         assert path == location.resolve()

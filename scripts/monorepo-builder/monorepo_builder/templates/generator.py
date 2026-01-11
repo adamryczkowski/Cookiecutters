@@ -3,9 +3,11 @@
 from __future__ import annotations
 
 import logging
+import os
+from contextlib import contextmanager
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Any
+from typing import Any, Iterator
 
 from cookiecutter.exceptions import (
     CookiecutterException,
@@ -20,6 +22,28 @@ from monorepo_builder.core.models import SubprojectConfig
 from monorepo_builder.templates.discovery import TemplateDiscovery, TemplateInfo
 
 logger = logging.getLogger(__name__)
+
+# Environment variable that signals to template hooks that they're running
+# in a monorepo context. Hooks should check for this and skip git init.
+MONOREPO_BUILDER_ENV_VAR = "MONOREPO_BUILDER"
+
+
+@contextmanager
+def monorepo_context() -> Iterator[None]:
+    """Context manager that sets MONOREPO_BUILDER environment variable.
+
+    Template hooks should check for this variable and skip git initialization
+    when running in a monorepo context.
+    """
+    old_value = os.environ.get(MONOREPO_BUILDER_ENV_VAR)
+    os.environ[MONOREPO_BUILDER_ENV_VAR] = "1"
+    try:
+        yield
+    finally:
+        if old_value is None:
+            os.environ.pop(MONOREPO_BUILDER_ENV_VAR, None)
+        else:
+            os.environ[MONOREPO_BUILDER_ENV_VAR] = old_value
 
 
 @dataclass
@@ -191,6 +215,9 @@ class TemplateGenerator:
         This is a convenience method that generates a project from a template
         and places it at the configured path within the monorepo.
 
+        The MONOREPO_BUILDER environment variable is set during generation
+        to signal to template hooks that they should skip git initialization.
+
         Args:
             config: SubprojectConfig with template and context information
             monorepo_path: Root path of the monorepo
@@ -223,13 +250,16 @@ class TemplateGenerator:
             target_path,
         )
 
-        result = self.generate(
-            template=template_info,
-            output_dir=output_dir,
-            extra_context=context,
-            overwrite=overwrite,
-            accept_hooks=accept_hooks,
-        )
+        # Use monorepo_context to set MONOREPO_BUILDER env var
+        # This signals to template hooks to skip git init
+        with monorepo_context():
+            result = self.generate(
+                template=template_info,
+                output_dir=output_dir,
+                extra_context=context,
+                overwrite=overwrite,
+                accept_hooks=accept_hooks,
+            )
 
         # Verify the output path matches expected location
         if result.success and result.output_path:

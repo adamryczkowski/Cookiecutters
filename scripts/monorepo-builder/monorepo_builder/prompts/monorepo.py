@@ -12,7 +12,6 @@ from monorepo_builder.core.models import EnvironmentConfig
 from monorepo_builder.prompts.validators import (
     validate_monorepo_name,
     validate_path_not_exists,
-    validate_python_version,
 )
 
 if TYPE_CHECKING:
@@ -91,14 +90,17 @@ class MonorepoPrompter:
 
     def prompt_environment_options(
         self,
-        default_python_version: str = "3.12",
         default_use_mise: bool = True,
         default_use_spack: bool = False,
     ) -> EnvironmentConfig:
         """Prompt for environment configuration options.
 
+        Note: Python version is not prompted because a pure monorepo should not
+        depend on any specific language version. When Python is used for
+        instrumentation (e.g., pre-commit hooks), it must be compatible with
+        any Python >= 3.12.
+
         Args:
-            default_python_version: Default Python version to suggest.
             default_use_mise: Default value for mise usage.
             default_use_spack: Default value for Spack usage.
 
@@ -108,16 +110,9 @@ class MonorepoPrompter:
         Raises:
             KeyboardInterrupt: If the user cancels any prompt.
         """
-        # Prompt for Python version
-        python_version = questionary.text(
-            "What Python version should be used?",
-            default=default_python_version,
-            validate=validate_python_version,
-            instruction="(e.g., 3.12, 3.11)",
-        ).ask()
-
-        if python_version is None:
-            raise KeyboardInterrupt("User cancelled the prompt")
+        # Python version is fixed to "3.12" as minimum - no prompt needed
+        # The monorepo instrumentation must be compatible with Python >= 3.12
+        python_version = "3.12"
 
         # Prompt for mise usage
         use_mise = questionary.confirm(
@@ -147,6 +142,7 @@ class MonorepoPrompter:
         self,
         default_name: str = "my-monorepo",
         default_location: str | None = None,
+        cookiecutters_root: Path | None = None,
     ) -> tuple[str, Path, EnvironmentConfig]:
         """Prompt for complete monorepo configuration.
 
@@ -156,6 +152,8 @@ class MonorepoPrompter:
         Args:
             default_name: Default monorepo name.
             default_location: Default location path.
+            cookiecutters_root: Root of the Cookiecutters repository. If provided,
+                the default location will be the parent directory of this path.
 
         Returns:
             Tuple of (name, path, environment_config).
@@ -170,8 +168,12 @@ class MonorepoPrompter:
         name = self.prompt_name(default=default_name)
 
         # Use the name as the directory name within the location
+        # Priority: explicit default_location > parent of cookiecutters_root > cwd
         if default_location:
             suggested_path = str(Path(default_location) / name)
+        elif cookiecutters_root:
+            # Default to parent of Cookiecutters repository
+            suggested_path = str(cookiecutters_root.parent / name)
         else:
             suggested_path = str(Path.cwd() / name)
 

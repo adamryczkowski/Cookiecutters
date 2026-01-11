@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import logging
+import subprocess
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
@@ -16,6 +18,52 @@ from monorepo_builder.prompts.validators import (
 
 if TYPE_CHECKING:
     from monorepo_builder.templates.discovery import TemplateInfo
+
+logger = logging.getLogger(__name__)
+
+
+def _get_git_config(key: str) -> str | None:
+    """Get a value from git configuration.
+
+    Args:
+        key: Git config key (e.g., "user.name", "user.email").
+
+    Returns:
+        The config value, or None if not found or git is not available.
+    """
+    try:
+        result = subprocess.run(
+            ["git", "config", "--get", key],
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+        if result.returncode == 0:
+            return result.stdout.strip()
+    except FileNotFoundError:
+        logger.debug("Git not found, cannot read config")
+    except Exception as e:  # noqa: BLE001
+        logger.debug("Failed to read git config %s: %s", key, e)
+    return None
+
+
+def get_git_user_defaults() -> dict[str, str]:
+    """Get user defaults from git configuration.
+
+    Returns:
+        Dictionary with 'author_name' and 'author_email' keys if available.
+    """
+    defaults: dict[str, str] = {}
+
+    name = _get_git_config("user.name")
+    if name:
+        defaults["author_name"] = name
+
+    email = _get_git_config("user.email")
+    if email:
+        defaults["author_email"] = email
+
+    return defaults
 
 
 class SubprojectPrompter:
@@ -171,6 +219,9 @@ class SubprojectPrompter:
         This method prompts the user for values of public (non-private)
         template variables that don't have obvious defaults.
 
+        For author_name and author_email, defaults are read from git config
+        to provide sane defaults matching standalone project instantiation.
+
         Args:
             template: The template to prompt context for.
 
@@ -190,6 +241,9 @@ class SubprojectPrompter:
         if not public_vars:
             return context
 
+        # Get git user defaults for author fields
+        git_defaults = get_git_user_defaults()
+
         self.console.print()
         self.console.print(
             f"[dim]Configure template variables for {template.name}:[/dim]"
@@ -199,6 +253,11 @@ class SubprojectPrompter:
             # Skip certain common variables that will be set automatically
             if var_name in ("project_name", "project_slug", "package_name"):
                 continue
+
+            # Use git config defaults for author fields if available
+            effective_default = default_value
+            if var_name in git_defaults:
+                effective_default = git_defaults[var_name]
 
             # Handle different types of defaults
             if isinstance(default_value, list):
@@ -215,10 +274,10 @@ class SubprojectPrompter:
                     default=default_value,
                 ).ask()
             else:
-                # Text input
+                # Text input - use effective_default which may come from git config
                 result = questionary.text(
                     f"{var_name}:",
-                    default=str(default_value) if default_value else "",
+                    default=str(effective_default) if effective_default else "",
                 ).ask()
 
             if result is None:

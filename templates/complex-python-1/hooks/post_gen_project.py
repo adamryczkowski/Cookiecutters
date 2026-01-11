@@ -7,6 +7,17 @@ from pathlib import Path
 
 # This hook runs in the root of the rendered project
 
+
+def is_monorepo_context() -> bool:
+    """Check if running in monorepo-builder context.
+
+    When MONOREPO_BUILDER=1 is set, the template is being generated
+    as a subproject within a monorepo. In this case, git init should
+    be skipped because the monorepo has its own git repository.
+    """
+    return os.environ.get("MONOREPO_BUILDER") == "1"
+
+
 LIB = "{{cookiecutter.project_lib_name}}"
 APP = "{{cookiecutter.project_app_name}}"
 
@@ -123,7 +134,10 @@ def main() -> None:
             msgs.append(f"linked justfile-common-subproject.just for {sub}")
 
         # Initialize a git repository if none exists
-        if not (ROOT / ".git").exists():
+        # Skip git init in monorepo context - the monorepo has its own git repository
+        if is_monorepo_context():
+            msgs.append("git init: SKIPPED (monorepo context)")
+        elif not (ROOT / ".git").exists():
             code, out = run(["git", "init", "-q"])
             if code == 0:
                 msgs.append("git init: OK")

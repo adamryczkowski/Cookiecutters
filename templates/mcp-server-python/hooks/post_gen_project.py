@@ -4,13 +4,24 @@
 This script runs after cookiecutter generates the project.
 It performs initial setup tasks like:
 - Making scripts executable
-- Initializing git repository
+- Initializing git repository (unless in monorepo context)
 - Running initial setup commands
 """
 
+import os
 import subprocess
 import sys
 from pathlib import Path
+
+
+def is_monorepo_context() -> bool:
+    """Check if running in monorepo-builder context.
+
+    When MONOREPO_BUILDER=1 is set, the template is being generated
+    as a subproject within a monorepo. In this case, git init should
+    be skipped because the monorepo has its own git repository.
+    """
+    return os.environ.get("MONOREPO_BUILDER") == "1"
 
 
 def make_scripts_executable() -> None:
@@ -23,7 +34,15 @@ def make_scripts_executable() -> None:
 
 
 def init_git_repo() -> None:
-    """Initialize a git repository if git is available."""
+    """Initialize a git repository if git is available.
+
+    Skips initialization when running in monorepo context (MONOREPO_BUILDER=1).
+    """
+    # Skip git init when running in monorepo context
+    if is_monorepo_context():
+        print("Skipping git init (monorepo context)")
+        return
+
     try:
         subprocess.run(
             ["git", "init"],

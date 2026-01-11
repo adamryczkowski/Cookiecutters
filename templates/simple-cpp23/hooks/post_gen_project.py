@@ -1,9 +1,20 @@
 #!/usr/bin/env python3
 from __future__ import annotations
 
+import os
 import stat
 import subprocess
 from pathlib import Path
+
+
+def is_monorepo_context() -> bool:
+    """Check if running in monorepo-builder context.
+
+    When MONOREPO_BUILDER=1 is set, the template is being generated
+    as a subproject within a monorepo. In this case, git init should
+    be skipped because the monorepo has its own git repository.
+    """
+    return os.environ.get("MONOREPO_BUILDER") == "1"
 
 
 # Cookiecutter context variables
@@ -32,7 +43,10 @@ def main() -> None:
     lines.append(f"compilers: GCC@{GCC_VERSION}, LLVM@{LLVM_VERSION}")
 
     # Initialize a git repository if none exists
-    if not (root / ".git").exists():
+    # Skip git init in monorepo context - the monorepo has its own git repository
+    if is_monorepo_context():
+        lines.append("git init: SKIPPED (monorepo context)")
+    elif not (root / ".git").exists():
         code, out = run(["git", "init", "-q"])
         if code == 0:
             lines.append("git init: OK")

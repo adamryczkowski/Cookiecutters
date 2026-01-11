@@ -111,11 +111,14 @@ def create(
         subproject_prompter = SubprojectPrompter(console=console)
 
         # Prompt for monorepo configuration
+        # Use the templates directory's parent as the Cookiecutters root
+        cookiecutters_root = discovery.templates_dir.parent
         default_name = name or "my-monorepo"
         monorepo_name, monorepo_path, environment = (
             monorepo_prompter.prompt_full_config(
                 default_name=default_name,
                 default_location=output_dir,
+                cookiecutters_root=cookiecutters_root,
             )
         )
 
