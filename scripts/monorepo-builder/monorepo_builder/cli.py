@@ -16,6 +16,7 @@ from monorepo_builder.core.exceptions import (
     MonorepoBuilderError,
     MonorepoNotFoundError,
     SubprojectExistsError,
+    TemplateSourceError,
 )
 from monorepo_builder.core.models import MonorepoConfig, SubprojectConfig
 from monorepo_builder.metadata.reader import MetadataReader
@@ -24,7 +25,12 @@ from monorepo_builder.prompts import (
     MonorepoPrompter,
     SubprojectPrompter,
 )
-from monorepo_builder.templates import TemplateCategory, TemplateDiscovery
+from monorepo_builder.templates import (
+    TemplateCategory,
+    TemplateDiscovery,
+    TemplateSourceDetector,
+    TemplateSourceResolver,
+)
 
 app = typer.Typer(
     name="monorepo-builder",
@@ -396,7 +402,11 @@ def add(
         typer.Option(
             "--templates-dir",
             "-t",
-            help="Path to templates directory (auto-detected if not specified).",
+            help=(
+                "Path to templates directory. If not specified, auto-detected from "
+                ".monorepo.yaml template_source or fallback to "
+                "~/.local/share/Cookiecutters/templates."
+            ),
         ),
     ] = None,
 ) -> None:
@@ -404,6 +414,11 @@ def add(
 
     This command detects an existing monorepo and guides you through adding
     a new subproject from a cookiecutter template.
+
+    Template Source Detection:
+        1. If --templates-dir is specified, use that path directly.
+        2. Otherwise, check .monorepo.yaml for stored template_source.
+        3. Fall back to ~/.local/share/Cookiecutters/templates.
     """
     console.print("[bold blue]Monorepo Builder - Add Subproject[/bold blue]")
     console.print()
@@ -413,21 +428,9 @@ def add(
         monorepo_path = monorepo_dir or Path.cwd()
         monorepo_path = monorepo_path.resolve()
 
-        # Initialize builder and check if it's a valid monorepo
-        try:
-            discovery = TemplateDiscovery(templates_dir)
-        except FileNotFoundError as e:
-            console.print(f"[red]Error:[/red] {e}")
-            raise typer.Exit(1) from e
-
-        builder = MonorepoBuilder(
-            console=console,
-            templates_dir=templates_dir,
-            discovery=discovery,
-        )
-
-        # Check if the directory is a valid monorepo
-        if not builder.is_monorepo(monorepo_path):
+        # First, check if it's a valid monorepo by checking for .monorepo.yaml
+        monorepo_yaml = monorepo_path / ".monorepo.yaml"
+        if not monorepo_yaml.exists():
             console.print(
                 f"[red]Error:[/red] '{monorepo_path}' is not a valid monorepo."
             )
@@ -449,6 +452,52 @@ def add(
                 f"[red]Error:[/red] Could not read monorepo metadata from '{monorepo_path}'."
             )
             raise typer.Exit(1) from None
+
+        # Resolve templates directory
+        resolved_templates_dir: Path
+        if templates_dir is not None:
+            # Explicit path provided - use it directly
+            resolved_templates_dir = templates_dir.resolve()
+            if not resolved_templates_dir.exists():
+                console.print(
+                    f"[red]Error:[/red] Templates directory does not exist: "
+                    f"{resolved_templates_dir}"
+                )
+                raise typer.Exit(1)
+        else:
+            # Auto-detect template source from metadata or fallback
+            try:
+                source_detector = TemplateSourceDetector()
+                source_config = source_detector.detect(metadata)
+
+                source_resolver = TemplateSourceResolver()
+                resolved_templates_dir = source_resolver.resolve(source_config)
+
+                console.print(
+                    f"[dim]Using templates from: {resolved_templates_dir}[/dim]"
+                )
+                console.print()
+            except TemplateSourceError as e:
+                console.print(f"[red]Error:[/red] {e.message}")
+                console.print()
+                if e.suggestions:
+                    console.print("[bold]Suggestions:[/bold]")
+                    for suggestion in e.suggestions:
+                        console.print(f"  • {suggestion}")
+                raise typer.Exit(1) from e
+
+        # Initialize template discovery with resolved path
+        try:
+            discovery = TemplateDiscovery(resolved_templates_dir)
+        except FileNotFoundError as e:
+            console.print(f"[red]Error:[/red] {e}")
+            raise typer.Exit(1) from e
+
+        builder = MonorepoBuilder(
+            console=console,
+            templates_dir=resolved_templates_dir,
+            discovery=discovery,
+        )
 
         # Display existing monorepo info
         console.print(f"Monorepo: [bold]{metadata.name}[/bold]")
