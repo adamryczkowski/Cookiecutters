@@ -6,6 +6,9 @@ import pytest
 
 from spack_version_discovery.models import ToolRequirement, VersionSource
 from spack_version_discovery.sources.base import VersionSourceBase
+from spack_version_discovery.sources.mamba import MambaSource
+from spack_version_discovery.sources.mise import MiseSource
+from spack_version_discovery.sources.pyenv import PyenvSource
 from spack_version_discovery.sources.spack_buildcache import SpackBuildcacheSource
 from spack_version_discovery.sources.spack_installed import SpackInstalledSource
 from spack_version_discovery.sources.spack_repository import SpackRepositorySource
@@ -350,3 +353,296 @@ class TestSpackRepositorySource:
                 assert any(v.version == "3.10.8" for v in versions)
                 assert all(v.is_installed is False for v in versions)
                 assert all(v.source == VersionSource.SPACK_REPOSITORY for v in versions)
+
+
+class TestMiseSource:
+    """Tests for MiseSource class."""
+
+    @pytest.fixture
+    def source(self) -> MiseSource:
+        """Create a MiseSource instance."""
+        return MiseSource()
+
+    def test_source_type(self, source: MiseSource) -> None:
+        """Test source type is MISE."""
+        assert source.source_type == VersionSource.MISE
+
+    def test_priority(self, source: MiseSource) -> None:
+        """Test default priority (85)."""
+        assert source.priority == 85
+
+    @pytest.mark.asyncio
+    async def test_is_available_with_mise(self, source: MiseSource) -> None:
+        """Test is_available returns True when mise is available."""
+        with patch("shutil.which") as mock_which:
+            mock_which.return_value = "/usr/bin/mise"
+            assert await source.is_available() is True
+
+    @pytest.mark.asyncio
+    async def test_is_available_without_mise(self, source: MiseSource) -> None:
+        """Test is_available returns False when mise is not available."""
+        with patch("shutil.which") as mock_which:
+            mock_which.return_value = None
+            with patch("pathlib.Path.exists") as mock_exists:
+                mock_exists.return_value = False
+                assert await source.is_available() is False
+
+    @pytest.mark.asyncio
+    async def test_discover_installed_versions(self, source: MiseSource) -> None:
+        """Test discovering installed versions from mise."""
+        requirement = ToolRequirement(name="python", version_constraint=">=3.10")
+        mise_json_output = """{
+            "python": [
+                {
+                    "version": "3.10.8",
+                    "install_path": "/home/user/.mise/installs/python/3.10.8",
+                    "source": {"type": "mise.toml", "path": "/home/user/mise.toml"}
+                },
+                {
+                    "version": "3.11.0",
+                    "install_path": "/home/user/.mise/installs/python/3.11.0",
+                    "source": {"type": "mise.toml", "path": "/home/user/mise.toml"}
+                }
+            ]
+        }"""
+        with patch("shutil.which") as mock_which:
+            mock_which.return_value = "/usr/bin/mise"
+            with patch("asyncio.create_subprocess_exec") as mock_exec:
+                mock_process = AsyncMock()
+                mock_process.communicate.return_value = (
+                    mise_json_output.encode(),
+                    b"",
+                )
+                mock_process.returncode = 0
+                mock_exec.return_value = mock_process
+
+                versions = await source.discover(requirement)
+
+                assert len(versions) == 2
+                assert any(v.version == "3.10.8" for v in versions)
+                assert any(v.version == "3.11.0" for v in versions)
+                assert all(v.is_installed is True for v in versions)
+                assert all(v.source == VersionSource.MISE for v in versions)
+
+    @pytest.mark.asyncio
+    async def test_discover_no_versions(self, source: MiseSource) -> None:
+        """Test discovering when no versions are installed."""
+        requirement = ToolRequirement(name="python")
+
+        with patch("shutil.which") as mock_which:
+            mock_which.return_value = "/usr/bin/mise"
+            with patch("asyncio.create_subprocess_exec") as mock_exec:
+                mock_process = AsyncMock()
+                mock_process.communicate.return_value = (b"{}", b"")
+                mock_process.returncode = 0
+                mock_exec.return_value = mock_process
+
+                versions = await source.discover(requirement)
+
+                assert versions == []
+
+
+class TestPyenvSource:
+    """Tests for PyenvSource class."""
+
+    @pytest.fixture
+    def source(self) -> PyenvSource:
+        """Create a PyenvSource instance."""
+        return PyenvSource()
+
+    def test_source_type(self, source: PyenvSource) -> None:
+        """Test source type is PYENV."""
+        assert source.source_type == VersionSource.PYENV
+
+    def test_priority(self, source: PyenvSource) -> None:
+        """Test default priority (85)."""
+        assert source.priority == 85
+
+    @pytest.mark.asyncio
+    async def test_is_available_with_pyenv(self, source: PyenvSource) -> None:
+        """Test is_available returns True when pyenv is available."""
+        with patch("shutil.which") as mock_which:
+            mock_which.return_value = "/home/user/.pyenv/bin/pyenv"
+            assert await source.is_available() is True
+
+    @pytest.mark.asyncio
+    async def test_is_available_without_pyenv(self, source: PyenvSource) -> None:
+        """Test is_available returns False when pyenv is not available."""
+        with patch("shutil.which") as mock_which:
+            mock_which.return_value = None
+            with patch("pathlib.Path.exists") as mock_exists:
+                mock_exists.return_value = False
+                assert await source.is_available() is False
+
+    @pytest.mark.asyncio
+    async def test_discover_installed_versions(self, source: PyenvSource) -> None:
+        """Test discovering installed Python versions from pyenv."""
+        requirement = ToolRequirement(name="python", version_constraint=">=3.10")
+        pyenv_output = """3.10.8
+3.11.0
+3.12.0
+"""
+        with patch("shutil.which") as mock_which:
+            mock_which.return_value = "/home/user/.pyenv/bin/pyenv"
+            with patch("asyncio.create_subprocess_exec") as mock_exec:
+                mock_process = AsyncMock()
+                mock_process.communicate.return_value = (
+                    pyenv_output.encode(),
+                    b"",
+                )
+                mock_process.returncode = 0
+                mock_exec.return_value = mock_process
+
+                versions = await source.discover(requirement)
+
+                assert len(versions) == 3
+                assert any(v.version == "3.10.8" for v in versions)
+                assert any(v.version == "3.11.0" for v in versions)
+                assert any(v.version == "3.12.0" for v in versions)
+                assert all(v.is_installed is True for v in versions)
+                assert all(v.source == VersionSource.PYENV for v in versions)
+
+    @pytest.mark.asyncio
+    async def test_discover_skips_non_python_tools(self, source: PyenvSource) -> None:
+        """Test that pyenv source only works for Python."""
+        requirement = ToolRequirement(name="cmake")
+
+        versions = await source.discover(requirement)
+
+        assert versions == []
+
+    @pytest.mark.asyncio
+    async def test_discover_skips_non_cpython_versions(
+        self, source: PyenvSource
+    ) -> None:
+        """Test that pyenv source skips non-CPython versions."""
+        requirement = ToolRequirement(name="python")
+        pyenv_output = """3.10.8
+pypy3.9-7.3.9
+anaconda3-2023.03
+3.11.0
+"""
+        with patch("shutil.which") as mock_which:
+            mock_which.return_value = "/home/user/.pyenv/bin/pyenv"
+            with patch("asyncio.create_subprocess_exec") as mock_exec:
+                mock_process = AsyncMock()
+                mock_process.communicate.return_value = (
+                    pyenv_output.encode(),
+                    b"",
+                )
+                mock_process.returncode = 0
+                mock_exec.return_value = mock_process
+
+                versions = await source.discover(requirement)
+
+                # Should only include CPython versions
+                assert len(versions) == 2
+                assert any(v.version == "3.10.8" for v in versions)
+                assert any(v.version == "3.11.0" for v in versions)
+
+
+class TestMambaSource:
+    """Tests for MambaSource class."""
+
+    @pytest.fixture
+    def source(self) -> MambaSource:
+        """Create a MambaSource instance."""
+        return MambaSource()
+
+    def test_source_type(self, source: MambaSource) -> None:
+        """Test source type is MAMBA."""
+        assert source.source_type == VersionSource.MAMBA
+
+    def test_priority(self, source: MambaSource) -> None:
+        """Test default priority (85)."""
+        assert source.priority == 85
+
+    @pytest.mark.asyncio
+    async def test_is_available_with_mamba(self, source: MambaSource) -> None:
+        """Test is_available returns True when mamba is available."""
+        with patch("shutil.which") as mock_which:
+            mock_which.return_value = "/home/user/miniforge3/bin/mamba"
+            assert await source.is_available() is True
+
+    @pytest.mark.asyncio
+    async def test_is_available_with_conda(self, source: MambaSource) -> None:
+        """Test is_available returns True when conda is available."""
+        with patch("shutil.which") as mock_which:
+            # mamba not found, but conda is
+            mock_which.side_effect = lambda cmd: (
+                "/home/user/miniconda3/bin/conda" if cmd == "conda" else None
+            )
+            assert await source.is_available() is True
+
+    @pytest.mark.asyncio
+    async def test_is_available_without_mamba_or_conda(
+        self, source: MambaSource
+    ) -> None:
+        """Test is_available returns False when neither mamba nor conda is available."""
+        with patch("shutil.which") as mock_which:
+            mock_which.return_value = None
+            with patch("pathlib.Path.exists") as mock_exists:
+                mock_exists.return_value = False
+                assert await source.is_available() is False
+
+    @pytest.mark.asyncio
+    async def test_discover_installed_packages(self, source: MambaSource) -> None:
+        """Test discovering installed packages from mamba/conda environments."""
+        requirement = ToolRequirement(name="python", version_constraint=">=3.10")
+        env_list_output = (
+            '{"envs": ["/home/user/miniforge3", "/home/user/miniforge3/envs/myenv"]}'
+        )
+        package_list_output = """[
+            {"name": "python", "version": "3.11.0", "channel": "conda-forge"}
+        ]"""
+
+        with patch("shutil.which") as mock_which:
+            mock_which.return_value = "/home/user/miniforge3/bin/mamba"
+            with patch("asyncio.create_subprocess_exec") as mock_exec:
+                call_count = [0]
+
+                def create_mock_process(*args, **kwargs):
+                    call_count[0] += 1
+                    mock_process = AsyncMock()
+                    mock_process.returncode = 0
+
+                    # First call is env list
+                    if call_count[0] == 1:
+                        mock_process.communicate.return_value = (
+                            env_list_output.encode(),
+                            b"",
+                        )
+                    # Subsequent calls are package list for each env
+                    else:
+                        mock_process.communicate.return_value = (
+                            package_list_output.encode(),
+                            b"",
+                        )
+                    return mock_process
+
+                mock_exec.side_effect = create_mock_process
+
+                versions = await source.discover(requirement)
+
+                # Should find at least one version (deduplicated)
+                assert len(versions) >= 1
+                assert any(v.version == "3.11.0" for v in versions)
+                assert all(v.is_installed is True for v in versions)
+                assert all(v.source == VersionSource.MAMBA for v in versions)
+
+    @pytest.mark.asyncio
+    async def test_discover_no_environments(self, source: MambaSource) -> None:
+        """Test discovering when no environments exist."""
+        requirement = ToolRequirement(name="python")
+
+        with patch("shutil.which") as mock_which:
+            mock_which.return_value = "/home/user/miniforge3/bin/mamba"
+            with patch("asyncio.create_subprocess_exec") as mock_exec:
+                mock_process = AsyncMock()
+                mock_process.communicate.return_value = (b'{"envs": []}', b"")
+                mock_process.returncode = 0
+                mock_exec.return_value = mock_process
+
+                versions = await source.discover(requirement)
+
+                assert versions == []

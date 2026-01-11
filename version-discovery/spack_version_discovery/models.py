@@ -14,6 +14,9 @@ class VersionSource(str, Enum):
     SPACK_INSTALLED = "spack_installed"
     SPACK_BUILDCACHE = "spack_buildcache"
     SPACK_REPOSITORY = "spack_repository"
+    MISE = "mise"
+    MAMBA = "mamba"
+    PYENV = "pyenv"
 
 
 class VersionInfo(BaseModel):
