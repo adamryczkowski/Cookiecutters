@@ -14,6 +14,7 @@ from monorepo_builder.core.exceptions import (
     MonorepoNotFoundError,
     SubprojectExistsError,
     TemplateNotFoundError,
+    TemplateSourceError,
 )
 from monorepo_builder.core.models import (
     EnvironmentConfig,
@@ -23,6 +24,7 @@ from monorepo_builder.core.models import (
     ProjectMetadata,
     SubprojectConfig,
     TemplateInfo,
+    TemplateSourceConfig,
 )
 
 __all__ = [
@@ -39,11 +41,13 @@ __all__ = [
     "SubprojectExistsError",
     "MonorepoNotFoundError",
     "GenerationError",
+    "TemplateSourceError",
     # Models
     "SubprojectConfig",
     "MonorepoConfig",
     "EnvironmentConfig",
     "TemplateInfo",
+    "TemplateSourceConfig",
     "ProjectMetadata",
     "MonorepoMetadata",
     "EnvironmentMetadata",

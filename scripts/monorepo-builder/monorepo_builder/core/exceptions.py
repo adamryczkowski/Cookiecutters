@@ -180,3 +180,38 @@ class GenerationError(MonorepoBuilderError):
             full_message = f"Generation failed: {message}"
 
         super().__init__(full_message)
+
+
+class TemplateSourceError(MonorepoBuilderError):
+    """Raised when template source cannot be resolved.
+
+    This error occurs when:
+    - The metadata doesn't contain template source information
+    - The fallback location doesn't exist
+    - The specified source path doesn't exist
+
+    Attributes:
+        source: Optional template source configuration that failed.
+        suggestions: List of actionable suggestions for resolving the error.
+    """
+
+    def __init__(
+        self,
+        message: str,
+        source: object = None,
+        suggestions: list[str] | None = None,
+    ) -> None:
+        """Initialize the exception.
+
+        Args:
+            message: Human-readable error description.
+            source: Optional template source configuration that failed.
+            suggestions: Optional list of actionable suggestions.
+        """
+        self.source = source
+        self.suggestions = suggestions or [
+            "Specify templates directory with --templates-dir",
+            "Clone/symlink Cookiecutters to ~/.local/share/Cookiecutters",
+            "Update .monorepo.yaml with template_source information",
+        ]
+        super().__init__(message)

@@ -24,6 +24,11 @@ from monorepo_builder.templates.generator import (
     GenerationResult,
     TemplateGenerator,
 )
+from monorepo_builder.templates.source_detector import (
+    FALLBACK_TEMPLATES_PATH,
+    TemplateSourceDetector,
+    TemplateSourceError,
+)
 from monorepo_builder.templates.validation import (
     RECOMMENDED_JUSTFILE_ACTIONS,
     REQUIRED_JUSTFILE_ACTIONS,
@@ -38,6 +43,7 @@ __all__ = [
     "CppTemplateAdapter",
     "DependencyFormat",
     "DocumentationTemplateAdapter",
+    "FALLBACK_TEMPLATES_PATH",
     "GenerationResult",
     "MixedTemplateAdapter",
     "MobileTemplateAdapter",
@@ -52,6 +58,8 @@ __all__ = [
     "TemplateGenerator",
     "TemplateInfo",
     "TemplateMetadata",
+    "TemplateSourceDetector",
+    "TemplateSourceError",
     "TemplateValidator",
     "ValidationIssue",
     "ValidationResult",
