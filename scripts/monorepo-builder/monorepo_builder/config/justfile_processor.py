@@ -369,7 +369,14 @@ class JustfileProcessor:
 
         # Add module declarations for each subproject
         for subproject in config.subprojects:
-            lines.append(f"mod {subproject.name}")
+            # When the subproject path differs from its name, we must include
+            # the path in the module declaration so just can find the justfile.
+            # e.g., mod lib 'lib/simple' when lib is at path lib/simple
+            subproject_path_str = str(subproject.path)
+            if subproject_path_str != subproject.name:
+                lines.append(f"mod {subproject.name} '{subproject_path_str}'")
+            else:
+                lines.append(f"mod {subproject.name}")
 
         lines.extend(
             [
