@@ -314,7 +314,11 @@ class SubprojectPrompter:
         """Prompt for complete subproject configuration.
 
         This is a convenience method that prompts for all subproject
-        configuration in sequence.
+        configuration in sequence, including interactive version selection
+        for template-specific tools (Python, GCC, Node.js, etc.).
+
+        The version selection provides the same experience as using
+        `just apply-the-template` for standalone projects.
 
         Args:
             available_templates: List of available templates.
@@ -342,8 +346,13 @@ class SubprojectPrompter:
         # Get subproject path
         path = self.prompt_subproject_path(subproject_name=name)
 
-        # Get template context
+        # Get template context (public variables like description, author, etc.)
         template_context = self.prompt_template_context(template)
+
+        # Prompt for template-specific version selections
+        # This provides the same experience as `just apply-the-template`
+        version_context = self.prompt_version_selections(template)
+        template_context.update(version_context)
 
         return SubprojectConfig(
             name=name,
@@ -352,6 +361,39 @@ class SubprojectPrompter:
             dependencies=[],  # Dependencies are handled separately
             template_context=template_context,
         )
+
+    def prompt_version_selections(
+        self,
+        template: TemplateInfo,
+    ) -> dict[str, Any]:
+        """Prompt for template-specific tool version selections.
+
+        This method provides interactive version selection dialogs for
+        template-specific tools (Python, GCC, LLVM, Node.js, etc.),
+        matching the experience of `just apply-the-template`.
+
+        Args:
+            template: The template to prompt version selections for.
+
+        Returns:
+            Dictionary of template context variables for tool versions.
+            These are private variables (prefixed with _) like _python_version.
+
+        Raises:
+            KeyboardInterrupt: If the user cancels any prompt.
+        """
+        from monorepo_builder.prompts.version_selection import (
+            VersionSelectionPrompter,
+        )
+
+        # Create the version selection prompter
+        version_prompter = VersionSelectionPrompter(console=self.console)
+
+        # Prompt for all version selections required by this template
+        selections = version_prompter.prompt_for_template(template)
+
+        # Convert selections to template context variables
+        return selections.to_template_context()
 
     def prompt_multiple_subprojects(
         self,

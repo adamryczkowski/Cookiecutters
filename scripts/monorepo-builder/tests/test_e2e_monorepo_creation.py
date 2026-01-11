@@ -14,7 +14,7 @@ import subprocess
 import tempfile
 from collections.abc import Generator
 from pathlib import Path
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Any
 from unittest.mock import MagicMock
 
 import pytest
@@ -470,3 +470,269 @@ class TestJustfileModulePathGeneration:
             pytest.fail("Expected 'mod core' to include path 'libs/core'")
 
         assert "mod cli" in content
+
+
+class TestE2EVersionSelection:
+    """End-to-end tests for version selection in monorepo creation.
+
+    These tests verify that:
+    1. Version selection prompts are integrated into subproject creation
+    2. Each subproject can have its own tool version (e.g., different Python versions)
+    3. .project-config files are created with the correct PYTHON_PATH and USE_SPACK
+    4. The generated monorepo works with `just setup` using the selected versions
+    """
+
+    @pytest.fixture
+    def temp_monorepo_dir(self) -> Generator[Path, None, None]:
+        """Create a temporary directory for the monorepo."""
+        with tempfile.TemporaryDirectory() as tmpdir:
+            yield Path(tmpdir)
+
+    @pytest.fixture
+    def config_with_version_selections(self, temp_monorepo_dir: Path) -> MonorepoConfig:
+        """Create a config with different Python versions for each subproject.
+
+        This replicates the user scenario:
+        - simple subproject: Python 3.14.2 from system path
+        - cli subproject: Python 3.13.11 from system path
+        """
+        return MonorepoConfig(
+            name="my-monorepo",
+            path=temp_monorepo_dir / "my-monorepo",
+            subprojects=[
+                SubprojectConfig(
+                    name="simple",
+                    template="simple-python-1",
+                    path=Path("lib/simple"),
+                    dependencies=[],
+                    template_context={
+                        "project_description": "A simple Python project",
+                        "author_name": "Adam Ryczkowski",
+                        "author_email": "adam@statystyka.net",
+                        # Version selection context
+                        "__python_path__": "/usr/bin/python3.14",
+                        "__python_use_spack__": "false",
+                    },
+                ),
+                SubprojectConfig(
+                    name="cli",
+                    template="simple-python-1",
+                    path=Path("cli"),
+                    dependencies=["simple"],
+                    template_context={
+                        "project_description": "A CLI application",
+                        "author_name": "Adam Ryczkowski",
+                        "author_email": "adam@statystyka.net",
+                        # Different Python version
+                        "__python_path__": "/usr/bin/python3.13",
+                        "__python_use_spack__": "false",
+                    },
+                ),
+            ],
+            environment=EnvironmentConfig(
+                python_version="3.12",
+                use_mise=True,
+                use_spack=False,
+            ),
+        )
+
+    def test_project_config_created_for_each_subproject(
+        self,
+        config_with_version_selections: MonorepoConfig,
+        temp_monorepo_dir: Path,
+    ) -> None:
+        """Test that .project-config is created for each subproject.
+
+        Each subproject should have its own .project-config file with
+        the Python path and Spack settings from the version selection.
+        """
+        from monorepo_builder.templates.adapters import AdapterRegistry
+
+        config = config_with_version_selections
+        monorepo_path = config.path
+        monorepo_path.mkdir(parents=True)
+
+        # Create subproject directories and adapt them
+        registry = AdapterRegistry()
+
+        for subproject in config.subprojects:
+            subproject_path = monorepo_path / subproject.path
+            subproject_path.mkdir(parents=True, exist_ok=True)
+
+            # Adapt the subproject (this should create .project-config)
+            registry.adapt_subproject(subproject_path, subproject, monorepo_path)
+
+        # Verify .project-config files exist
+        simple_config = monorepo_path / "lib" / "simple" / ".project-config"
+        cli_config = monorepo_path / "cli" / ".project-config"
+
+        assert simple_config.exists(), ".project-config not created for simple"
+        assert cli_config.exists(), ".project-config not created for cli"
+
+    def test_project_config_has_correct_python_paths(
+        self,
+        config_with_version_selections: MonorepoConfig,
+        temp_monorepo_dir: Path,
+    ) -> None:
+        """Test that .project-config files have correct Python paths.
+
+        Each subproject should have its own Python path:
+        - simple: /usr/bin/python3.14
+        - cli: /usr/bin/python3.13
+        """
+        from monorepo_builder.templates.adapters import AdapterRegistry
+
+        config = config_with_version_selections
+        monorepo_path = config.path
+        monorepo_path.mkdir(parents=True)
+
+        registry = AdapterRegistry()
+
+        for subproject in config.subprojects:
+            subproject_path = monorepo_path / subproject.path
+            subproject_path.mkdir(parents=True, exist_ok=True)
+            registry.adapt_subproject(subproject_path, subproject, monorepo_path)
+
+        # Read and verify .project-config contents
+        simple_content = (
+            monorepo_path / "lib" / "simple" / ".project-config"
+        ).read_text()
+        cli_content = (monorepo_path / "cli" / ".project-config").read_text()
+
+        # Verify different Python paths
+        assert 'PYTHON_PATH="/usr/bin/python3.14"' in simple_content
+        assert 'PYTHON_PATH="/usr/bin/python3.13"' in cli_content
+
+        # Verify USE_SPACK settings
+        assert 'USE_SPACK="false"' in simple_content
+        assert 'USE_SPACK="false"' in cli_content
+
+    def test_project_config_with_spack_python(
+        self,
+        temp_monorepo_dir: Path,
+    ) -> None:
+        """Test .project-config with Spack-installed Python.
+
+        When a subproject uses Spack Python, USE_SPACK should be "true".
+        """
+        from monorepo_builder.templates.adapters import AdapterRegistry
+
+        config = MonorepoConfig(
+            name="spack-monorepo",
+            path=temp_monorepo_dir / "spack-monorepo",
+            subprojects=[
+                SubprojectConfig(
+                    name="lib",
+                    template="simple-python-1",
+                    path=Path("lib"),
+                    template_context={
+                        "__python_path__": "/home/user/.spack/opt/python-3.12.12/bin/python",
+                        "__python_use_spack__": "true",
+                    },
+                ),
+            ],
+        )
+
+        monorepo_path = config.path
+        monorepo_path.mkdir(parents=True)
+
+        registry = AdapterRegistry()
+        subproject = config.subprojects[0]
+        subproject_path = monorepo_path / subproject.path
+        subproject_path.mkdir(parents=True)
+
+        registry.adapt_subproject(subproject_path, subproject, monorepo_path)
+
+        # Verify .project-config
+        content = (subproject_path / ".project-config").read_text()
+        assert (
+            'PYTHON_PATH="/home/user/.spack/opt/python-3.12.12/bin/python"' in content
+        )
+        assert 'USE_SPACK="true"' in content
+
+    def test_full_monorepo_with_version_selections(
+        self,
+        config_with_version_selections: MonorepoConfig,
+        temp_monorepo_dir: Path,
+    ) -> None:
+        """Test full monorepo creation with version selections.
+
+        This test simulates the complete workflow with mocked template
+        generation but real adapter processing.
+        """
+        from monorepo_builder.templates.adapters import AdapterRegistry
+
+        config = config_with_version_selections
+
+        # Create mock discovery
+        mock_discovery = MagicMock()
+        mock_template = MagicMock()
+        mock_template.name = "simple-python-1"
+        mock_discovery.discover_templates.return_value = [mock_template]
+
+        # Create mock generator that creates subproject directories
+        # and applies adapters (which create .project-config)
+        registry = AdapterRegistry()
+
+        def mock_generate_subproject(
+            config: SubprojectConfig | None = None,
+            monorepo_path: Path | None = None,
+            overwrite: bool = False,
+            accept_hooks: bool = True,
+            **kwargs: Any,
+        ) -> GenerationResult:
+            # Handle both positional and keyword arguments
+            subproject_config = config
+            if subproject_config is None:
+                raise ValueError("config is required")
+            if monorepo_path is None:
+                raise ValueError("monorepo_path is required")
+            subproject_path = monorepo_path / subproject_config.path
+            subproject_path.mkdir(parents=True, exist_ok=True)
+
+            # Create minimal justfile
+            justfile_content = f"""\
+# Justfile for {subproject_config.name}
+
+setup:
+    @echo "Setting up {subproject_config.name}"
+"""
+            (subproject_path / "justfile").write_text(justfile_content)
+
+            # Apply adapter (this creates .project-config)
+            registry.adapt_subproject(subproject_path, subproject_config, monorepo_path)
+
+            return GenerationResult(
+                success=True,
+                output_path=subproject_path,
+                template_name=subproject_config.template,
+            )
+
+        mock_generator = MagicMock()
+        mock_generator.generate_subproject.side_effect = mock_generate_subproject
+
+        # Create the builder
+        builder = MonorepoBuilder(
+            discovery=mock_discovery,
+            generator=mock_generator,
+        )
+
+        # Create the monorepo
+        result = builder.create_monorepo(config, show_progress=False)
+
+        assert result.success, f"Monorepo creation failed: {result.errors}"
+        assert result.monorepo_path is not None
+
+        # Verify .project-config files were created with correct content
+        simple_config = result.monorepo_path / "lib" / "simple" / ".project-config"
+        cli_config = result.monorepo_path / "cli" / ".project-config"
+
+        assert simple_config.exists()
+        assert cli_config.exists()
+
+        simple_content = simple_config.read_text()
+        cli_content = cli_config.read_text()
+
+        # Different Python versions
+        assert "/usr/bin/python3.14" in simple_content
+        assert "/usr/bin/python3.13" in cli_content

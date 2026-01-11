@@ -8,11 +8,19 @@ from monorepo_builder.prompts.validators import (
     validate_path_not_exists,
     validate_subproject_name,
 )
+from monorepo_builder.prompts.version_selection import (
+    TemplateVersionSelections,
+    VersionSelectionPrompter,
+    VersionSelectionResult,
+)
 
 __all__ = [
     "DependencyPrompter",
     "MonorepoPrompter",
     "SubprojectPrompter",
+    "TemplateVersionSelections",
+    "VersionSelectionPrompter",
+    "VersionSelectionResult",
     "validate_monorepo_name",
     "validate_path_not_exists",
     "validate_subproject_name",
