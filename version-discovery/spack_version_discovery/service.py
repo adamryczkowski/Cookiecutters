@@ -14,9 +14,9 @@ from spack_version_discovery.models import (
 from spack_version_discovery.parser import MetafileParser
 from spack_version_discovery.selector import VersionSelector
 from spack_version_discovery.sources.base import VersionSourceBase
-from spack_version_discovery.sources.mamba import MambaSource
-from spack_version_discovery.sources.mise import MiseSource
-from spack_version_discovery.sources.pyenv import PyenvSource
+from spack_version_discovery.sources.mamba import MambaRemoteSource, MambaSource
+from spack_version_discovery.sources.mise import MiseRemoteSource, MiseSource
+from spack_version_discovery.sources.pyenv import PyenvRemoteSource, PyenvSource
 from spack_version_discovery.sources.spack_buildcache import SpackBuildcacheSource
 from spack_version_discovery.sources.spack_installed import SpackInstalledSource
 from spack_version_discovery.sources.spack_repository import SpackRepositorySource
@@ -48,19 +48,27 @@ class VersionDiscoveryService:
 
         Sources are ordered by priority (highest first):
         1. SystemPathSource (100) - Already installed and immediately available
-        2. MiseSource (85) - Pre-built binaries, fast to install
-        3. PyenvSource (85) - Pre-built Python binaries
-        4. MambaSource (85) - Pre-built packages from conda-forge
+        2. MiseSource (85) - Installed via mise
+        3. PyenvSource (85) - Installed via pyenv
+        4. MambaSource (85) - Installed in mamba/conda environments
         5. SpackInstalledSource (90) - Already installed via Spack
-        6. SpackBuildcacheSource (70) - Pre-built Spack binaries
-        7. SpackRepositorySource (50) - Requires compilation from source
+        6. MiseRemoteSource (75) - Available for download via mise
+        7. PyenvRemoteSource (70) - Available for download via pyenv
+        8. MambaRemoteSource (75) - Available in conda-forge/channels
+        9. SpackBuildcacheSource (70) - Pre-built Spack binaries
+        10. SpackRepositorySource (50) - Requires compilation from source
         """
         return [
+            # Installed sources (highest priority)
             SystemPathSource(),
             MiseSource(),
             PyenvSource(),
             MambaSource(),
             SpackInstalledSource(),
+            # Remote/available sources (lower priority - require download)
+            MiseRemoteSource(),
+            PyenvRemoteSource(),
+            MambaRemoteSource(),
             SpackBuildcacheSource(),
             SpackRepositorySource(),
         ]

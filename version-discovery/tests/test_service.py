@@ -344,12 +344,33 @@ class TestVersionDiscoveryServiceIntegration:
         self, service: VersionDiscoveryService
     ) -> None:
         """Test that default sources are registered."""
-        # Service should have all four source types by default
+        # Service should have all ten source types by default:
+        # - 1 system source (SYSTEM_PATH)
+        # - 3 installed sources (MISE, PYENV, MAMBA)
+        # - 3 remote sources (MISE_REMOTE, PYENV_REMOTE, MAMBA_REMOTE)
+        # - 3 spack sources (SPACK_INSTALLED, SPACK_BUILDCACHE, SPACK_REPOSITORY)
         source_types = {s.source_type for s in service.sources}
+
+        # System source
         assert VersionSource.SYSTEM_PATH in source_types
+
+        # Installed sources
+        assert VersionSource.MISE in source_types
+        assert VersionSource.PYENV in source_types
+        assert VersionSource.MAMBA in source_types
+
+        # Remote sources
+        assert VersionSource.MISE_REMOTE in source_types
+        assert VersionSource.PYENV_REMOTE in source_types
+        assert VersionSource.MAMBA_REMOTE in source_types
+
+        # Spack sources
         assert VersionSource.SPACK_INSTALLED in source_types
         assert VersionSource.SPACK_BUILDCACHE in source_types
         assert VersionSource.SPACK_REPOSITORY in source_types
+
+        # Verify total count
+        assert len(service.sources) == 10
 
     @pytest.mark.asyncio
     async def test_process_metafile_from_file(

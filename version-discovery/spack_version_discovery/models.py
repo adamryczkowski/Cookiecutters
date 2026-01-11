@@ -14,9 +14,15 @@ class VersionSource(str, Enum):
     SPACK_INSTALLED = "spack_installed"
     SPACK_BUILDCACHE = "spack_buildcache"
     SPACK_REPOSITORY = "spack_repository"
-    MISE = "mise"
-    MAMBA = "mamba"
-    PYENV = "pyenv"
+    # Mise sources
+    MISE = "mise"  # Installed via mise
+    MISE_REMOTE = "mise_remote"  # Available for download via mise
+    # Mamba/Conda sources
+    MAMBA = "mamba"  # Installed in mamba/conda environments
+    MAMBA_REMOTE = "mamba_remote"  # Available in conda-forge/channels
+    # Pyenv sources
+    PYENV = "pyenv"  # Installed via pyenv
+    PYENV_REMOTE = "pyenv_remote"  # Available for download via pyenv
 
 
 class VersionInfo(BaseModel):

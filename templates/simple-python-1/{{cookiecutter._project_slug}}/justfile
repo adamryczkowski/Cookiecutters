@@ -88,6 +88,11 @@ install-deps: install-poetry
 install-hooks: install-deps
     #!/usr/bin/env bash
     set -euo pipefail
+    # Source Spack environment if available (needed for Poetry to find the right Python)
+    if [ -f ".spack-activate.sh" ]; then
+      # shellcheck disable=SC1091
+      source ./.spack-activate.sh
+    fi
     poetry run prek install --install-hooks
 
 # Setup development environment: poetry deps + prek hooks

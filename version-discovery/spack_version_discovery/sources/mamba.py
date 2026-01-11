@@ -292,3 +292,169 @@ class MambaSource(VersionSourceBase):
         except OSError:
             pass
         return exe_names
+
+
+class MambaRemoteSource(VersionSourceBase):
+    """Discover versions available for download from mamba/conda channels.
+
+    Uses `mamba search <package> --json` or `conda search <package> --json`
+    to list versions available for installation.
+
+    References:
+        - https://docs.conda.io/projects/conda/en/stable/commands/search.html
+        - https://mamba.readthedocs.io/en/latest/user_guide/mamba.html
+    """
+
+    @property
+    def source_type(self) -> VersionSource:
+        return VersionSource.MAMBA_REMOTE
+
+    @property
+    def priority(self) -> int:
+        # Lower priority than installed - requires download
+        return 75
+
+    async def is_available(self) -> bool:
+        """Check if mamba or conda is installed."""
+        return self._find_mamba_or_conda() is not None
+
+    def _find_mamba_or_conda(self) -> str | None:
+        """Find the mamba or conda executable.
+
+        Checks:
+        1. mamba in PATH
+        2. conda in PATH
+        3. Common install locations (miniforge3, mambaforge, miniconda3, anaconda3)
+
+        Returns:
+            Path to mamba/conda executable, or None if not found
+        """
+        # Check PATH first - prefer mamba over conda
+        for cmd in ("mamba", "conda"):
+            cmd_path = shutil.which(cmd)
+            if cmd_path:
+                return cmd_path
+
+        # Check common install locations
+        home = Path.home()
+        common_locations = [
+            home / "miniforge3" / "bin" / "mamba",
+            home / "miniforge3" / "bin" / "conda",
+            home / "mambaforge" / "bin" / "mamba",
+            home / "mambaforge" / "bin" / "conda",
+            home / "miniconda3" / "bin" / "conda",
+            home / "anaconda3" / "bin" / "conda",
+        ]
+
+        for location in common_locations:
+            if location.exists() and os.access(location, os.X_OK):
+                return str(location)
+
+        return None
+
+    def _get_package_name(self, tool_name: str) -> str | None:
+        """Map tool name to conda package name.
+
+        Args:
+            tool_name: The tool name from the requirement
+
+        Returns:
+            Conda package name, or None if not supported
+        """
+        # Map common tool names to conda package names
+        name_map = {
+            "python": "python",
+            "python3": "python",
+            "cmake": "cmake",
+            "gcc": "gcc",
+            "g++": "gxx",
+            "clang": "clang",
+            "clang++": "clangxx",
+            "ninja": "ninja",
+            "make": "make",
+            "git": "git",
+            "node": "nodejs",
+            "nodejs": "nodejs",
+            "npm": "nodejs",
+            "ruby": "ruby",
+            "go": "go",
+            "golang": "go",
+            "rust": "rust",
+            "cargo": "rust",
+        }
+        return name_map.get(tool_name)
+
+    async def discover(self, requirement: ToolRequirement) -> list[VersionInfo]:
+        """Discover versions available for download from mamba/conda channels.
+
+        Uses `mamba search <package> --json` to list available versions.
+
+        Args:
+            requirement: The tool requirement
+
+        Returns:
+            List of VersionInfo for all available versions
+        """
+        cmd_path = self._find_mamba_or_conda()
+        if not cmd_path:
+            return []
+
+        tool_name = requirement.name
+        package_name = self._get_package_name(tool_name)
+        if not package_name:
+            return []
+
+        versions: list[VersionInfo] = []
+        seen_versions: set[str] = set()
+
+        try:
+            # Run mamba/conda search <package> --json
+            process = await asyncio.create_subprocess_exec(
+                cmd_path,
+                "search",
+                package_name,
+                "--json",
+                stdout=asyncio.subprocess.PIPE,
+                stderr=asyncio.subprocess.PIPE,
+                env={**os.environ, "LC_ALL": "C"},
+            )
+            stdout, _ = await asyncio.wait_for(
+                process.communicate(),
+                timeout=60.0,  # Remote queries can take a while
+            )
+
+            if process.returncode != 0:
+                return []
+
+            # Parse JSON output
+            # Format: {"<package_name>": [{"version": "3.12.0", ...}, ...]}
+            data = json.loads(stdout.decode("utf-8", errors="replace"))
+
+            if package_name not in data:
+                return []
+
+            for entry in data[package_name]:
+                version_str = entry.get("version")
+                if not version_str:
+                    continue
+
+                # Deduplicate versions (same version may appear multiple times
+                # for different builds/platforms)
+                if version_str in seen_versions:
+                    continue
+                seen_versions.add(version_str)
+
+                versions.append(
+                    VersionInfo(
+                        version=version_str,
+                        source=self.source_type,
+                        path=None,  # Not installed yet
+                        is_installed=False,
+                        priority=self.priority,
+                    )
+                )
+
+        except (asyncio.TimeoutError, OSError, json.JSONDecodeError, ValueError):
+            pass
+
+        return versions
