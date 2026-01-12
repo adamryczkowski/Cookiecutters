@@ -1,0 +1,20 @@
+# cargo-nextest configuration
+# See: https://nexte.st/docs/configuration/
+
+[profile.default]
+# Number of retries for flaky tests
+retries = 0
+# Use all available CPUs
+test-threads = "num-cpus"
+# Stop on first failure for faster feedback
+fail-fast = true
+# Timeout for slow tests
+slow-timeout = { period = "60s", terminate-after = 2 }
+
+[profile.ci]
+# Retry flaky tests in CI
+retries = 2
+# Don't stop on first failure in CI to see all failures
+fail-fast = false
+# Longer timeout for CI environments
+slow-timeout = { period = "120s", terminate-after = 3 }

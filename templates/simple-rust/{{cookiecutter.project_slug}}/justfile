@@ -1,4 +1,4 @@
-# justfile for {{ cookiecutter.project_name }} (Cargo + rustfmt + clippy)
+# justfile for {{ cookiecutter.project_name }} (Cargo + rustfmt + clippy + nextest)
 # See docs: https://just.systems/man/en
 
 set shell := ["bash", "-euo", "pipefail", "-c"]
@@ -50,8 +50,24 @@ install-hooks: install-prek
       echo "Not a git repository; skipping prek hook install" >&2
     fi
 
+# Ensure cargo tools are installed (nextest, llvm-cov)
+[private]
+ensure-cargo-tools:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    install_if_missing() {
+      local tool="$1"
+      local bin_name="${tool#cargo-}"
+      if ! cargo "$bin_name" --version >/dev/null 2>&1; then
+        echo "Installing $tool..."
+        cargo install "$tool"
+      fi
+    }
+    install_if_missing cargo-nextest
+    install_if_missing cargo-llvm-cov
+
 # Setup development environment: provision Rust toolchain and install prek hooks
-setup: install-hooks
+setup: install-hooks ensure-cargo-tools
     #!/usr/bin/env bash
     set -euo pipefail
     echo "Setup complete."
@@ -64,9 +80,16 @@ build:
 build-release:
     cargo build --release
 
-# Run unit and integration tests
-test:
-    cargo test
+# Run unit and integration tests with nextest
+test: ensure-cargo-tools
+    cargo nextest run
+
+# Run tests with standard cargo test (for doc tests)
+test-doc:
+    cargo test --doc
+
+# Run all tests (nextest + doc tests)
+test-all: test test-doc
 
 # Run formatting hooks (fixers that modify files)
 format: install-prek
@@ -111,6 +134,38 @@ validate: format
 lint:
     cargo clippy --all-targets --all-features -- -D warnings
 
+# Generate HTML coverage report
+coverage-report: ensure-cargo-tools
+    #!/usr/bin/env bash
+    set -euo pipefail
+    cargo llvm-cov --html
+    echo "Coverage report: target/llvm-cov/html/index.html"
+
+# Generate coverage report using nextest
+coverage-nextest: ensure-cargo-tools
+    #!/usr/bin/env bash
+    set -euo pipefail
+    cargo llvm-cov nextest --html
+    echo "Coverage report: target/llvm-cov/html/index.html"
+
+# Check coverage threshold (default: 80%)
+coverage-check min="80": ensure-cargo-tools
+    #!/usr/bin/env bash
+    set -euo pipefail
+    min="{% raw %}{{ min }}{% endraw %}"
+
+    # Get coverage percentage from JSON output
+    output=$(cargo llvm-cov --json 2>/dev/null)
+    pct=$(echo "$output" | jq -r '.data[0].totals.lines.percent // 0')
+
+    echo "Coverage: ${pct}% (required: ${min}%)"
+
+    if (( $(echo "$pct < $min" | bc -l) )); then
+      echo "Coverage threshold not met" >&2
+      exit 2
+    fi
+    echo "Coverage threshold met"
+
 # Generate documentation
 docs:
     cargo doc --open
@@ -145,3 +200,11 @@ upgrade-dependencies: upgrade-cargo-dependencies upgrade-prek-dependencies
 package:
     cargo build --release
     @echo "Release binary: target/release/{{ cookiecutter.project_slug }}"
+
+# Watch for changes and rebuild
+watch:
+    cargo watch -x build
+
+# Watch for changes and run tests
+watch-test:
+    cargo watch -x 'nextest run'
