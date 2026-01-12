@@ -1,0 +1,9 @@
+{
+  "project_name": "Rust Project",
+  "project_slug": "{{ cookiecutter.project_name|lower|replace(' ', '-')|replace('_', '-') }}",
+  "project_description": "A modern Rust project scaffold (Cargo + rustfmt + clippy + nextest + just + pre-commit).",
+  "author_name": "Your Name",
+  "author_email": "you@example.com",
+  "_rust_version": "1.85.0",
+  "_rust_edition": "2024"
+}

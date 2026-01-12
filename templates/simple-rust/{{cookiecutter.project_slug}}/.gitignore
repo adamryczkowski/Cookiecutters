@@ -1,0 +1,42 @@
+# Rust build artifacts
+/target/
+**/*.rs.bk
+Cargo.lock
+
+# Coverage artifacts
+*.profraw
+*.profdata
+lcov.info
+coverage/
+target/llvm-cov/
+
+# IDE and editor files
+.vscode/
+.idea/
+*.code-workspace
+.helix/
+
+# OS-specific files
+.DS_Store
+Thumbs.db
+
+# Logs
+*.log
+
+# Environment files
+.env
+.env.*
+.envrc
+
+# Spack environment artifacts
+.spack-env/
+.spack-activate.sh
+
+# mise environment artifacts
+.mise/
+
+# Project-specific configuration (machine-specific)
+.project-config
+
+# Post-generation log
+.cookiecutter_postgen.log

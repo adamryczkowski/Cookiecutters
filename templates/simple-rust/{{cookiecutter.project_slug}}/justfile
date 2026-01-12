@@ -1,0 +1,147 @@
+# justfile for {{ cookiecutter.project_name }} (Cargo + rustfmt + clippy)
+# See docs: https://just.systems/man/en
+
+set shell := ["bash", "-euo", "pipefail", "-c"]
+
+# Default task prints available recipes
+[private]
+help:
+    just --list
+
+# Ensure pipx is available (user-local, no sudo)
+[private]
+install-pipx:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    if command -v pipx >/dev/null 2>&1; then
+      exit 0
+    fi
+    python3 -m pip install --user pipx
+    python3 -m pipx ensurepath 2>/dev/null || pipx ensurepath || true
+
+# Install a tool via pipx if not present
+[private]
+install-pipx-dependency name command_name="{% raw %}{{name}}{% endraw %}": install-pipx
+    #!/usr/bin/env bash
+    set -euo pipefail
+    if command -v {% raw %}{{ command_name }}{% endraw %} >/dev/null 2>&1; then
+      exit 0
+    fi
+    pipx install {% raw %}{{ name }}{% endraw %}
+
+# Install prek if missing
+[private]
+install-prek: install-pipx
+    #!/usr/bin/env bash
+    set -euo pipefail
+    if command -v prek >/dev/null 2>&1; then
+      exit 0
+    fi
+    pipx install prek
+
+# Install prek hooks into .git/hooks
+[private]
+install-hooks: install-prek
+    #!/usr/bin/env bash
+    set -euo pipefail
+    if [ -d .git ]; then
+      prek install --install-hooks
+    else
+      echo "Not a git repository; skipping prek hook install" >&2
+    fi
+
+# Setup development environment: provision Rust toolchain and install prek hooks
+setup: install-hooks
+    #!/usr/bin/env bash
+    set -euo pipefail
+    echo "Setup complete."
+
+# Build the project
+build:
+    cargo build
+
+# Build in release mode
+build-release:
+    cargo build --release
+
+# Run unit and integration tests
+test:
+    cargo test
+
+# Run formatting hooks (fixers that modify files)
+format: install-prek
+    #!/usr/bin/env bash
+    set -euo pipefail
+
+    run_fmt() {
+      local hook_id="$1"
+      echo "Running $hook_id..."
+      local output
+      output=$(prek run "$hook_id" --all-files 2>&1) || true
+      if echo "$output" | grep -q "No hook with id"; then
+        return 0
+      fi
+      if echo "$output" | grep -qE "(Fixing|Fixed|files were modified)"; then
+        echo "$output" | grep -E "^Fixing" | head -20 || true
+      fi
+    }
+
+    echo "==> Running formatting hooks"
+    run_fmt end-of-file-fixer
+    run_fmt trailing-whitespace
+    run_fmt mixed-line-ending
+    run_fmt yamlfix
+    run_fmt shfmt
+    run_fmt format-justfiles
+    run_fmt taplo-format
+
+    # Rust formatting
+    cargo fmt
+
+    echo "==> Formatting complete"
+
+# Run all prek hooks on all files (runs format first)
+validate: format
+    #!/usr/bin/env bash
+    set -euo pipefail
+    echo "==> Running all prek hooks"
+    prek run --all-files
+
+# Lint with clippy
+lint:
+    cargo clippy --all-targets --all-features -- -D warnings
+
+# Generate documentation
+docs:
+    cargo doc --open
+
+# Clean build artifacts
+clean:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    cargo clean
+    rm -rf target/ .coverage/ 2>/dev/null || true
+
+# Upgrade prek hooks to their latest versions
+upgrade-prek-dependencies: install-prek
+    #!/usr/bin/env bash
+    set -euo pipefail
+    prek auto-update --freeze
+
+# Alias for upgrade-prek-dependencies (legacy name)
+alias update-prek := upgrade-prek-dependencies
+
+# Backward-compatible alias (required by template hooks)
+alias update-pre-commit := upgrade-prek-dependencies
+
+# Upgrade Cargo dependencies
+upgrade-cargo-dependencies:
+    cargo update
+
+# Upgrade all project dependencies
+upgrade-dependencies: upgrade-cargo-dependencies upgrade-prek-dependencies
+
+# Build and package for distribution
+package:
+    cargo build --release
+    @echo "Release binary: target/release/{{ cookiecutter.project_slug }}"

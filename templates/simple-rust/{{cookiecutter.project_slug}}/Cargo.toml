@@ -1,0 +1,33 @@
+[package]
+name = "{{ cookiecutter.project_slug }}"
+version = "0.1.0"
+edition = "{{ cookiecutter._rust_edition }}"
+authors = ["{{ cookiecutter.author_name }} <{{ cookiecutter.author_email }}>"]
+description = "{{ cookiecutter.project_description }}"
+license = "MIT"
+readme = "README.md"
+rust-version = "{{ cookiecutter._rust_version }}"
+
+[lib]
+name = "{{ cookiecutter.project_slug | replace('-', '_') }}"
+path = "src/lib.rs"
+
+[[bin]]
+name = "{{ cookiecutter.project_slug }}"
+path = "src/main.rs"
+
+[dependencies]
+
+[dev-dependencies]
+
+[profile.release]
+lto = true
+codegen-units = 1
+
+[lints.rust]
+unsafe_code = "forbid"
+
+[lints.clippy]
+all = "warn"
+pedantic = "warn"
+nursery = "warn"
