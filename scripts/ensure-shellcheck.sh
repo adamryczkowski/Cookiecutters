@@ -1,0 +1,107 @@
+#!/usr/bin/env bash
+# Ensure shellcheck is available for pre-commit hooks.
+# Uses the version-discovery Python tool to detect and select shellcheck.
+set -euo pipefail
+
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+REPO_ROOT="$(dirname "$SCRIPT_DIR")"
+
+# Check if shellcheck is already available in PATH
+if command -v shellcheck >/dev/null 2>&1; then
+	version=$(shellcheck --version 2>/dev/null | grep -oE 'version: [0-9.]+' | cut -d' ' -f2 || echo "unknown")
+	echo "shellcheck is already available: version $version"
+	exit 0
+fi
+
+echo ""
+echo "=== ShellCheck Setup ==="
+echo ""
+echo "ShellCheck is required for shell script linting in pre-commit hooks."
+echo ""
+
+# Ensure version-discovery is installed
+if [ ! -d "$REPO_ROOT/version-discovery/.venv" ]; then
+	echo "Installing version-discovery dependencies..."
+	(cd "$REPO_ROOT/version-discovery" && poetry install --quiet)
+fi
+
+# Use the Python version selector to interactively select shellcheck
+echo "Searching for available shellcheck versions..."
+echo ""
+
+# Run the select command - it will show available versions and prompt for selection
+# The output format is: path:source:version
+result_file=$(mktemp)
+trap 'rm -f "$result_file"' EXIT
+
+(cd "$REPO_ROOT/version-discovery" && poetry run spack-version-discovery select shellcheck -c ">=0.9") | tail -1 >"$result_file"
+result=$(cat "$result_file")
+rm -f "$result_file"
+
+if [[ -z "$result" ]] || [[ "$result" == *"Cancelled"* ]]; then
+	echo ""
+	echo "ShellCheck selection cancelled."
+	echo "Note: Pre-commit hooks that use shellcheck will fail."
+	exit 0
+fi
+
+# Parse the result (format: path:source:version)
+shellcheck_path="${result%%:*}"
+rest="${result#*:}"
+shellcheck_source="${rest%%:*}"
+shellcheck_version="${rest##*:}"
+
+echo ""
+echo "Selected ShellCheck: $shellcheck_version (source: $shellcheck_source)"
+
+# Handle installation based on source
+case "$shellcheck_source" in
+mise)
+	echo "ShellCheck $shellcheck_version is installed via mise."
+	echo "Path: $shellcheck_path"
+	echo ""
+	echo "To use it, ensure mise is activated in your shell:"
+	# shellcheck disable=SC2016 # Intentionally showing literal command
+	echo '  eval "$(mise activate bash)"'
+	;;
+mise-install | mise_remote)
+	echo ""
+	echo "Installing ShellCheck $shellcheck_version via mise..."
+	mise use -g "shellcheck@$shellcheck_version"
+	echo ""
+	echo "ShellCheck installed successfully!"
+	echo "You may need to restart your shell or run 'eval \$(mise activate bash)' to use it."
+	;;
+spack_installed)
+	echo "ShellCheck $shellcheck_version is installed via Spack."
+	echo "Path: $shellcheck_path"
+	echo ""
+	echo "To use it, load it with: spack load shellcheck"
+	;;
+spack-install | spack_repository | spack_buildcache)
+	echo ""
+	echo "Installing ShellCheck $shellcheck_version via Spack..."
+	echo "This may take a while as Spack may need to build from source."
+	SPACK_DIR="${HOME}/.local/share/spack"
+	if [ -x "$SPACK_DIR/bin/spack" ]; then
+		# shellcheck source=/dev/null
+		. "$SPACK_DIR/share/spack/setup-env.sh"
+		spack install "shellcheck@$shellcheck_version"
+		echo ""
+		echo "ShellCheck installed successfully!"
+		echo "To use it, run: spack load shellcheck"
+	else
+		echo "ERROR: Spack is not installed at $SPACK_DIR" >&2
+		echo "Run 'just setup' first to install Spack." >&2
+		exit 1
+	fi
+	;;
+system_path)
+	echo "ShellCheck $shellcheck_version is available in system PATH."
+	echo "Path: $shellcheck_path"
+	;;
+*)
+	echo "ShellCheck $shellcheck_version selected from source: $shellcheck_source"
+	[[ -n "$shellcheck_path" ]] && echo "Path: $shellcheck_path"
+	;;
+esac

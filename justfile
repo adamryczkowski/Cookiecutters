@@ -75,6 +75,9 @@ ensure-tools: ensure-spack
       fi
     fi
 
+    # Ensure shellcheck is available for pre-commit hooks
+    ./scripts/ensure-shellcheck.sh
+
 # Ensure Spack is installed to ~/.local/share/spack
 [private]
 ensure-spack:
