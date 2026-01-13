@@ -1,50 +1,33 @@
 #!/usr/bin/env bash
-# install-cargo-tools.sh - Install additional cargo tools for development
-
+# Install required cargo tools for development
 set -euo pipefail
 
-# Colors for output
-if [[ -t 1 ]]; then
-    GREEN='\033[0;32m'
-    YELLOW='\033[0;33m'
-    NC='\033[0m'
-else
-    GREEN='' YELLOW='' NC=''
-fi
+echo "[cargo-tools] Installing required cargo tools..."
 
-log_info() { echo -e "${GREEN}[cargo-tools]${NC} $*"; }
-log_warn() { echo -e "${YELLOW}[cargo-tools]${NC} $*" >&2; }
-
-# Install a cargo tool, optionally with a version constraint
-install_tool() {
+install_if_missing() {
     local tool="$1"
-    local version="${2:-}"
+    local bin_name="${2:-${tool#cargo-}}"
 
-    # Extract binary name (remove cargo- prefix for check)
-    local bin_name="${tool#cargo-}"
-
-    # Check if already installed
     if cargo "$bin_name" --version >/dev/null 2>&1; then
-        log_info "$tool already installed"
+        echo "[cargo-tools] $tool already installed"
         return 0
     fi
 
-    log_info "Installing $tool${version:+@$version}..."
-
-    # Use --locked to ensure compatible dependency versions
-    if [[ -n "$version" ]]; then
-        cargo install --locked "$tool" --version "$version"
-    else
-        cargo install --locked "$tool"
-    fi
+    echo "[cargo-tools] Installing $tool..."
+    cargo install "$tool"
 }
 
-# Tools to install (tool:version format, version is optional)
-# Note: Some tools require specific versions to be compatible with the Rust version
-install_tool "cargo-nextest"
-install_tool "cargo-llvm-cov"
-install_tool "cargo-audit"
-install_tool "cargo-deny" "=0.18.3"  # 0.18.4+ requires rustc 1.88+
-install_tool "cargo-watch"
+# Core testing tools
+install_if_missing cargo-nextest nextest
 
-log_info "All cargo tools installed"
+# Coverage tools
+install_if_missing cargo-llvm-cov llvm-cov
+
+# Security audit tools
+install_if_missing cargo-audit audit
+install_if_missing cargo-deny deny
+
+# Development tools
+install_if_missing cargo-watch watch
+
+echo "[cargo-tools] All cargo tools installed"

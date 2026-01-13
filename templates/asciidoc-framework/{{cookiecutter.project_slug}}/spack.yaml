@@ -42,7 +42,7 @@ spack:
   packages:
     # Note: packages:all:compiler preference is deprecated in Spack v1.0+
     # Use per-package 'require' directives with %compiler syntax instead
-    
+
     # Cairo and ncurses have C23 compatibility issues with GCC 15+
     # GCC 15 defaults to C23, which breaks these packages due to:
     # - cairo: 'typedef int bool' conflicts with C23's bool keyword

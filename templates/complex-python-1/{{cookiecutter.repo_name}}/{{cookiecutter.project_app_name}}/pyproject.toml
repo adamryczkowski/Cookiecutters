@@ -28,4 +28,3 @@ venv = ".venv"
 show_missing = true
 skip_empty = true
 fail_under = 0
-

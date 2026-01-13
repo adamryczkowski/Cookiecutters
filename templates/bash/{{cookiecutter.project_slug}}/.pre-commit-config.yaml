@@ -3,7 +3,6 @@
 # See https://pre-commit.com for more information
 # See https://pre-commit.com/hooks.html for more hooks
 fail_fast: false
-
 repos:
   # =============================================================================
   # General Hooks
@@ -54,7 +53,6 @@ repos:
     rev: 1.17.0
     hooks:
       - id: yamlfix
-
   - repo: https://github.com/adrienverge/yamllint
     rev: v1.37.1
     hooks:
@@ -70,8 +68,7 @@ repos:
     rev: v2.4.1
     hooks:
       - id: codespell
-        args: [--skip, "*.bats"]
-
+        args: [--skip, '*.bats']
   - repo: https://github.com/crate-ci/typos
     rev: v1.40.0
     hooks:
@@ -94,7 +91,8 @@ repos:
       # Justfile formatting
       - id: format-justfiles
         name: Format justfiles
-        entry: bash -c 'just --justfile "$1" --dump > "$1.formatted" && mv "$1.formatted" "$1"' --
+        entry: bash -c 'just --justfile "$1" --dump > "$1.formatted" && mv "$1.formatted"
+          "$1"' --
         files: ((^|/)justfile$)|(.*\.justfile$)
         language: system
         pass_filenames: true
@@ -102,7 +100,8 @@ repos:
       # Run bats tests on pre-push
       - id: bats-tests
         name: Run bats tests
-        entry: bash -c 'if command -v bats >/dev/null 2>&1; then bats tests/*.bats; else echo "bats not installed, skipping tests"; fi'
+        entry: bash -c 'if command -v bats >/dev/null 2>&1; then bats tests/*.bats;
+          else echo "bats not installed, skipping tests"; fi'
         language: system
         pass_filenames: false
         stages: [pre-push]

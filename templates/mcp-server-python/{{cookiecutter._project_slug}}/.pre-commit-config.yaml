@@ -2,6 +2,10 @@
 # See https://pre-commit.com for more information
 # Run `just setup` to install hooks, `just validate` to run all hooks
 
+# Mark as orphan so prek doesn't try to install hooks from this template
+# (cookiecutter variables in additional_dependencies would fail pip parsing)
+orphan: true
+
 default_install_hook_types:
   - pre-commit
   - commit-msg

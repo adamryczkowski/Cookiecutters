@@ -1,6 +1,5 @@
 ---
 fail_fast: false
-
 repos:
   # =============================================================================
   # General Hooks
@@ -22,12 +21,10 @@ repos:
       - id: fix-byte-order-marker
       - id: mixed-line-ending
       - id: trailing-whitespace
-
   - repo: https://github.com/syntaqx/git-hooks
     rev: v0.0.18
     hooks:
       - id: forbid-binary
-
   - repo: https://github.com/pre-commit/pygrep-hooks
     rev: v1.10.0
     hooks:
@@ -54,7 +51,6 @@ repos:
           - thirdparty
           - --write-changes
           - --ignore-words=codespell_exceptions.txt
-
   - repo: https://github.com/crate-ci/typos
     rev: v1.40.0
     hooks:
@@ -93,7 +89,6 @@ repos:
     hooks:
       - id: yamlfix
         exclude: ^\.gitlab-ci\.yml$
-
   - repo: https://github.com/adrienverge/yamllint
     rev: v1.37.1
     hooks:
@@ -167,7 +162,8 @@ repos:
       # Justfile formatting
       - id: format-justfiles
         name: Format justfiles
-        entry: bash -c 'just --justfile "$1" --dump > "$1.formatted" && mv "$1.formatted" "$1"' --
+        entry: bash -c 'just --justfile "$1" --dump > "$1.formatted" && mv "$1.formatted"
+          "$1"' --
         files: ((^|/)justfile$)|(.*\.justfile$)
         language: system
         pass_filenames: true
@@ -191,7 +187,6 @@ repos:
         files: \.(c|cc|cpp|cxx|h|hpp)$
         exclude: ^build/|^logs/
         stages: [pre-push]
-
       - id: clang-tidy
         entry: clang-tidy
         name: clang-tidy (uses compile_commands.json symlinked by CMake)
@@ -207,14 +202,12 @@ repos:
         language: system
         pass_filenames: false
         stages: [pre-push, manual]
-
       - id: iwyu
         name: include-what-you-use (manual)
         entry: bash -lc 'just iwyu'
         language: system
         pass_filenames: false
         stages: [manual]
-
       - id: coverage-threshold
         name: coverage threshold (just coverage-check)
         entry: bash -lc 'just coverage-check 80'
@@ -229,21 +222,18 @@ repos:
         language: system
         pass_filenames: false
         stages: [pre-push]
-
       - id: tsan
         name: tsan tests (just tsan)
         entry: bash -lc 'just tsan'
         language: system
         pass_filenames: false
         stages: [manual]
-
       - id: msan
         name: msan tests (just msan; requires instrumented deps)
         entry: bash -lc 'just msan'
         language: system
         pass_filenames: false
         stages: [manual]
-
       - id: valgrind
         name: valgrind memcheck (just valgrind)
         entry: bash -lc 'just valgrind'

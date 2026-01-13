@@ -84,6 +84,9 @@ Thumbs.db
 # Cookiecutter local output (if you render here)
 /cookiecutter-output/
 
+# Reference material (downloaded source code for research)
+/ref/
+
 # Temporary/editor swap files (anywhere)
 *.swp
 *.swo

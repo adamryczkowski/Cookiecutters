@@ -112,7 +112,7 @@ upgrade-spack-dependencies:
       echo "No spack.yaml found; skipping Spack upgrade" >&2
       exit 0
     fi
-    
+
     # Ensure Spack is available
     if ! command -v spack >/dev/null 2>&1; then
       if [ -f "./scripts/spack-ensure.sh" ]; then
@@ -122,13 +122,13 @@ upgrade-spack-dependencies:
         exit 1
       fi
     fi
-    
+
     echo "==> Re-concretizing Spack environment..."
     spack -e . concretize --force
-    
+
     echo "==> Installing updated Spack environment..."
     spack -e . install
-    
+
     echo "==> Spack dependencies upgraded successfully"
 
 # Upgrade all project dependencies
@@ -396,13 +396,13 @@ install-hooks: ensure-tools
 cmake-configure build_type="debug" compiler="gcc":
     #!/usr/bin/env bash
     set -euo pipefail
-    
+
     # Source Spack environment to get compilers in PATH
     if [ -f ".spack-activate.sh" ]; then
       # shellcheck disable=SC1091
       source .spack-activate.sh
     fi
-    
+
     bt_raw="{{ build_type }}"
     comp="{{ compiler }}"
     # Normalize support for both positional and named arguments

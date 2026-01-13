@@ -1,6 +1,5 @@
 ---
 fail_fast: false
-
 repos:
   # =============================================================================
   # General Hooks
@@ -73,7 +72,6 @@ repos:
     rev: 1.17.0
     hooks:
       - id: yamlfix
-
   - repo: https://github.com/adrienverge/yamllint
     rev: v1.37.1
     hooks:
@@ -91,7 +89,6 @@ repos:
       - id: codespell
         files: \.(md|rst|adoc|txt)$
         args: [-L, thirdparty, -I, codespell_exceptions.txt]
-
   - repo: https://github.com/crate-ci/typos
     rev: v1.33.1
     hooks:
@@ -109,10 +106,10 @@ repos:
         entry: shellcheck
         language: system
         types: [shell]
-
       - id: format-justfiles
         name: Format justfiles
-        entry: bash -c 'just --justfile "$1" --dump > "$1.formatted" && mv "$1.formatted" "$1"' --
+        entry: bash -c 'just --justfile "$1" --dump > "$1.formatted" && mv "$1.formatted"
+          "$1"' --
         files: ((^|/)justfile$)|(.*\.justfile$)|(.*\.just$)
         language: system
         pass_filenames: true
@@ -120,14 +117,16 @@ repos:
       # INI syntax check
       - id: check-ini
         name: Check INI syntax
-        entry: python -c "import configparser, sys; [configparser.ConfigParser().read(f) for f in sys.argv[1:]]"
+        entry: python -c "import configparser, sys; [configparser.ConfigParser().read(f)
+          for f in sys.argv[1:]]"
         language: python
         types: [ini]
 
       # Pyright type checking for library subproject
       - id: pyright-lib
         name: Pyright ({{cookiecutter.project_lib_name}})
-        entry: bash -c 'cd {{cookiecutter.project_lib_name}} && poetry run pyright .'
+        entry: bash -c 'cd {{cookiecutter.project_lib_name}} && poetry run pyright
+          .'
         language: system
         files: ^{{cookiecutter.project_lib_name}}/
         types: [python]
@@ -136,7 +135,8 @@ repos:
       # Pyright type checking for app subproject
       - id: pyright-app
         name: Pyright ({{cookiecutter.project_app_name}})
-        entry: bash -c 'cd {{cookiecutter.project_app_name}} && poetry run pyright .'
+        entry: bash -c 'cd {{cookiecutter.project_app_name}} && poetry run pyright
+          .'
         language: system
         files: ^{{cookiecutter.project_app_name}}/
         types: [python]

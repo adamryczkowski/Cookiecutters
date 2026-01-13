@@ -96,11 +96,11 @@ function check_android_home() {
 function is_component_installed() {
 	local component="$1"
 	local component_path
-	
+
 	# Convert component name to path
 	# e.g., "platforms;android-35" -> "platforms/android-35"
 	component_path="${component//;/\/}"
-	
+
 	if [[ -d "${ANDROID_HOME}/${component_path}" ]]; then
 		return 0
 	fi
@@ -111,12 +111,12 @@ function is_component_installed() {
 function ensure_component() {
 	local component="$1"
 	local description="${2:-$component}"
-	
+
 	if is_component_installed "$component"; then
 		log_info "$description is already installed"
 		return 0
 	fi
-	
+
 	log_info "Installing $description..."
 	if ! sdkmanager --install "$component"; then
 		log_error "Failed to install $description"
@@ -141,7 +141,7 @@ function is_sdk_ready() {
 	local flutter_build_tools="build-tools;${FLUTTER_REQUIRED_BUILD_TOOLS}"
 	local ndk="ndk;${ANDROID_NDK_VERSION}"
 	local platform_tools="platform-tools"
-	
+
 	if is_component_installed "$platform" && \
 	   is_component_installed "$build_tools" && \
 	   is_component_installed "$flutter_build_tools" && \
@@ -157,7 +157,7 @@ function generate_activation_script() {
 	local project_dir
 	project_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 	local activate_script="$project_dir/.android-sdk-activate.sh"
-	
+
 	cat > "$activate_script" << EOF
 # Auto-generated Android SDK activation script
 # Source this file to set up Android SDK environment variables
@@ -170,7 +170,7 @@ if [[ -n "\${ANDROID_HOME:-}" ]]; then
     export ANDROID_SDK_ROOT="\${ANDROID_HOME}"
 fi
 EOF
-	
+
 	chmod +x "$activate_script"
 	log_info "Generated activation script: $activate_script"
 }
@@ -178,22 +178,22 @@ EOF
 # Main entry point
 function main() {
 	log_info "Ensuring Android SDK components are installed..."
-	
+
 	# Check prerequisites
 	check_mise || exit 1
 	check_android_home || exit 1
 	check_sdkmanager || exit 1
-	
+
 	# Fast path: if all components are installed, skip
 	if is_sdk_ready; then
 		log_info "Android SDK is already fully configured"
 		generate_activation_script
 		return 0
 	fi
-	
+
 	# Accept licenses first
 	accept_licenses
-	
+
 	# Install required components
 	ensure_component "platforms;android-${TARGET_ANDROID_SDK}" "Android SDK Platform ${TARGET_ANDROID_SDK}"
 	ensure_component "build-tools;${BUILD_TOOLS_VERSION}" "Android SDK Build-Tools ${BUILD_TOOLS_VERSION}"
@@ -201,10 +201,10 @@ function main() {
 	ensure_component "ndk;${ANDROID_NDK_VERSION}" "Android NDK ${ANDROID_NDK_VERSION}"
 	ensure_component "cmdline-tools;latest" "Android SDK Command-line Tools (latest)"
 	ensure_component "platform-tools" "Android SDK Platform-Tools"
-	
+
 	# Generate activation script
 	generate_activation_script
-	
+
 	log_info "Android SDK setup complete!"
 	log_info ""
 	log_info "To use the NDK in your shell, source the activation script:"

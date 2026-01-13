@@ -1,4 +1,5 @@
 # Strict shell for all recipes
+
 set shell := ["bash", "-euo", "pipefail", "-c"]
 
 # Default help
@@ -115,6 +116,7 @@ typecheck:
     poetry run pyright
 
 # Run formatting hooks (fixers that modify files)
+
 # Shows a line before each formatter and reports only if files were modified.
 format: install-deps
     #!/usr/bin/env bash
@@ -150,6 +152,7 @@ format: install-deps
     echo "==> Formatting complete"
 
 # Run all prek hooks on all files (runs format first)
+
 # Fails with non-zero exit code if any hook fails.
 validate: format
     #!/usr/bin/env bash
@@ -158,6 +161,7 @@ validate: format
     poetry run prek run --all-files
 
 # Upgrade prek hooks to their latest versions
+
 # Updates .pre-commit-config.yaml with newest hook versions (pinned to commit hashes)
 upgrade-prek-dependencies:
     #!/usr/bin/env bash
@@ -166,12 +170,15 @@ upgrade-prek-dependencies:
     poetry run prek auto-update --freeze
 
 # Alias for upgrade-prek-dependencies (legacy name)
+
 alias update-prek := upgrade-prek-dependencies
 
 # Backward-compatible alias for update-pre-commit (required by template hooks)
+
 alias update-pre-commit := upgrade-prek-dependencies
 
 # Upgrade Poetry dependencies
+
 # Updates pyproject.toml dependencies to their latest compatible versions and regenerates lock file
 upgrade-pip-dependencies:
     #!/usr/bin/env bash
@@ -180,6 +187,7 @@ upgrade-pip-dependencies:
 
 # Upgrade Spack environment dependencies
 # Re-concretizes and reinstalls the Spack environment to pick up updates within version constraints
+
 # Note: This does not change pinned versions in spack.yaml; edit that file to upgrade major versions
 upgrade-spack-dependencies:
     #!/usr/bin/env bash
@@ -188,7 +196,7 @@ upgrade-spack-dependencies:
       echo "No spack.yaml found; skipping Spack upgrade" >&2
       exit 0
     fi
-    
+
     # Ensure Spack is available
     if ! command -v spack >/dev/null 2>&1; then
       if [ -f "./scripts/spack-ensure.sh" ]; then
@@ -198,16 +206,17 @@ upgrade-spack-dependencies:
         exit 1
       fi
     fi
-    
+
     echo "==> Re-concretizing Spack environment..."
     spack -e . concretize --force
-    
+
     echo "==> Installing updated Spack environment..."
     spack -e . install
-    
+
     echo "==> Spack dependencies upgraded successfully"
 
 # Upgrade all project dependencies
+
 # Runs all upgrade-*-dependencies recipes to update all dependency categories
 upgrade-dependencies: upgrade-spack-dependencies upgrade-pip-dependencies upgrade-prek-dependencies
 
@@ -226,6 +235,7 @@ clean:
     find . -name "__pycache__" -type d -prune -exec rm -rf {} +
 
 # Build wheel, install into a clean venv, and smoke-test import & version
+
 # Fails if any step fails. See ./scripts/test-package.sh for details.
 test-package:
     #!/usr/bin/env bash

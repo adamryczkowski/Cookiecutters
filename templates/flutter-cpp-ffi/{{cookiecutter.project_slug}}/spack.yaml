@@ -17,11 +17,11 @@ spack:
   specs:
     # Compilers - using @ (version range) for flexibility
     # GCC and LLVM provide C++ compilers for native code
-    - "gcc@{{cookiecutter._gcc_version}}"
-    - "llvm@{{cookiecutter._llvm_version}}"
+    - gcc@{{cookiecutter._gcc_version}}
+    - llvm@{{cookiecutter._llvm_version}}
     # Build tools - exact version matching with @=
-    - "cmake@={{cookiecutter._cmake_version}}"
-    - "ninja@={{cookiecutter._ninja_version}}"
+    - cmake@={{cookiecutter._cmake_version}}
+    - ninja@={{cookiecutter._ninja_version}}
     # Static analysis and debugging tools
     - cppcheck
     - valgrind

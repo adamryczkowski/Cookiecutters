@@ -5,4 +5,3 @@ import 'justfile-common-subproject.just'
 [private]
 help:
     just --list
-

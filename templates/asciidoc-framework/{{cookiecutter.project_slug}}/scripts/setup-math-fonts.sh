@@ -17,11 +17,11 @@ if [ -f "$FONT_DIR/cmr10.ttf" ] && [ -f "$FONT_DIR/cmmi10.ttf" ] && \
 else
   echo "Downloading Computer Modern fonts from CTAN..."
   cd "$FONT_DIR"
-  
+
   # Download BaKoMa TrueType fonts from CTAN
   # These are the fonts required by asciidoctor-mathematical
   CTAN_BASE="http://mirrors.ctan.org/fonts/cm/ps-type1/bakoma/ttf"
-  
+
   for font in cmr10 cmmi10 cmex10 cmsy10 eufm10 msam10 msbm10 esint10; do
     if [ ! -f "${font}.ttf" ]; then
       echo "  Downloading ${font}.ttf..."
@@ -30,7 +30,7 @@ else
       }
     fi
   done
-  
+
   echo "Fonts downloaded to $FONT_DIR"
 fi
 

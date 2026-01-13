@@ -169,7 +169,7 @@ bundle-install:
 
     # Use Bundler with a project-local vendor path
     bundle config set --local path 'vendor/bundle'
-    
+
     # Set CMAKE_POLICY_VERSION_MINIMUM to allow building gems with native extensions
     # that have outdated CMakeLists.txt files (e.g., mathematical gem's mtex2MML)
     # CMake 4.0+ removed compatibility with cmake_minimum_required < 3.5
@@ -187,7 +187,7 @@ bundle-install:
         # Try to find ruby.h - check common locations
         RUBY_VERSION="$(ruby -e 'print RUBY_VERSION')"
         RUBY_HEADER_FOUND=false
-        
+
         # Check standard locations for Ruby headers
         for header_path in \
           "/usr/include/ruby-${RUBY_VERSION}/ruby.h" \
@@ -199,7 +199,7 @@ bundle-install:
             break
           fi
         done
-        
+
         # Also check via ruby itself
         if [ "$RUBY_HEADER_FOUND" = false ]; then
           RUBY_INCLUDE_DIR="$(ruby -e 'print RbConfig::CONFIG["rubyhdrdir"]' 2>/dev/null || true)"
@@ -207,7 +207,7 @@ bundle-install:
             RUBY_HEADER_FOUND=true
           fi
         fi
-        
+
         if [ "$RUBY_HEADER_FOUND" = false ]; then
           echo "" >&2
           echo "ERROR: Ruby development headers not found!" >&2
@@ -346,7 +346,7 @@ upgrade-spack-dependencies:
       echo "No spack.yaml found; skipping Spack upgrade" >&2
       exit 0
     fi
-    
+
     # Ensure Spack is available
     if ! command -v spack >/dev/null 2>&1; then
       if [ -f "./scripts/spack-ensure.sh" ]; then
@@ -356,13 +356,13 @@ upgrade-spack-dependencies:
         exit 1
       fi
     fi
-    
+
     echo "==> Re-concretizing Spack environment..."
     spack -e . concretize --force
-    
+
     echo "==> Installing updated Spack environment..."
     spack -e . install
-    
+
     echo "==> Spack dependencies upgraded successfully"
 
 # Upgrade all project dependencies

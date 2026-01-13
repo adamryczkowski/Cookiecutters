@@ -19,11 +19,11 @@ spack:
     - python@{{cookiecutter._python_version}}
     # Compilers for C++23 builds (gcc/llvm × Debug/Release matrix)
     # Using @ (version range) to allow reusing compatible installed versions
-    - 'gcc@{{cookiecutter._gcc_version}}'
-    - 'llvm@{{cookiecutter._llvm_version}}'
+    - gcc@{{cookiecutter._gcc_version}}
+    - llvm@{{cookiecutter._llvm_version}}
     # Build tools - version range matching
-    - 'cmake@{{cookiecutter._cmake_version}}'
-    - 'ninja@{{cookiecutter._ninja_version}}'
+    - cmake@{{cookiecutter._cmake_version}}
+    - ninja@{{cookiecutter._ninja_version}}
     # Static analysis and debugging tools
     - cppcheck
     - valgrind

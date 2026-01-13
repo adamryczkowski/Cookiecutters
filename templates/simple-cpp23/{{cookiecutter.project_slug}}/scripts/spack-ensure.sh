@@ -77,34 +77,34 @@ function log_error() {
 # Validate compiler version meets C++23 requirements
 function validate_gcc_version() {
 	local gcc_version="$1"
-	
+
 	# Extract major version
 	local major_version
 	major_version=$(echo "$gcc_version" | cut -d. -f1)
-	
+
 	if [[ "$major_version" -lt "$MIN_GCC_VERSION" ]]; then
 		log_error "GCC version $gcc_version does not support C++23. Minimum required: $MIN_GCC_VERSION"
 		log_error "Please update gcc_version in cookiecutter.json to >= $MIN_GCC_VERSION"
 		return 1
 	fi
-	
+
 	log_info "GCC version $gcc_version meets C++23 requirements"
 	return 0
 }
 
 function validate_llvm_version() {
 	local llvm_version="$1"
-	
+
 	# Extract major version
 	local major_version
 	major_version=$(echo "$llvm_version" | cut -d. -f1)
-	
+
 	if [[ "$major_version" -lt "$MIN_LLVM_VERSION" ]]; then
 		log_error "LLVM/Clang version $llvm_version does not support C++23. Minimum required: $MIN_LLVM_VERSION"
 		log_error "Please update llvm_version in cookiecutter.json to >= $MIN_LLVM_VERSION"
 		return 1
 	fi
-	
+
 	log_info "LLVM version $llvm_version meets C++23 requirements"
 	return 0
 }
@@ -173,22 +173,22 @@ function setup_spack_env() {
 # Ensure a compiler is available in Spack
 function ensure_compiler() {
 	local spack_pkg="$1"
-	
+
 	log_info "Checking for $spack_pkg in Spack..."
-	
+
 	# Extract package name and version (e.g., "llvm@20.1.8" -> "llvm" and "20.1.8")
 	local pkg_name="${spack_pkg%%@*}"
 	local pkg_version="${spack_pkg#*@}"
-	
+
 	# Extract major version for compatibility check (e.g., "20.1.8" -> "20")
 	local major_version="${pkg_version%%.*}"
-	
+
 	# First, check if exact version is already installed
 	if spack find "$spack_pkg" >/dev/null 2>&1; then
 		log_info "$spack_pkg is already installed in Spack"
 		return 0
 	fi
-	
+
 	# For compilers (gcc, llvm), check if a compatible version (same major or higher) is installed
 	# This allows reusing llvm@21.1.4 when llvm@20.1.8 is requested
 	if [[ "$pkg_name" == "gcc" ]] || [[ "$pkg_name" == "llvm" ]]; then
@@ -201,14 +201,14 @@ function ensure_compiler() {
 			return 0
 		fi
 	fi
-	
+
 	log_info "Installing $spack_pkg via Spack (this may take a while)..."
-	
+
 	if ! spack install "$spack_pkg"; then
 		log_error "Failed to install $spack_pkg"
 		return 1
 	fi
-	
+
 	log_info "$spack_pkg installed successfully"
 	return 0
 }
@@ -217,17 +217,17 @@ function ensure_compiler() {
 function ensure_compilers() {
 	local gcc_version="$1"
 	local llvm_version="$2"
-	
+
 	# Install GCC
 	ensure_compiler "gcc@${gcc_version}"
-	
+
 	# Install LLVM
 	ensure_compiler "llvm@${llvm_version}"
-	
+
 	# Register all compilers with Spack
 	log_info "Registering compilers with Spack..."
 	spack compiler find 2>/dev/null || true
-	
+
 	return 0
 }
 
@@ -235,9 +235,9 @@ function ensure_compilers() {
 function ensure_build_tools() {
 	local cmake_version="$1"
 	local ninja_version="$2"
-	
+
 	log_info "Checking for cmake@=${cmake_version} in Spack..."
-	
+
 	# Check if cmake is already installed (exact version)
 	# Using @= for exact version matching to avoid Spack picking unexpected versions like @master
 	if ! spack find "cmake@=${cmake_version}" >/dev/null 2>&1; then
@@ -250,9 +250,9 @@ function ensure_build_tools() {
 	else
 		log_info "cmake@=${cmake_version} is already installed in Spack"
 	fi
-	
+
 	log_info "Checking for ninja@=${ninja_version} in Spack..."
-	
+
 	# Check if ninja is already installed (exact version)
 	if ! spack find "ninja@=${ninja_version}" >/dev/null 2>&1; then
 		log_info "Installing ninja@=${ninja_version} via Spack..."
@@ -264,7 +264,7 @@ function ensure_build_tools() {
 	else
 		log_info "ninja@=${ninja_version} is already installed in Spack"
 	fi
-	
+
 	return 0
 }
 
@@ -272,7 +272,7 @@ function ensure_build_tools() {
 # This allows Spack to reuse system packages instead of building from source
 function detect_external_packages() {
 	log_info "Detecting system-installed packages..."
-	
+
 	# Run spack external find to detect common packages
 	# This will add entries to packages.yaml for packages found on the system
 	# The --not-buildable flag marks them as preferred over building from source
@@ -307,11 +307,11 @@ function ensure_project_env() {
 		# Check if both compilers are available in the view
 		local gcc_bin=".spack-env/view/bin/g++"
 		local clang_bin=".spack-env/view/bin/clang++"
-		
+
 		# Also check for cmake and ninja
 		local cmake_bin=".spack-env/view/bin/cmake"
 		local ninja_bin=".spack-env/view/bin/ninja"
-		
+
 		if [[ -x "$gcc_bin" ]] && [[ -x "$clang_bin" ]] && [[ -x "$cmake_bin" ]] && [[ -x "$ninja_bin" ]]; then
 			log_info "Spack environment already set up with both compilers and build tools"
 			return 0
@@ -427,7 +427,7 @@ function main() {
 			exit 1
 		fi
 	fi
-	
+
 	if [[ -n "$LLVM_VERSION" ]]; then
 		if ! validate_llvm_version "$LLVM_VERSION"; then
 			exit 1

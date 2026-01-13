@@ -1,6 +1,6 @@
+---
 # Clang-format configuration for {{ cookiecutter.project_name }}
 # Based on Google style with modifications
-
 BasedOnStyle: Google
 IndentWidth: 4
 ColumnLimit: 120

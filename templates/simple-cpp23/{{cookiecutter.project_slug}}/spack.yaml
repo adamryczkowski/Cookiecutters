@@ -16,11 +16,11 @@ spack:
     # Using @ (version range) for compilers to allow reusing compatible installed versions
     # For compilers, major version compatibility is sufficient (e.g., gcc@15 can use gcc@15.2.0)
     # The spack-ensure.sh script pre-checks for compatible versions before concretization
-    - "gcc@{{cookiecutter._gcc_version}}"
-    - "llvm@{{cookiecutter._llvm_version}}"
+    - gcc@{{cookiecutter._gcc_version}}
+    - llvm@{{cookiecutter._llvm_version}}
     # Build tools - exact version matching with @=
-    - "cmake@={{cookiecutter._cmake_version}}"
-    - "ninja@={{cookiecutter._ninja_version}}"
+    - cmake@={{cookiecutter._cmake_version}}
+    - ninja@={{cookiecutter._ninja_version}}
     # Static analysis and debugging tools
     - cppcheck
     - valgrind

@@ -1,6 +1,5 @@
 ---
 fail_fast: false
-
 repos:
   # =============================================================================
   # General Hooks
@@ -39,13 +38,11 @@ repos:
         args: [--fix]
       - id: ruff-format
         name: ruff-format
-
   - repo: https://github.com/python-poetry/poetry
     rev: 2.1.3
     hooks:
       - id: poetry-check
         name: poetry check
-
   - repo: https://github.com/RobertCraigie/pyright-python
     rev: v1.1.405
     hooks:
@@ -84,7 +81,6 @@ repos:
     rev: 1.17.0
     hooks:
       - id: yamlfix
-
   - repo: https://github.com/adrienverge/yamllint
     rev: v1.37.1
     hooks:
@@ -118,7 +114,8 @@ repos:
       # Justfile formatting
       - id: format-justfiles
         name: Format justfiles
-        entry: bash -c 'just --justfile "$1" --dump > "$1.formatted" && mv "$1.formatted" "$1"' --
+        entry: bash -c 'just --justfile "$1" --dump > "$1.formatted" && mv "$1.formatted"
+          "$1"' --
         files: ((^|/)justfile$)|(.*\.justfile$)
         language: system
         pass_filenames: true
@@ -126,18 +123,19 @@ repos:
       # INI syntax check
       - id: check-ini
         name: Check INI syntax
-        entry: python -c "import configparser, sys; [configparser.ConfigParser().read(f) for f in sys.argv[1:]]"
+        entry: python -c "import configparser, sys; [configparser.ConfigParser().read(f)
+          for f in sys.argv[1:]]"
         language: python
         types: [ini]
 
       # Tests
       - id: pytest
         name: pytest with coverage
-        entry: bash -c 'poetry run coverage run --source {{cookiecutter.package_name}} -m pytest -W error::RuntimeWarning && poetry run coverage report -m'
+        entry: bash -c 'poetry run coverage run --source {{cookiecutter.package_name}}
+          -m pytest -W error::RuntimeWarning && poetry run coverage report -m'
         language: system
         pass_filenames: false
         always_run: true
-
       - id: valgrind-pytests
         name: valgrind memcheck for pytest (manual)
         entry: bash scripts/valgrind-pytests.sh

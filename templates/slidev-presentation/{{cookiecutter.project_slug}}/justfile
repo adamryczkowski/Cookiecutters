@@ -230,7 +230,7 @@ alias update-prek := upgrade-prek-dependencies
 upgrade-npm-dependencies:
     #!/usr/bin/env bash
     set -euo pipefail
-    
+
     # Configuration from cookiecutter (baked at generation time)
     USE_SPACK="{{ cookiecutter._use_spack }}"
 
@@ -238,26 +238,26 @@ upgrade-npm-dependencies:
     if [ -f ".project-config" ]; then
       source ./.project-config
     fi
-    
+
     echo "==> Upgrading npm dependencies..."
-    
+
     if [ "$USE_SPACK" = "true" ] || [ "$USE_SPACK" = "True" ]; then
       # Activate Spack environment if available
       if [ -f ".spack-activate.sh" ]; then
         source ./.spack-activate.sh
       fi
-      
+
       if ! command -v pnpm >/dev/null 2>&1; then
         echo "pnpm not found; run 'just setup' first" >&2
         exit 1
       fi
-      
+
       pnpm update
     else
       # Use mise for pnpm
       mise exec -- pnpm update
     fi
-    
+
     echo "==> npm dependencies upgraded successfully"
 
 # Upgrade mise-managed tools (Node.js, pnpm)
@@ -266,7 +266,7 @@ upgrade-npm-dependencies:
 upgrade-mise-dependencies:
     #!/usr/bin/env bash
     set -euo pipefail
-    
+
     # Configuration from cookiecutter (baked at generation time)
     USE_SPACK="{{ cookiecutter._use_spack }}"
 
@@ -274,22 +274,22 @@ upgrade-mise-dependencies:
     if [ -f ".project-config" ]; then
       source ./.project-config
     fi
-    
+
     if [ "$USE_SPACK" = "true" ] || [ "$USE_SPACK" = "True" ]; then
       echo "Using Spack mode; mise upgrade not applicable. Use upgrade-spack-dependencies instead."
       exit 0
     fi
-    
+
     if ! command -v mise >/dev/null 2>&1; then
       echo "mise not found; skipping mise upgrade" >&2
       exit 0
     fi
-    
+
     if [ ! -f "mise.toml" ]; then
       echo "No mise.toml found; skipping mise upgrade" >&2
       exit 0
     fi
-    
+
     echo "==> Upgrading mise-managed tools..."
     mise upgrade
     echo "==> mise tools upgraded successfully"
@@ -305,7 +305,7 @@ upgrade-spack-dependencies:
       echo "No spack.yaml found; skipping Spack upgrade" >&2
       exit 0
     fi
-    
+
     # Ensure Spack is available
     if ! command -v spack >/dev/null 2>&1; then
       if [ -f "./scripts/spack-ensure.sh" ]; then
@@ -315,13 +315,13 @@ upgrade-spack-dependencies:
         exit 1
       fi
     fi
-    
+
     echo "==> Re-concretizing Spack environment..."
     spack -e . concretize --force
-    
+
     echo "==> Installing updated Spack environment..."
     spack -e . install
-    
+
     echo "==> Spack dependencies upgraded successfully"
 
 # Upgrade all project dependencies

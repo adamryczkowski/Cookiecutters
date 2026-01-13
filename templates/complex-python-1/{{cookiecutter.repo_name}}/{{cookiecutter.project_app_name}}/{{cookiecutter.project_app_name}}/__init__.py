@@ -6,4 +6,3 @@ def app_greet(name: str) -> str:
     return greet(name)
 
 __all__ = ["app_greet"]
-

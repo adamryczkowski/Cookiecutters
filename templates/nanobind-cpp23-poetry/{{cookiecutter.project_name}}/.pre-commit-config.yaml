@@ -27,12 +27,10 @@ repos:
       - id: check-symlinks
       - id: destroyed-symlinks
       - id: fix-byte-order-marker
-
   - repo: https://github.com/pre-commit/pygrep-hooks
     rev: v1.10.0
     hooks:
       - id: text-unicode-replacement-char
-
   - repo: https://github.com/syntaqx/git-hooks
     rev: v0.0.18
     hooks:
@@ -55,7 +53,6 @@ repos:
       - id: codespell
         files: \.(md|rst|adoc|txt)$
         args: [-L, thirdparty, --write-changes]
-
   - repo: https://github.com/crate-ci/typos
     rev: v1.40.0
     hooks:
@@ -101,7 +98,6 @@ repos:
     hooks:
       - id: yamlfix
         exclude: ^\.gitlab-ci\.yml$
-
   - repo: https://github.com/adrienverge/yamllint
     rev: v1.37.1
     hooks:
@@ -171,13 +167,11 @@ repos:
         args: [--fix]
       - id: ruff-format
         name: ruff-format
-
   - repo: https://github.com/python-poetry/poetry
     rev: 2.1.3
     hooks:
       - id: poetry-check
         name: poetry check
-
   - repo: https://github.com/RobertCraigie/pyright-python
     rev: v1.1.405
     hooks:
@@ -200,7 +194,8 @@ repos:
       # Justfile formatting
       - id: format-justfiles
         name: Format justfiles
-        entry: bash -c 'just --justfile "$1" --dump > "$1.formatted" && mv "$1.formatted" "$1"' --
+        entry: bash -c 'just --justfile "$1" --dump > "$1.formatted" && mv "$1.formatted"
+          "$1"' --
         files: ((^|/)justfile$)|(.*\.justfile$)
         language: system
         pass_filenames: true
@@ -222,7 +217,6 @@ repos:
         files: ^(cpp/(src|include)/.*\.(c|cc|cpp|cxx|h|hpp)|bindings/.*\.(c|cc|cpp|cxx|h|hpp))$
         exclude: ^build/|^logs/
         stages: [pre-push]
-
       - id: clang-tidy
         entry: clang-tidy
         name: clang-tidy (manual; uses compile_commands.json from CMake build dir)
@@ -230,7 +224,6 @@ repos:
         args: [-p=build/debug, -extra-arg=-Wno-unused-command-line-argument]
         language: system
         stages: [manual]
-
 # Global excludes to reduce noise
 exclude: |-
   (?x)^(

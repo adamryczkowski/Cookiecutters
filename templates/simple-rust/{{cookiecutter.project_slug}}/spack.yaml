@@ -6,13 +6,12 @@ spack:
   specs:
     # Rust toolchain with development tools (rustfmt, clippy, rust-analyzer)
     # Using +dev variant to include developer tools, +src for standard library sources
-    - "rust@{{ cookiecutter._rust_version }}+dev+src"
+    - rust@{{ cookiecutter._rust_version }}+dev+src
 
   # Create a unified view with symlinks for easy PATH integration
   view:
     default:
       root: .spack-env/view
       link: roots
-
   concretizer:
     unify: when_possible

@@ -1,4 +1,3 @@
 = {{cookiecutter.project_lib_name}}
 
 Sample Python library with a CLI entry point.
-

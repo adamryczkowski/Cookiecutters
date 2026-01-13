@@ -4,4 +4,3 @@ from .core import greet
 
 def main() -> None:
     print(greet("World"))
-

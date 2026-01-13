@@ -11,4 +11,3 @@ run-hello:
     #!/usr/bin/env bash
     set -euo pipefail
     poetry run {{cookiecutter.project_lib_name}}-hello
-

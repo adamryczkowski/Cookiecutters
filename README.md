@@ -1,236 +1,408 @@
 # Cookiecutter Framework Templates
 
-This repository provides high-quality Cookiecutter framework templates with a consistent standard of project setup and shared `just` actions.
+A collection of high-quality Cookiecutter templates with consistent project setup, shared `just` actions, and integrated environment provisioning via **Spack** and **mise**.
 
-Key goals:
-- Opinionated, reproducible developer experience across languages.
-- First-class `just` tasks for setup, testing, validation, and packaging.
-- Templates that bootstrap you into productive workflows immediately.
+## Overview
 
-Repository root:
-- [justfile](justfile:1) — orchestration for applying and testing templates
-- [templates/simple-python-1](templates/simple-python-1:1) — Python project template
-- [templates/simple-cpp23](templates/simple-cpp23:1) — Modern C++23 project template
+This repository provides opinionated, production-ready project scaffolds for multiple languages and frameworks. Each template includes:
 
+- **Standardized `just` tasks** for setup, testing, validation, and packaging
+- **Environment provisioning** via Spack (compilers, system packages) and mise (development tools)
+- **Pre-commit hooks** via prek for code quality enforcement
+- **Reproducible developer experience** across languages and platforms
 
-## Available templates (as of 2025‑11‑03)
+### Key Features
 
-You can list templates with:
-- [justfile](justfile:1) action: `just list-templates`
-- Cookiecutter CLI listing: cookiecutter `-l/--list-installed` (older docs) or `--list-templates` (some builds)
+- **Interactive version selection**: Choose Python, GCC, LLVM, Node.js, Rust versions during project creation
+- **Spack integration**: Automatic installation and management of compilers and build tools
+- **mise support**: Development tool version management (Node.js, pnpm, etc.)
+- **Monorepo support**: Combine multiple templates into a unified monorepo (experimental)
 
-Current local templates detected by `just list-templates`:
-- [templates/simple-python-1](templates/simple-python-1:1)
-- [templates/simple-cpp23](templates/simple-cpp23:1)
+## Available Templates
 
-Descriptions:
-- [simple-python-1](simple-python-1:1)
-  - A simple, batteries-included Python application/library scaffold.
-  - Features:
-    - Poetry-based packaging & virtualenv
-    - Pytest with coverage
-    - Pre-commit (formatting, linting, typing, security)
-    - A ready-to-use [justfile](templates/simple-python-1/{{cookiecutter.project_name}}/justfile:1) exposing `setup`, `test`, `validate`, `package`
-  - Template variables (excerpt): `project_name`, `package_name`, `project_description`, `author_name` (see [cookiecutter.json](templates/simple-python-1/cookiecutter.json:1))
+| Template | Category | Description |
+|----------|----------|-------------|
+| [`simple-python-1`](templates/simple-python-1) | Python | Simple Python library with Poetry, pytest, coverage, and pre-commit |
+| [`complex-python-1`](templates/complex-python-1) | Python | Multi-package Python monorepo (library + application) |
+| [`mcp-server-python`](templates/mcp-server-python) | Python | MCP server for AI agent integration with FastMCP |
+| [`simple-cpp23`](templates/simple-cpp23) | C++ | Modern C++23 project with CMake, Conan, GoogleTest, and Spack |
+| [`nanobind-cpp23-poetry`](templates/nanobind-cpp23-poetry) | Mixed | Python bindings for C++23 using nanobind + scikit-build-core |
+| [`simple-rust`](templates/simple-rust) | Rust | Rust project with Cargo, rustfmt, clippy, and nextest |
+| [`bash`](templates/bash) | Shell | Bash project with shellcheck, shfmt, and bats-core testing |
+| [`asciidoc-framework`](templates/asciidoc-framework) | Documentation | AsciiDoc documentation with Asciidoctor, PlantUML, and diagrams |
+| [`slidev-presentation`](templates/slidev-presentation) | Presentation | Slidev presentation-as-code with Node.js |
+| [`flutter-cpp-ffi`](templates/flutter-cpp-ffi) | Mobile | Flutter application with C++ native code via FFI |
 
-- [simple-cpp23](simple-cpp23:1)
-  - A modern C++ project scaffold (CMake + Conan + GoogleTest + mise + just + pre-commit).
-  - Features:
-    - C++ standard set via template variable
-    - CMake project with GoogleTest and Conan 2 integration
-    - Coverage workflows for GCC/Clang (gcovr / llvm-cov)
-    - A comprehensive [justfile](templates/simple-cpp23/{{cookiecutter.project_slug}}/justfile:1) exposing `setup`, `build`, `test`, `validate`, `coverage-report`, `package`
-  - Template variables (excerpt): `project_name`, `project_slug`, `project_description`, `author_*` (see [cookiecutter.json](templates/simple-cpp23/cookiecutter.json:1))
+## Prerequisites
 
+Before using this repository, ensure you have the following tools installed:
 
-## Installing the `just` command line tool
+- **just** — Command runner ([installation guide](https://github.com/casey/just#installation))
+- **pipx** — Python application installer
+- **git** — Version control
 
-On Ubuntu 24.04 (recommended):
-- `sudo apt update && sudo apt install -y just` (reference: Just README and package tables)
+On Ubuntu 24.04:
 
-Other options (from upstream docs):
-- Rust (Cargo): `cargo install just`
-- NPM (rust-just): `npm install -g rust-just`
-- pipx (rust-just): `pipx install rust-just`
-- Snap: `snap install --edge --classic just`
-- See upstream for macOS, BSD, and other Linux distros.
-
-Once installed, verify:
-```
-just --version
+```bash
+sudo apt update && sudo apt install -y just pipx git
+pipx ensurepath
 ```
 
-Tip:
-- Most editors have Justfile syntax support. See upstream Just manual for details.
+## Installation
 
+Clone the repository and run the setup command:
 
-## `just` actions in this repository
-
-The repository root [justfile](justfile:1) defines the following actions.
-
-- setup
-  - Ensures the Cookiecutter CLI is available via `pipx`. If `pipx` is missing, it prints a clear message explaining how to install it on Ubuntu 24.04 and exits.
-
-  Example:
-  ```
-  just setup
-  ```
-
-- list-templates
-  - Lists installed Cookiecutter templates (if your cookiecutter supports it) and lists local templates in this repository by scanning for `cookiecutter.json`.
-
-  Example:
-  ```
-  just list-templates
-  # Sample output
-  # == Installed templates (cookiecutter) ==
-  # Error: Cannot list installed templates. Folder does not exist: /home/adam/.cookiecutters/
-  #
-  # == Local templates in this repo ==
-  # templates/simple-cpp23
-  # templates/simple-python-1
-  ```
-
-- apply-the-template TEMPLATE_NAME PROJECT_NAME PROJECT_PATH
-  - Applies a Cookiecutter template to a target path.
-  - Required:
-    - TEMPLATE_NAME — path or identifier of the template (e.g. `simple-python-1` or `./templates/simple-cpp23`)
-    - PROJECT_NAME — value for `project_name`
-    - PROJECT_PATH — final directory path you want (the action will rename/move the generated folder if needed)
-  - Behavior:
-    - Runs Cookiecutter interactively for any unspecified variables (interactive prompts).
-    - Initializes an empty Git repository in the resulting project directory.
-
-  Quick example:
-  ```
-  just apply-the-template simple-python-1 MyApp ./myapp
-  ```
-
-- test-the-template TEMPLATE_NAME
-  - Validates a template end-to-end using a temporary directory:
-    1) `cookiecutter` with `--no-input` (defaults)
-    2) Inside the generated project: `just setup`
-    3) Then `just test`
-    4) Then `just validate`
-    5) Cleans up the temporary directory
-
-  Example:
-  ```
-  just test-the-template simple-python-1
-  ```
-
-
-## Example session for apply-the-template (step-by-step)
-
-Scenario: Create a new Python project using [templates/simple-python-1](templates/simple-python-1:1), starting by creating your working directory.
-
-1) Make the project directory
-```
-mkdir -p ~/work/myapps
-cd ~/work/myapps
-```
-- Creates a parent folder to hold your projects and navigates into it.
-
-2) From the Cookiecutters repo (where [justfile](justfile:1) lives), apply the template
-```
-# In the Cookiecutters repository root:
-just apply-the-template simple-python-1 MyAwesomeApp ./my_awesome_app
-```
-- TEMPLATE_NAME: `simple-python-1` selects the local template at [templates/simple-python-1](templates/simple-python-1:1).
-- PROJECT_NAME: `MyAwesomeApp` is passed as `project_name`.
-- PROJECT_PATH: `./my_awesome_app` is where the generated project directory will end up. If Cookiecutter creates a slightly different directory name, the action renames it for you.
-- Cookiecutter will interactively prompt for any other variables you didn’t pass, using defaults where appropriate.
-
-3) Initialize and inspect the result
-```
-cd ./my_awesome_app
-git status
-```
-- You now have a new Git repository already initialized by the action.
-- You’ll find a project-level [justfile](templates/simple-python-1/{{cookiecutter.project_name}}/justfile:1) with actions like `setup`, `test`, and `validate`.
-
-4) Set up and run tests
-```
+```bash
+git clone https://github.com/your-username/Cookiecutters.git
+cd Cookiecutters
 just setup
-just test
+```
+
+The `just setup` command will:
+
+1. **Install Spack** to `~/.local/share/spack` (if not already present)
+2. **Install required tools** via pipx: `cookiecutter`, `prek`, `poetry`
+3. **Install version-discovery** package for interactive tool version selection
+4. **Install pre-commit hooks** via prek
+
+### Spack Integration
+
+Spack is used to provision compilers (GCC, LLVM/Clang), build tools (CMake, Ninja), and language runtimes (Python, Ruby, Node.js). During project creation, you'll be prompted to select versions, and Spack will install them automatically if needed.
+
+To use Spack in your shell after setup:
+
+```bash
+source ~/.local/share/spack/share/spack/setup-env.sh
+```
+
+### mise Integration
+
+For templates that use mise (e.g., `slidev-presentation`), mise manages development tool versions. Install mise following the [official guide](https://mise.jdx.dev/getting-started.html).
+
+## Usage
+
+### Listing Available Templates
+
+```bash
+just list-templates
+```
+
+Output:
+
+```
+templates/asciidoc-framework
+templates/bash
+templates/complex-python-1
+templates/flutter-cpp-ffi
+templates/mcp-server-python
+templates/nanobind-cpp23-poetry
+templates/simple-cpp23
+templates/simple-python-1
+templates/simple-rust
+templates/slidev-presentation
+```
+
+### Creating a New Project
+
+Use `apply-the-template` to create a new project from a template:
+
+```bash
+just apply-the-template TEMPLATE_NAME PROJECT_PATH
+```
+
+#### Example: Create a Python project
+
+```bash
+just apply-the-template simple-python-1 ~/projects/my-python-app
+```
+
+The command will:
+
+1. Prompt for Python version selection (system, Spack-installed, or install via Spack)
+2. Prompt for project metadata (name, description, author)
+3. Generate the project at the specified path
+4. Initialize a git repository
+5. Optionally run `just setup` and `just validate` in the new project
+
+#### Example: Create a C++23 project
+
+```bash
+just apply-the-template simple-cpp23 ~/projects/my-cpp-project
+```
+
+This will prompt for:
+
+- GCC version (14+ required for C++23)
+- LLVM/Clang version (18+ required for C++23)
+- CMake version
+- Ninja version
+
+### Testing a Template
+
+Validate a template end-to-end without creating a permanent project:
+
+```bash
+just test-the-template simple-python-1
+```
+
+This creates a temporary project with default values and runs:
+
+1. `just setup` — Install dependencies and hooks
+2. `just test` — Run unit tests
+3. `just validate` — Run all pre-commit hooks
+4. Cleanup — Remove temporary directory
+
+### Standard Project Actions
+
+All generated projects include a `justfile` with standardized actions:
+
+| Action | Description |
+|--------|-------------|
+| `just setup` | Install dependencies and pre-commit hooks |
+| `just test` | Run unit tests with coverage |
+| `just validate` | Run all pre-commit hooks (format + lint) |
+| `just format` | Run formatting hooks only |
+| `just package` | Build distributable package |
+| `just test-package` | Build and verify package installation |
+| `just clean` | Remove build artifacts and caches |
+| `just upgrade-dependencies` | Upgrade all dependency categories |
+
+**C++ projects** have additional actions:
+
+| Action | Description |
+|--------|-------------|
+| `just build [compiler] [build_type]` | Build with gcc/llvm, debug/release |
+| `just build-matrix` | Build all four configurations |
+| `just coverage-report` | Generate HTML coverage report |
+| `just asan-ubsan` | Run AddressSanitizer + UBSan |
+| `just valgrind` | Run tests under Valgrind |
+
+## Monorepo Features (Experimental)
+
+> **⚠️ Experimental**: Monorepo features are new and under active development. APIs and behavior may change.
+
+The monorepo builder allows combining multiple templates into a single repository with shared configuration.
+
+### Creating a Monorepo
+
+```bash
+just create-monorepo
+```
+
+The interactive wizard guides you through:
+
+1. **Monorepo configuration**: Name, location, environment settings
+2. **Template selection**: Choose templates for subprojects
+3. **Subproject configuration**: Configure each subproject
+4. **Dependencies**: Specify inter-project dependencies
+
+### Listing Monorepo-Compatible Templates
+
+```bash
+just list-monorepo-templates
+
+# Show verbose details
+just list-monorepo-templates -V
+
+# Filter by category
+just list-monorepo-templates --category python
+```
+
+### Adding Subprojects to an Existing Monorepo
+
+From within a generated monorepo:
+
+```bash
+# Interactive subproject addition
+monorepo-builder add .
+
+# Specify templates directory explicitly
+monorepo-builder add . --templates-dir /path/to/templates
+```
+
+### Monorepo Structure
+
+Generated monorepos have this structure:
+
+```
+my-monorepo/
+├── .monorepo.yaml          # Monorepo metadata
+├── justfile                # Root justfile with module declarations
+├── .pre-commit-config.yaml # Shared pre-commit config
+├── .gitignore
+├── .editorconfig
+├── README.md
+├── spack.yaml              # Spack environment (if enabled)
+├── mise.toml               # mise configuration (if enabled)
+├── scripts/
+│   └── common.just         # Shared justfile recipes
+├── lib-core/               # Subproject 1
+│   ├── justfile
+│   └── ...
+├── app-main/               # Subproject 2
+│   ├── justfile
+│   └── ...
+└── docs/                   # Subproject 3
+    ├── justfile
+    └── ...
+```
+
+### Monorepo Commands
+
+| Command | Description |
+|---------|-------------|
+| `just setup` | Setup all subprojects |
+| `just test` | Test all subprojects (respects dependencies) |
+| `just validate` | Validate entire monorepo |
+| `just <subproject>::setup` | Setup specific subproject |
+| `just <subproject>::test` | Test specific subproject |
+
+## Project Structure
+
+```
+Cookiecutters/
+├── justfile                    # Root orchestration commands
+├── README.md                   # This file
+├── .gitignore
+├── templates/                  # Cookiecutter templates
+│   ├── simple-python-1/
+│   ├── simple-cpp23/
+│   ├── complex-python-1/
+│   ├── mcp-server-python/
+│   ├── nanobind-cpp23-poetry/
+│   ├── simple-rust/
+│   ├── bash/
+│   ├── asciidoc-framework/
+│   ├── slidev-presentation/
+│   └── flutter-cpp-ffi/
+├── scripts/
+│   └── monorepo-builder/       # Monorepo builder tool
+│       ├── monorepo_builder/   # Python package
+│       ├── pyproject.toml
+│       └── README.md
+└── version-discovery/          # Spack version discovery tool
+    ├── spack_version_discovery/
+    ├── pyproject.toml
+    └── README.md
+```
+
+### Key Components
+
+- **[`justfile`](justfile)**: Root command runner with template management actions
+- **[`templates/`](templates/)**: Cookiecutter template directories
+- **[`scripts/monorepo-builder/`](scripts/monorepo-builder/)**: Tool for creating monorepos from multiple templates
+- **[`version-discovery/`](version-discovery/)**: Spack-based version discovery for interactive tool selection
+
+## Template Constraints
+
+All templates follow these conventions:
+
+### Required `just` Actions
+
+Every template must expose these actions in its generated `justfile`:
+
+- `setup` — Install dependencies and configure environment
+- `test` — Run unit tests
+- `validate` — Run all pre-commit hooks
+
+### Optional Actions
+
+- `package` — Build distributable package (if present, `test-package` is also required)
+- `test-package` — Verify package installation and basic functionality
+- `format` — Run formatting hooks only
+- `clean` — Remove build artifacts
+
+### Private Variables
+
+Template variables prefixed with `_` are private and not prompted during generation:
+
+- `_python_version` — Python version (selected interactively)
+- `_gcc_version` — GCC version for C++ templates
+- `_llvm_version` — LLVM/Clang version for C++ templates
+- `_use_spack` — Whether to use Spack for environment management
+
+### Environment Configuration
+
+Generated projects may include:
+
+- `.project-config` — Machine-specific settings (gitignored)
+- `spack.yaml` — Spack environment specification
+- `mise.toml` — mise tool versions
+- `.spack-activate.sh` — Generated Spack activation script
+
+## Spack Management
+
+### Upgrading Spack
+
+```bash
+just upgrade-spack
+```
+
+### Cleaning Spack Cache
+
+```bash
+just spack-cleanup
+```
+
+### Removing Spack Completely
+
+```bash
+just spack-purge
+```
+
+## Development
+
+### Validating the Repository
+
+```bash
 just validate
 ```
-- `setup` provisions dependencies (e.g., Poetry, pre-commit) and installs hooks.
-- `test` runs unit tests with coverage.
-- `validate` runs the pre-commit suite across the codebase.
 
+### Formatting Code
 
-## Notes on Cookiecutter CLI and listing templates
-
-Cookiecutter’s CLI exposes a listing option to show templates that have been fetched to your local cookiecutters cache:
-- `cookiecutter -l` or `cookiecutter --list-installed`
-
-Some distributions or forks also expose `--list-templates`. The root [justfile](justfile:1) checks available options at runtime and chooses the appropriate flag.
-
-
-## Testing templates (Task 3)
-
-Use:
-```
-# Python template
-just test-the-template simple-python-1
-
-# C++ template
-just test-the-template simple-cpp23
+```bash
+just format
 ```
 
-This will generate each project in a temp directory with default values and run its standard lifecycle (`setup`, `test`, `validate`). The action prints success or a diagnostic error if any step fails.
+### Updating Pre-commit Hooks
 
-Prerequisites for C++ template:
-- A working toolchain for your platform (e.g., GCC or LLVM/Clang)
-- CMake and Conan 2
-- The project’s own `just setup` will attempt to provision what it can (e.g., `pipx` installs), but system compilers/build tools may need to be installed via your package manager.
+```bash
+just update-prek
+```
 
+## Troubleshooting
 
-## Formatting and whitespace
+### Python ctypes Error During Setup
 
-Pre-commit fixers in the generated projects may reformat files. Typical formatters:
-- end-of-file-fixer, trim trailing whitespace
-- ruff-format (Python)
-- clang-format (C++)
-- cmake-format / cmake-lint (CMake files)
-- yamlfix / yamllint (YAML)
-- format-justfiles (Justfile formatting)
+If you see an error about Python's ctypes module being broken:
 
-Behavior and integration:
-- The test harness in [justfile](justfile:1) runs `just validate`. On the first pass, fixers may modify files and return non-zero which is expected. The harness then re-runs validate to ensure a clean pass after modifications.
-- Templates have been aligned to formatter defaults so subsequent diffs should be whitespace-only. Pay special attention to:
-  - final newline at end-of-file
-  - indentation and key ordering in YAML
-  - CMake list alignment and spacing
-  - consistent Just recipe indentation and blank lines
+```bash
+sudo apt install --reinstall python3 python3-minimal libpython3-stdlib
+```
 
-If you observe recurring formatter changes after generation, consider updating the template sources or the formatter configuration in the template to match the actual tool behavior in your environment.
+### Spack Environment Active Warning
 
-## Sources used
+If warned about an active Spack environment during template generation:
 
-Just manual and project:
-- Just Programmer’s Manual (home): https://just.systems/man/en/
-- Recipe Parameters: https://just.systems/man/en/recipe-parameters.html
-- Functions: https://just.systems/man/en/functions.html
-- GitHub - casey/just (README, install matrix): https://github.com/casey/just
-- Linux Command Library — just man page: https://linuxcommandlibrary.com/man/just.1
+```bash
+despacktivate  # or: spack env deactivate
+```
 
-Cookiecutter documentation:
-- Cookiecutter documentation (stable): https://cookiecutter.readthedocs.io/en/stable/
-- CLI Options (flags like `--no-input`, `-l/--list-installed`, etc.): https://cookiecutter.readthedocs.io/en/stable/cli_options.html
-- User config & cookiecutters cache (~/.cookiecutters): https://cookiecutter.readthedocs.io/en/stable/advanced/user_config.html
+### Poetry Keyring Issues
 
-pipx:
-- Official docs (installation and usage): https://pipx.pypa.io/stable/
+Poetry keyring is disabled by default in generated projects. If you encounter keyring issues:
 
-C++ template integration references:
-- Conan 2 CMakeDeps: https://docs.conan.io/2/reference/tools/cmake/cmakedeps.html
-- Conan 2 CMakeToolchain: https://docs.conan.io/2/reference/tools/cmake/cmaketoolchain.html
-- Conan 2 cmake_layout: https://docs.conan.io/2/reference/tools/cmake/cmake_layout.html
-- Conan 2 + CMake integration overview: https://docs.conan.io/2/integrations/cmake.html
-- Clang source-based coverage: https://clang.llvm.org/docs/SourceBasedCodeCoverage.html
-- gcovr user guide: https://gcovr.com/en/stable/
+```bash
+export POETRY_KEYRING_ENABLED=false
+```
+
+## References
+
+- [Just Manual](https://just.systems/man/en/)
+- [Cookiecutter Documentation](https://cookiecutter.readthedocs.io/en/stable/)
+- [Spack Documentation](https://spack.readthedocs.io/)
+- [mise Documentation](https://mise.jdx.dev/)
+- [prek (pre-commit wrapper)](https://github.com/pre-commit/pre-commit)
 
 ## License
 

@@ -1,6 +1,5 @@
 ---
 fail_fast: false
-
 repos:
   # =============================================================================
   # General Hooks
@@ -22,12 +21,10 @@ repos:
       - id: fix-byte-order-marker
       - id: mixed-line-ending
       - id: trailing-whitespace
-
   - repo: https://github.com/syntaqx/git-hooks
     rev: v0.0.18
     hooks:
       - id: forbid-binary
-
   - repo: https://github.com/pre-commit/pygrep-hooks
     rev: v1.10.0
     hooks:
@@ -54,7 +51,6 @@ repos:
           - thirdparty
           - --write-changes
           - --ignore-words=codespell_exceptions.txt
-
   - repo: https://github.com/crate-ci/typos
     rev: v1.42.0
     hooks:
@@ -102,7 +98,6 @@ repos:
     hooks:
       - id: yamlfix
         exclude: ^\.gitlab-ci\.yml$
-
   - repo: https://github.com/adrienverge/yamllint
     rev: v1.37.1
     hooks:
@@ -152,7 +147,8 @@ repos:
       # Justfile formatting
       - id: format-justfiles
         name: Format justfiles
-        entry: bash -c 'just --justfile "$1" --dump > "$1.formatted" && mv "$1.formatted" "$1"' --
+        entry: bash -c 'just --justfile "$1" --dump > "$1.formatted" && mv "$1.formatted"
+          "$1"' --
         files: ((^|/)justfile$)|(.*\.justfile$)
         language: system
         pass_filenames: true

@@ -1,0 +1,3 @@
+# Exclude cookiecutter templates from prek discovery
+# Template pre-commit configs contain cookiecutter variables that can't be parsed
+templates/

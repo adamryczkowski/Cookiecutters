@@ -1,11 +1,5 @@
-# Pre-commit configuration for {{ cookiecutter.project_title }}
-# See https://pre-commit.com for more information
-# Run: pre-commit install --install-hooks
-# Validate: pre-commit run --all-files
-
 ---
 fail_fast: false
-
 repos:
   # =============================================================================
   # General Hooks
@@ -58,7 +52,6 @@ repos:
     rev: 1.17.0
     hooks:
       - id: yamlfix
-
   - repo: https://github.com/adrienverge/yamllint
     rev: v1.37.1
     hooks:
@@ -74,9 +67,7 @@ repos:
     rev: v2.4.1
     hooks:
       - id: codespell
-        args:
-          - -I
-          - codespell_exceptions.txt
+        args: [-I, codespell_exceptions.txt]
         exclude: ^vendor/bundle/|^build/|^dist/
 
   # =============================================================================
@@ -95,7 +86,8 @@ repos:
       # Justfile formatting
       - id: format-justfiles
         name: Format justfiles
-        entry: bash -c 'just --justfile "$1" --dump > "$1.formatted" && mv "$1.formatted" "$1"' --
+        entry: bash -c 'just --justfile "$1" --dump > "$1.formatted" && mv "$1.formatted"
+          "$1"' --
         files: ((^|/)justfile$)|(.*\.justfile$)
         language: system
         pass_filenames: true
@@ -104,7 +96,9 @@ repos:
       # Note: This hook requires 'just setup' to be run first
       - id: asciidoctor-validate
         name: Validate AsciiDoc
-        entry: bash -c 'export PATH=".spack-env/view/bin:$PATH"; if command -v bundle >/dev/null 2>&1 && [ -f Gemfile ]; then bundle exec asciidoctor -o /dev/null "$@"; else asciidoctor -o /dev/null "$@"; fi' --
+        entry: bash -c 'export PATH=".spack-env/view/bin:$PATH"; if command -v bundle
+          >/dev/null 2>&1 && [ -f Gemfile ]; then bundle exec asciidoctor -o /dev/null
+          "$@"; else asciidoctor -o /dev/null "$@"; fi' --
         language: system
         types: [asciidoc]
         exclude: ^vendor/bundle/|^build/|^dist/

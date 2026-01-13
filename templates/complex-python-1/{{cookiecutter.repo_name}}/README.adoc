@@ -46,4 +46,3 @@ just upgrade-prek-dependencies
 ----
 
 NOTE: Upgrading prek hooks may introduce new linting rules that require code changes. Run `just validate` after upgrading to check for any issues.
-
