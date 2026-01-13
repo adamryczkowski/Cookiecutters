@@ -155,6 +155,16 @@ validate: format
 lint:
     cargo clippy --all-targets --all-features -- -D warnings
 
+# Run security audit (cargo-audit and cargo-deny)
+audit: ensure-cargo-tools
+    #!/usr/bin/env bash
+    set -euo pipefail
+    echo "==> Running cargo audit..."
+    cargo audit
+    echo "==> Running cargo deny check..."
+    cargo deny check
+    echo "==> Security audit complete"
+
 # Generate HTML coverage report
 coverage-report: ensure-cargo-tools
     #!/usr/bin/env bash
@@ -243,6 +253,10 @@ upgrade-dependencies: upgrade-spack-dependencies upgrade-cargo-dependencies upgr
 package:
     cargo build --release
     @echo "Release binary: target/release/{{ cookiecutter.project_slug }}"
+
+# Test the built package
+test-package: package
+    bash ./scripts/test-package.sh
 
 # Watch for changes and rebuild
 watch:
