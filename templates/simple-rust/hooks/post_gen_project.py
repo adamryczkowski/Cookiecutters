@@ -6,6 +6,9 @@ import stat
 import subprocess
 from pathlib import Path
 
+# Cookiecutter context - these are replaced by cookiecutter during generation
+USE_SPACK = "{{ cookiecutter._use_spack }}"
+
 
 def is_monorepo_context() -> bool:
     """Check if running in monorepo-builder context.
@@ -15,6 +18,11 @@ def is_monorepo_context() -> bool:
     be skipped because the monorepo has its own git repository.
     """
     return os.environ.get("MONOREPO_BUILDER") == "1"
+
+
+def should_use_spack() -> bool:
+    """Check if Spack/mise should be used for toolchain management."""
+    return USE_SPACK.lower() in ("true", "yes", "1")
 
 
 def run(cmd: list[str]) -> tuple[int, str]:
@@ -55,6 +63,24 @@ def main() -> None:
 
     # Ensure trailing newlines in generated files
     ensure_trailing_newlines(root, lines)
+
+    # Remove Spack/mise files if not using Spack for toolchain management
+    if not should_use_spack():
+        spack_mise_files = [
+            root / "spack.yaml",
+            root / "mise.toml",
+            root / "scripts" / "rust-ensure.sh",
+        ]
+        for f in spack_mise_files:
+            if f.exists():
+                try:
+                    f.unlink()
+                    lines.append(f"Removed {f.name}: OK (not using Spack)")
+                except Exception as e:  # noqa: BLE001
+                    lines.append(f"Removed {f.name}: FAILED: {e}")
+        lines.append("Spack/mise files removed (using system Rust)")
+    else:
+        lines.append("Spack/mise files kept (using Spack for toolchain)")
 
     # Initialize a git repository if none exists
     # Skip git init when running in monorepo context (MONOREPO_BUILDER=1)

@@ -25,6 +25,7 @@ TOOL_VERSION_COMMANDS: dict[str, tuple[list[str], str]] = {
     "node": (["--version"], r"v(\d+\.\d+\.\d+)"),
     "npm": (["--version"], r"(\d+\.\d+\.\d+)"),
     "cargo": (["--version"], r"cargo\s+(\d+\.\d+\.\d+)"),
+    "rust": (["--version"], r"rustc\s+(\d+\.\d+\.\d+)"),  # rust uses rustc for version
     "rustc": (["--version"], r"rustc\s+(\d+\.\d+\.\d+)"),
     "go": (["version"], r"go(\d+\.\d+\.\d+)"),
     "ruby": (["--version"], r"ruby\s+(\d+\.\d+\.\d+)"),
@@ -50,6 +51,7 @@ VERSIONED_TOOL_SUFFIX_PATTERNS: dict[str, str] = {
 # Tool aliases - when searching for one tool, also search for these alternatives
 TOOL_ALIASES: dict[str, list[str]] = {
     "llvm": ["llvm-config", "clang"],  # LLVM is often accessed via llvm-config or clang
+    "rust": ["rustc"],  # Rust toolchain is accessed via rustc
 }
 
 # Tools that require additional capability checks beyond just version detection

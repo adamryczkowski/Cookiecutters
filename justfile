@@ -298,6 +298,7 @@ apply-the-template template_name project_path:
     ninja_version=""
     node_version=""
     node_path=""
+    rust_version=""
     use_spack=""
 
     if [[ "$tmpl" == *"simple-cpp23"* ]]; then
@@ -961,6 +962,66 @@ apply-the-template template_name project_path:
         echo "  - PlantUML $plantuml_full_version (will be installed via Spack)"
       fi
       echo ""
+    elif [[ "$tmpl" == *"simple-rust"* ]]; then
+      echo ""
+      echo "=== Rust Toolchain Selection ==="
+      echo "Minimum version: Rust 1.85+ (for Rust Edition 2024)"
+      echo ""
+
+      # Helper function to parse version discovery result (path:source:version)
+      parse_result() {
+        local result="$1"
+        echo "${result%%:*}"  # path
+      }
+      parse_source() {
+        local result="$1"
+        local rest="${result#*:}"
+        echo "${rest%%:*}"  # source
+      }
+      parse_version() {
+        local result="$1"
+        echo "${result##*:}"  # version
+      }
+
+      # Rust Selection
+      rust_result_file=$(mktemp)
+      trap "rm -f '$rust_result_file'" EXIT
+      (cd version-discovery && poetry run spack-version-discovery select rust -c ">=1.85") | tail -1 > "$rust_result_file"
+      rust_result=$(cat "$rust_result_file")
+      rm -f "$rust_result_file"
+
+      if [[ -z "$rust_result" ]] || [[ "$rust_result" == *"Cancelled"* ]]; then
+        echo "Rust selection cancelled." >&2
+        exit 6
+      fi
+
+      rust_path=$(parse_result "$rust_result")
+      rust_source=$(parse_source "$rust_result")
+      rust_version=$(parse_version "$rust_result")
+
+      # Determine use_spack based on source
+      if [[ "$rust_source" == "spack_installed" ]] || [[ "$rust_source" == "spack-install" ]]; then
+        use_spack="true"
+        if [[ "$rust_source" == "spack-install" ]]; then
+          echo ""
+          echo "Rust $rust_version will be installed via Spack."
+        else
+          echo ""
+          echo "Selected Rust: $rust_version (spack_installed)"
+          [[ -n "$rust_path" ]] && echo "Path: $rust_path"
+        fi
+      else
+        use_spack="false"
+        echo ""
+        echo "Selected Rust: $rust_version ($rust_source)"
+        [[ -n "$rust_path" ]] && echo "Path: $rust_path"
+      fi
+
+      echo ""
+      echo "=== Configuration Summary ==="
+      echo "Selected configuration:"
+      echo "  - Rust $rust_version (source: $rust_source)"
+      echo ""
     fi
 
     parent="$(dirname "$dest")"
@@ -1014,6 +1075,10 @@ apply-the-template template_name project_path:
     fi
     if [[ "$tmpl" == *"slidev-presentation"* ]]; then
       extra_args+=("_node_version=$node_version")
+    fi
+    if [[ "$tmpl" == *"simple-rust"* ]]; then
+      extra_args+=("_rust_version=$rust_version")
+      extra_args+=("_use_spack=${use_spack:-true}")
     fi
     if [[ "$tmpl" == *"asciidoc-framework"* ]]; then
       extra_args+=("_ruby_version=$ruby_full_version")
