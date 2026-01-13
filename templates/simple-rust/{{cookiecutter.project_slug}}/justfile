@@ -113,10 +113,13 @@ format: install-prek
     run_fmt end-of-file-fixer
     run_fmt trailing-whitespace
     run_fmt mixed-line-ending
+    run_fmt fix-byte-order-marker
     run_fmt yamlfix
     run_fmt shfmt
     run_fmt format-justfiles
     run_fmt taplo-format
+    run_fmt typos
+    run_fmt tidy-gitignore
 
     # Rust formatting
     cargo fmt

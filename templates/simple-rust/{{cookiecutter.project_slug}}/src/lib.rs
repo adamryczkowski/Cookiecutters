@@ -16,7 +16,7 @@
 /// assert_eq!(add(2, 2), 4);
 /// ```
 #[must_use]
-pub fn add(left: u64, right: u64) -> u64 {
+pub const fn add(left: u64, right: u64) -> u64 {
     left + right
 }
 

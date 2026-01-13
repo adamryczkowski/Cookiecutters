@@ -10,12 +10,80 @@ repos:
     hooks:
       - id: check-added-large-files
       - id: check-case-conflict
+      - id: check-executables-have-shebangs
       - id: check-merge-conflict
+      - id: check-shebang-scripts-are-executable
+      - id: check-symlinks
       - id: check-toml
       - id: check-yaml
+      - id: destroyed-symlinks
+      - id: detect-private-key
       - id: end-of-file-fixer
+      - id: fix-byte-order-marker
       - id: mixed-line-ending
       - id: trailing-whitespace
+
+  - repo: https://github.com/syntaqx/git-hooks
+    rev: v0.0.18
+    hooks:
+      - id: forbid-binary
+
+  - repo: https://github.com/pre-commit/pygrep-hooks
+    rev: v1.10.0
+    hooks:
+      - id: text-unicode-replacement-char
+
+  # =============================================================================
+  # Secrets
+  # =============================================================================
+  - repo: https://github.com/sirwart/ripsecrets
+    rev: v0.1.11
+    hooks:
+      - id: ripsecrets
+
+  # =============================================================================
+  # Spelling
+  # =============================================================================
+  - repo: https://github.com/codespell-project/codespell
+    rev: v2.4.1
+    hooks:
+      - id: codespell
+        files: \.(md|rst|adoc)$
+        args:
+          - -L
+          - thirdparty
+          - --write-changes
+          - --ignore-words=codespell_exceptions.txt
+
+  - repo: https://github.com/crate-ci/typos
+    rev: v1.42.0
+    hooks:
+      - id: typos
+        name: typos verbose
+        verbose: true
+        files: \.(md|rst|adoc)$
+        args: [--verbose]
+      - id: typos
+        name: typos write changes
+        verbose: true
+        files: \.(md|rst|adoc)$
+        args: [--write-changes]
+
+  # =============================================================================
+  # Shell/Bash
+  # =============================================================================
+  - repo: https://github.com/scop/pre-commit-shfmt
+    rev: v3.12.0-2
+    hooks:
+      - id: shfmt
+
+  # =============================================================================
+  # Markdown
+  # =============================================================================
+  - repo: https://github.com/igorshubovych/markdownlint-cli
+    rev: v0.47.0
+    hooks:
+      - id: markdownlint
 
   # =============================================================================
   # TOML
@@ -30,33 +98,44 @@ repos:
   # YAML
   # =============================================================================
   - repo: https://github.com/lyz-code/yamlfix
-    rev: 1.17.0
+    rev: 1.19.1
     hooks:
       - id: yamlfix
+        exclude: ^\.gitlab-ci\.yml$
 
   - repo: https://github.com/adrienverge/yamllint
     rev: v1.37.1
     hooks:
       - id: yamllint
+        exclude: ^\.gitlab-ci\.yml$
         args:
           - -d
           - '{extends: default, rules: {line-length: {max: 120}, truthy: disable}}'
 
   # =============================================================================
-  # Markdown
+  # Rust (via doublify/pre-commit-rust)
   # =============================================================================
-  - repo: https://github.com/igorshubovych/markdownlint-cli
-    rev: v0.47.0
+  - repo: https://github.com/doublify/pre-commit-rust
+    rev: v1.0
     hooks:
-      - id: markdownlint
+      - id: fmt
+        name: cargo fmt
+        args: [--, --check]
+      - id: clippy
+        name: cargo clippy
+        args: [--, -D, warnings]
+      - id: cargo-check
+        name: cargo check
 
   # =============================================================================
-  # Shell/Bash
+  # .gitignore tidying
   # =============================================================================
-  - repo: https://github.com/scop/pre-commit-shfmt
-    rev: v3.12.0-2
+  - repo: https://github.com/lorenzwalthert/gitignore-tidy
+    rev: 0.1.3
     hooks:
-      - id: shfmt
+      - id: tidy-gitignore
+        args: [--allow-leading-whitespace]
+        exclude: ^\.gitignore$
 
   # =============================================================================
   # Local Hooks
@@ -77,3 +156,35 @@ repos:
         files: ((^|/)justfile$)|(.*\.justfile$)
         language: system
         pass_filenames: true
+
+      # Cargo tests via nextest
+      - id: cargo-nextest
+        name: cargo nextest run
+        entry: bash -lc 'cargo nextest run'
+        language: system
+        pass_filenames: false
+        stages: [pre-push]
+
+      # Security audit
+      - id: cargo-audit
+        name: cargo audit
+        entry: bash -lc 'cargo audit'
+        language: system
+        pass_filenames: false
+        stages: [pre-push]
+
+      # Dependency check
+      - id: cargo-deny
+        name: cargo deny check
+        entry: bash -lc 'cargo deny check'
+        language: system
+        pass_filenames: false
+        stages: [pre-push]
+
+      # Coverage threshold (manual)
+      - id: coverage-threshold
+        name: coverage threshold (just coverage-check)
+        entry: bash -lc 'just coverage-check 80'
+        language: system
+        pass_filenames: false
+        stages: [manual]

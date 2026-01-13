@@ -1,0 +1,18 @@
+# Typos configuration for {{ cookiecutter.project_name }}
+# See: https://github.com/crate-ci/typos
+
+[default]
+# Extend the default dictionary with project-specific words
+extend-ignore-identifiers-re = []
+
+[default.extend-words]
+# Add project-specific words that should not be flagged as typos
+# Example: "crate" = "crate"
+
+[files]
+# Ignore generated files and build artifacts
+extend-exclude = [
+    "target/",
+    "Cargo.lock",
+    "*.lock",
+]
