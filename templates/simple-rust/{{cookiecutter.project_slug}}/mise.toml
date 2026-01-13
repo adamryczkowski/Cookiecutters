@@ -1,0 +1,11 @@
+# mise-en-place configuration for {{ cookiecutter.project_name }}
+# This file configures project-local tool versions managed by mise.
+# See: https://mise.jdx.dev/lang/rust.html
+#
+# To install all tools: mise install
+# To activate in shell: eval "$(mise activate bash)" or add to ~/.bashrc
+
+[tools]
+# Rust toolchain with specific version and components
+# Components: rustfmt (formatter), clippy (linter), rust-analyzer (LSP), rust-src (sources)
+rust = { version = "{{ cookiecutter._rust_version }}", components = "rustfmt,clippy,rust-analyzer,rust-src" }

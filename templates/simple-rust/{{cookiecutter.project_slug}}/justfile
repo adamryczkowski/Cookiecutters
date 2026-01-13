@@ -50,27 +50,45 @@ install-hooks: install-prek
       echo "Not a git repository; skipping prek hook install" >&2
     fi
 
-# Ensure cargo tools are installed (nextest, llvm-cov)
+# Ensure Rust toolchain is available (via mise or Spack)
+[private]
+ensure-rust:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    if [ -f "scripts/rust-ensure.sh" ]; then
+      bash scripts/rust-ensure.sh
+      if [ -f ".spack-activate.sh" ]; then
+        # shellcheck disable=SC1091
+        source .spack-activate.sh
+      fi
+    fi
+
+# Ensure cargo tools are installed (nextest, llvm-cov, audit, deny, watch)
 [private]
 ensure-cargo-tools:
     #!/usr/bin/env bash
     set -euo pipefail
-    install_if_missing() {
-      local tool="$1"
-      local bin_name="${tool#cargo-}"
-      if ! cargo "$bin_name" --version >/dev/null 2>&1; then
-        echo "Installing $tool..."
-        cargo install "$tool"
-      fi
-    }
-    install_if_missing cargo-nextest
-    install_if_missing cargo-llvm-cov
+    if [ -f "scripts/install-cargo-tools.sh" ]; then
+      bash scripts/install-cargo-tools.sh
+    else
+      # Fallback: install minimal tools inline
+      install_if_missing() {
+        local tool="$1"
+        local bin_name="${tool#cargo-}"
+        if ! cargo "$bin_name" --version >/dev/null 2>&1; then
+          echo "Installing $tool..."
+          cargo install "$tool"
+        fi
+      }
+      install_if_missing cargo-nextest
+      install_if_missing cargo-llvm-cov
+    fi
 
 # Setup development environment: provision Rust toolchain and install prek hooks
-setup: install-hooks ensure-cargo-tools
+setup: ensure-rust ensure-cargo-tools install-hooks
     #!/usr/bin/env bash
     set -euo pipefail
-    echo "Setup complete."
+    echo "Setup complete. Run 'just build' to build the project."
 
 # Build the project
 build:
@@ -196,8 +214,30 @@ alias update-pre-commit := upgrade-prek-dependencies
 upgrade-cargo-dependencies:
     cargo update
 
+# Upgrade Spack environment dependencies
+upgrade-spack-dependencies:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    if [ ! -f "spack.yaml" ]; then
+      echo "No spack.yaml found; skipping Spack upgrade" >&2
+      exit 0
+    fi
+
+    if ! command -v spack >/dev/null 2>&1; then
+      echo "Spack not found; skipping Spack upgrade" >&2
+      exit 0
+    fi
+
+    echo "==> Re-concretizing Spack environment..."
+    spack -e . concretize --force
+
+    echo "==> Installing updated Spack environment..."
+    spack -e . install
+
+    echo "==> Spack dependencies upgraded successfully"
+
 # Upgrade all project dependencies
-upgrade-dependencies: upgrade-cargo-dependencies upgrade-prek-dependencies
+upgrade-dependencies: upgrade-spack-dependencies upgrade-cargo-dependencies upgrade-prek-dependencies
 
 # Build and package for distribution
 package:
