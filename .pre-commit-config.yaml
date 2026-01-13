@@ -157,6 +157,12 @@ repos:
         entry: bash -lc 'env -u GIT_INDEX_FILE just test-the-template mcp-server-python'
         pass_filenames: false
         files: ^templates/mcp-server-python/
+      - id: test-template-simple-rust
+        name: 'Test cookiecutter template: simple-rust'
+        language: system
+        entry: bash -lc 'env -u GIT_INDEX_FILE just test-the-template simple-rust'
+        pass_filenames: false
+        files: ^templates/simple-rust/
       - id: test-monorepo-builder
         name: 'Test monorepo-builder: validate and test'
         language: system
