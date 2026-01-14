@@ -9,6 +9,10 @@ from cookiecutter_hooks.env_managers import (
 )
 from cookiecutter_hooks.features import FeatureManager
 from cookiecutter_hooks.git import ensure_executable_scripts, git_init
+from cookiecutter_hooks.justfile_modules import (
+    JustfileModuleManager,
+    get_modules_for_template,
+)
 from cookiecutter_hooks.logging import PostGenLogger
 
 __all__ = [
@@ -23,4 +27,6 @@ __all__ = [
     "MiseManager",
     "MambaManager",
     "FeatureManager",
+    "JustfileModuleManager",
+    "get_modules_for_template",
 ]
