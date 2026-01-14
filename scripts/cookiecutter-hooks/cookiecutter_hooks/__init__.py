@@ -7,6 +7,7 @@ from cookiecutter_hooks.env_managers import (
     MiseManager,
     SpackManager,
 )
+from cookiecutter_hooks.features import FeatureManager
 from cookiecutter_hooks.git import ensure_executable_scripts, git_init
 from cookiecutter_hooks.logging import PostGenLogger
 
@@ -21,4 +22,5 @@ __all__ = [
     "SpackManager",
     "MiseManager",
     "MambaManager",
+    "FeatureManager",
 ]

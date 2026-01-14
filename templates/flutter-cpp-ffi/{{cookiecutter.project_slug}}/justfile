@@ -262,7 +262,7 @@ test-native: build-native
     ctest --test-dir native/build --output-on-failure
 
 # Run Flutter unit tests
-test:
+test: generate-ffi
     mise exec -- flutter test
 
 # Run Flutter unit tests with coverage
@@ -412,7 +412,7 @@ upgrade-dependencies: upgrade-spack-dependencies upgrade-flutter-dependencies up
 
 # Generate FFI bindings
 generate-ffi:
-    mise exec -- dart run ffigen
+    mise exec -- dart run ffigen --config ffigen.yaml
 
 # ---------------------------------------
 # Android Build

@@ -42,11 +42,14 @@ repos:
     hooks:
       - id: poetry-check
         name: poetry check
-  - repo: https://github.com/RobertCraigie/pyright-python
-    rev: v1.1.405
+  - repo: local
     hooks:
       - id: pyright
         name: pyright
+        entry: poetry run pyright
+        language: system
+        types: [python]
+        pass_filenames: false
 
   # =============================================================================
   # Shell/Bash
