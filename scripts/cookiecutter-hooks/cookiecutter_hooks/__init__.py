@@ -1,0 +1,14 @@
+"""Shared library for cookiecutter post-generation hooks."""
+
+from cookiecutter_hooks.core import ensure_trailing_newlines, is_monorepo_context, run
+from cookiecutter_hooks.git import ensure_executable_scripts, git_init
+from cookiecutter_hooks.logging import PostGenLogger
+
+__all__ = [
+    "run",
+    "is_monorepo_context",
+    "ensure_trailing_newlines",
+    "git_init",
+    "ensure_executable_scripts",
+    "PostGenLogger",
+]

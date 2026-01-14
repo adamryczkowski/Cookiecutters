@@ -1,22 +1,30 @@
 #!/usr/bin/env python3
+"""Post-generation hook for simple-python-1 template.
+
+This hook uses patterns from the cookiecutter_hooks library
+(scripts/cookiecutter-hooks/) but is self-contained for portability.
+"""
+
 from __future__ import annotations
 
 import os
+import stat
 import subprocess
 from pathlib import Path
 
 
-def is_monorepo_context() -> bool:
-    """Check if running in monorepo-builder context.
+# =============================================================================
+# Core utilities (from cookiecutter_hooks.core)
+# =============================================================================
 
-    When MONOREPO_BUILDER=1 is set, the template is being generated
-    as a subproject within a monorepo. In this case, git init should
-    be skipped because the monorepo has its own git repository.
-    """
+
+def is_monorepo_context() -> bool:
+    """Check if running in monorepo-builder context."""
     return os.environ.get("MONOREPO_BUILDER") == "1"
 
 
 def run(cmd: list[str]) -> tuple[int, str]:
+    """Run a command and return (returncode, combined output)."""
     try:
         p = subprocess.run(cmd, check=False, capture_output=True, text=True)
         out = (p.stdout or "").strip()
@@ -26,64 +34,146 @@ def run(cmd: list[str]) -> tuple[int, str]:
         return 1, str(e)
 
 
-def ensure_trailing_newlines(root: Path, lines: list[str]) -> None:
-    """Ensure all text files have exactly one trailing newline."""
-    # Files that commonly need trailing newline fixes after Jinja2 processing
-    files_to_check = [
-        root / "justfile",
-        root / "spack.yaml",
-        root / ".pre-commit-config.yaml",
-    ]
-    for f in files_to_check:
-        if f.exists():
-            content = f.read_bytes()
-            if content and not content.endswith(b"\n"):
-                f.write_bytes(content + b"\n")
-                lines.append(f"Added trailing newline: {f.name}")
-            elif content.endswith(b"\n\n"):
-                # Remove extra trailing newlines
-                while content.endswith(b"\n\n"):
-                    content = content[:-1]
-                f.write_bytes(content)
-                lines.append(f"Removed extra trailing newlines: {f.name}")
+def ensure_trailing_newlines(root: Path, files: list[str] | None = None) -> list[str]:
+    """Ensure specified files have exactly one trailing newline."""
+    messages: list[str] = []
+
+    if files is None:
+        files = ["justfile", "spack.yaml", ".pre-commit-config.yaml", "pyproject.toml"]
+
+    for filename in files:
+        f = root / filename
+        if not f.exists():
+            continue
+
+        content = f.read_bytes()
+        if not content:
+            continue
+
+        if not content.endswith(b"\n"):
+            f.write_bytes(content + b"\n")
+            messages.append(f"Added trailing newline: {f.name}")
+        elif content.endswith(b"\n\n"):
+            while content.endswith(b"\n\n"):
+                content = content[:-1]
+            f.write_bytes(content)
+            messages.append(f"Removed extra trailing newlines: {f.name}")
+
+    return messages
+
+
+# =============================================================================
+# Git utilities (from cookiecutter_hooks.git)
+# =============================================================================
+
+
+def git_init(root: Path) -> tuple[bool, str]:
+    """Initialize a git repository if none exists."""
+    if is_monorepo_context():
+        return True, "git init: SKIPPED (monorepo context)"
+
+    if (root / ".git").exists():
+        return True, "git init: SKIPPED (already exists)"
+
+    code, out = run(["git", "init", "-q"])
+    if code == 0:
+        return True, "git init: OK"
+    return False, f"git init: FAILED: {out}"
+
+
+def ensure_executable_scripts(
+    root: Path,
+    patterns: list[str] | None = None,
+) -> list[str]:
+    """Ensure shell scripts are executable."""
+    messages: list[str] = []
+
+    if patterns is None:
+        patterns = ["scripts/*.sh"]
+
+    for pattern in patterns:
+        for p in sorted(root.glob(pattern)):
+            try:
+                current_mode = p.stat().st_mode
+                new_mode = current_mode | stat.S_IXUSR | stat.S_IXGRP | stat.S_IXOTH
+                if current_mode != new_mode:
+                    p.chmod(new_mode)
+                    messages.append(f"chmod +x {p.relative_to(root)}: OK")
+            except Exception as e:  # noqa: BLE001
+                messages.append(f"chmod +x {p.relative_to(root)}: FAILED: {e}")
+
+    return messages
+
+
+# =============================================================================
+# Logging utilities (from cookiecutter_hooks.logging)
+# =============================================================================
+
+
+class PostGenLogger:
+    """Logger for post-generation hook operations."""
+
+    def __init__(self, root: Path, log_filename: str = ".cookiecutter_postgen.log"):
+        self._root = root
+        self._log_path = root / log_filename
+        self._messages: list[str] = []
+        self._messages.append(f"post-gen at: {root}")
+
+    def log(self, message: str) -> None:
+        self._messages.append(message)
+
+    def log_all(self, messages: list[str]) -> None:
+        self._messages.extend(messages)
+
+    def add_next_steps(self, steps: list[str]) -> None:
+        self._messages.append("Next steps:")
+        for i, step in enumerate(steps, 1):
+            self._messages.append(f"  {i}) {step}")
+
+    def write(self) -> bool:
+        try:
+            self._log_path.write_text("\n".join(self._messages) + "\n", encoding="utf-8")
+            return True
+        except Exception:  # noqa: BLE001
+            return False
+
+
+# =============================================================================
+# Main hook logic
+# =============================================================================
 
 
 def main() -> None:
     root = Path.cwd()
-    log = root / ".cookiecutter_postgen.log"
-    lines: list[str] = []
-    lines.append(f"post-gen at: {root}")
+    logger = PostGenLogger(root)
 
     # Ensure trailing newlines in generated files
-    ensure_trailing_newlines(root, lines)
+    messages = ensure_trailing_newlines(root)
+    logger.log_all(messages)
 
     # Note: Spack files are always included in the template.
     # The justfile's install-deps recipe handles both Spack and non-Spack cases
     # by checking for spack.yaml and spack availability at runtime.
 
-    # Initialize a git repository if none exists
-    # Skip git init when running in monorepo context (MONOREPO_BUILDER=1)
-    if is_monorepo_context():
-        lines.append("git init: SKIPPED (monorepo context)")
-    elif not (root / ".git").exists():
-        code, out = run(["git", "init", "-q"])
-        if code == 0:
-            lines.append("git init: OK")
-        else:
-            lines.append(f"git init: FAILED: {out}")
+    # Initialize git repository (skipped in monorepo context)
+    success, message = git_init(root)
+    logger.log(message)
 
-    # Leave a short reminder for the user
-    lines.append("Next steps:")
-    lines.append("  1) just setup      # install deps, install pre-commit hooks")
-    lines.append("  2) just test       # run tests with coverage")
-    lines.append("  3) just validate   # run pre-commit hooks on all files")
-    lines.append("  4) just package    # build wheel into dist/")
-    lines.append("  5) just clean      # remove build artifacts")
+    # Make scripts executable
+    messages = ensure_executable_scripts(root)
+    logger.log_all(messages)
 
-    try:
-        log.write_text("\n".join(lines) + "\n", encoding="utf-8")
-    except Exception:
-        pass
+    # Add next steps
+    logger.add_next_steps([
+        "just setup      # install deps, install pre-commit hooks",
+        "just test       # run tests with coverage",
+        "just validate   # run pre-commit hooks on all files",
+        "just package    # build wheel into dist/",
+        "just clean      # remove build artifacts",
+    ])
+
+    # Write log file
+    logger.write()
 
 
 if __name__ == "__main__":
