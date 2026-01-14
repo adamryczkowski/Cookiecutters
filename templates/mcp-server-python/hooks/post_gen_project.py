@@ -1,137 +1,212 @@
 #!/usr/bin/env python3
-"""Post-generation hook for the MCP server template.
+"""Post-generation hook for mcp-server-python template.
 
-This script runs after cookiecutter generates the project.
-It performs initial setup tasks like:
-- Making scripts executable
-- Initializing git repository (unless in monorepo context)
-- Running initial setup commands
+This hook uses patterns from the cookiecutter_hooks library
+(scripts/cookiecutter-hooks/) but is self-contained for portability.
 """
 
+from __future__ import annotations
+
 import os
+import stat
 import subprocess
-import sys
 from pathlib import Path
 
 
-def is_monorepo_context() -> bool:
-    """Check if running in monorepo-builder context.
+# =============================================================================
+# Core utilities (from cookiecutter_hooks.core)
+# =============================================================================
 
-    When MONOREPO_BUILDER=1 is set, the template is being generated
-    as a subproject within a monorepo. In this case, git init should
-    be skipped because the monorepo has its own git repository.
-    """
+
+def is_monorepo_context() -> bool:
+    """Check if running in monorepo-builder context."""
     return os.environ.get("MONOREPO_BUILDER") == "1"
 
 
-def make_scripts_executable() -> None:
-    """Make all shell scripts executable."""
-    scripts_dir = Path("scripts")
-    if scripts_dir.exists():
-        for script in scripts_dir.glob("*.sh"):
-            script.chmod(script.stat().st_mode | 0o755)
-            print(f"Made {script} executable")
+def run(cmd: list[str]) -> tuple[int, str]:
+    """Run a command and return (returncode, combined output)."""
+    try:
+        p = subprocess.run(cmd, check=False, capture_output=True, text=True)
+        out = (p.stdout or "").strip()
+        err = (p.stderr or "").strip()
+        return p.returncode, "\n".join(x for x in [out, err] if x)
+    except Exception as e:  # noqa: BLE001
+        return 1, str(e)
 
 
-def remove_files(files: list[str]) -> None:
+def ensure_trailing_newlines(root: Path, files: list[str] | None = None) -> list[str]:
+    """Ensure specified files have exactly one trailing newline."""
+    messages: list[str] = []
+
+    if files is None:
+        files = ["justfile", "spack.yaml", ".pre-commit-config.yaml", "pyproject.toml"]
+
+    for filename in files:
+        f = root / filename
+        if not f.exists():
+            continue
+
+        content = f.read_bytes()
+        if not content:
+            continue
+
+        if not content.endswith(b"\n"):
+            f.write_bytes(content + b"\n")
+            messages.append(f"Added trailing newline: {f.name}")
+        elif content.endswith(b"\n\n"):
+            while content.endswith(b"\n\n"):
+                content = content[:-1]
+            f.write_bytes(content)
+            messages.append(f"Removed extra trailing newlines: {f.name}")
+
+    return messages
+
+
+# =============================================================================
+# Git utilities (from cookiecutter_hooks.git)
+# =============================================================================
+
+
+def git_init(root: Path) -> tuple[bool, str]:
+    """Initialize a git repository if none exists."""
+    if is_monorepo_context():
+        return True, "git init: SKIPPED (monorepo context)"
+
+    if (root / ".git").exists():
+        return True, "git init: SKIPPED (already exists)"
+
+    code, out = run(["git", "init", "-q"])
+    if code == 0:
+        return True, "git init: OK"
+    return False, f"git init: FAILED: {out}"
+
+
+def ensure_executable_scripts(
+    root: Path,
+    patterns: list[str] | None = None,
+) -> list[str]:
+    """Ensure shell scripts are executable."""
+    messages: list[str] = []
+
+    if patterns is None:
+        patterns = ["scripts/*.sh"]
+
+    for pattern in patterns:
+        for p in sorted(root.glob(pattern)):
+            try:
+                current_mode = p.stat().st_mode
+                new_mode = current_mode | stat.S_IXUSR | stat.S_IXGRP | stat.S_IXOTH
+                if current_mode != new_mode:
+                    p.chmod(new_mode)
+                    messages.append(f"chmod +x {p.relative_to(root)}: OK")
+            except Exception as e:  # noqa: BLE001
+                messages.append(f"chmod +x {p.relative_to(root)}: FAILED: {e}")
+
+    return messages
+
+
+# =============================================================================
+# Logging utilities (from cookiecutter_hooks.logging)
+# =============================================================================
+
+
+class PostGenLogger:
+    """Logger for post-generation hook operations."""
+
+    def __init__(self, root: Path, log_filename: str = ".cookiecutter_postgen.log"):
+        self._root = root
+        self._log_path = root / log_filename
+        self._messages: list[str] = []
+        self._messages.append(f"post-gen at: {root}")
+
+    def log(self, message: str) -> None:
+        self._messages.append(message)
+
+    def log_all(self, messages: list[str]) -> None:
+        self._messages.extend(messages)
+
+    def add_next_steps(self, steps: list[str]) -> None:
+        self._messages.append("Next steps:")
+        for i, step in enumerate(steps, 1):
+            self._messages.append(f"  {i}) {step}")
+
+    def write(self) -> bool:
+        try:
+            self._log_path.write_text("\n".join(self._messages) + "\n", encoding="utf-8")
+            return True
+        except Exception:  # noqa: BLE001
+            return False
+
+
+# =============================================================================
+# Feature management (from cookiecutter_hooks.features)
+# =============================================================================
+
+
+def remove_files(root: Path, files: list[str]) -> list[str]:
     """Remove specified files from the project."""
+    messages: list[str] = []
     for file_path in files:
-        full_path = Path(file_path)
+        full_path = root / file_path
         if full_path.exists():
             try:
                 full_path.unlink()
-                print(f"Removed: {file_path}")
-            except Exception as e:
-                print(f"Failed to remove {file_path}: {e}")
+                messages.append(f"Removed: {file_path}")
+            except Exception as e:  # noqa: BLE001
+                messages.append(f"Failed to remove {file_path}: {e}")
+    return messages
 
 
-def handle_mamba_feature() -> None:
-    """Handle optional mamba feature - remove files if not enabled."""
+# =============================================================================
+# Main hook logic
+# =============================================================================
+
+
+def main() -> None:
+    root = Path.cwd()
+    logger = PostGenLogger(root)
+
+    # Ensure trailing newlines in generated files
+    messages = ensure_trailing_newlines(root)
+    logger.log_all(messages)
+
+    # Handle optional mamba feature
+    # cookiecutter context is available via Jinja2 templating
     use_mamba = "{{ cookiecutter.use_mamba }}"
     if use_mamba.lower() not in ("y", "yes", "true", "1"):
+        # Remove mamba-related files if mamba is not enabled
         mamba_files = [
             "environment.yml",
             "scripts/mamba-ensure.sh",
         ]
-        remove_files(mamba_files)
+        messages = remove_files(root, mamba_files)
+        logger.log_all(messages)
 
+    # Note: Spack files are always included in the template.
+    # The justfile's install-deps recipe handles both Spack and non-Spack cases
+    # by checking for spack.yaml and spack availability at runtime.
 
-def init_git_repo() -> None:
-    """Initialize a git repository if git is available.
+    # Initialize git repository (skipped in monorepo context)
+    success, message = git_init(root)
+    logger.log(message)
 
-    Skips initialization when running in monorepo context (MONOREPO_BUILDER=1).
-    """
-    # Skip git init when running in monorepo context
-    if is_monorepo_context():
-        print("Skipping git init (monorepo context)")
-        return
+    # Make scripts executable
+    messages = ensure_executable_scripts(root)
+    logger.log_all(messages)
 
-    try:
-        subprocess.run(
-            ["git", "init"],
-            check=True,
-            capture_output=True,
-            text=True,
-        )
-        print("Initialized git repository")
+    # Add next steps
+    logger.add_next_steps([
+        "just setup      # install deps, install pre-commit hooks",
+        "just test       # run tests with coverage",
+        "just serve      # start MCP server (stdio mode)",
+        "just dev        # start in development mode with FastMCP tools",
+        "just serve-http # start on port {{ cookiecutter.mcp_server_port }}",
+        "just validate   # run pre-commit hooks on all files",
+    ])
 
-        # Create initial .gitkeep files for empty directories
-        for empty_dir in [
-            "{{ cookiecutter.package_name }}/resources",
-            "{{ cookiecutter.package_name }}/services",
-            "{{ cookiecutter.package_name }}/models",
-            "tests/e2e",
-        ]:
-            dir_path = Path(empty_dir)
-            if dir_path.exists():
-                gitkeep = dir_path / ".gitkeep"
-                # Check if directory is empty (only has __init__.py or nothing)
-                files = list(dir_path.iterdir())
-                if len(files) <= 1:  # Only __init__.py or empty
-                    gitkeep.touch()
-
-    except FileNotFoundError:
-        print("Git not found, skipping repository initialization")
-    except subprocess.CalledProcessError as e:
-        print(f"Failed to initialize git repository: {e}")
-
-
-def print_next_steps() -> None:
-    """Print next steps for the user."""
-    project_slug = "{{ cookiecutter._project_slug }}"
-
-    print("\n" + "=" * 60)
-    print(f"✓ Project '{project_slug}' created successfully!")
-    print("=" * 60)
-    print("\nNext steps:")
-    print(f"  cd {project_slug}")
-    print("  just setup        # Install dependencies and pre-commit hooks")
-    print("  just test         # Run tests")
-    print("  just serve        # Start MCP server (stdio mode)")
-    print("  just dev          # Start in development mode with FastMCP tools")
-    print("\nFor HTTP mode (shared server):")
-    print("  just serve-http   # Start on port {{ cookiecutter.mcp_server_port }}")
-    print("\nDocumentation:")
-    print("  See README.md for full documentation")
-    print("=" * 60 + "\n")
-
-
-def main() -> int:
-    """Run post-generation tasks."""
-    print("\nRunning post-generation setup...")
-
-    # Cookiecutter runs the hook from within the generated project directory
-    # so we don't need to change directory
-
-    # Handle optional features
-    handle_mamba_feature()
-
-    make_scripts_executable()
-    init_git_repo()
-    print_next_steps()
-
-    return 0
+    # Write log file
+    logger.write()
 
 
 if __name__ == "__main__":
-    sys.exit(main())
+    main()

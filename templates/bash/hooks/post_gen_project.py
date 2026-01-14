@@ -1,24 +1,31 @@
 #!/usr/bin/env python3
+"""Post-generation hook for bash template.
+
+This hook uses patterns from the cookiecutter_hooks library
+(scripts/cookiecutter-hooks/) but is self-contained for portability.
+"""
+
 from __future__ import annotations
 
 import os
-import subprocess
 import stat
+import subprocess
 from pathlib import Path
 from shutil import which
 
 
-def is_monorepo_context() -> bool:
-    """Check if running in monorepo-builder context.
+# =============================================================================
+# Core utilities (from cookiecutter_hooks.core)
+# =============================================================================
 
-    When MONOREPO_BUILDER=1 is set, the template is being generated
-    as a subproject within a monorepo. In this case, git init should
-    be skipped because the monorepo has its own git repository.
-    """
+
+def is_monorepo_context() -> bool:
+    """Check if running in monorepo-builder context."""
     return os.environ.get("MONOREPO_BUILDER") == "1"
 
 
 def run(cmd: list[str]) -> tuple[int, str]:
+    """Run a command and return (returncode, combined output)."""
     try:
         p = subprocess.run(cmd, check=False, capture_output=True, text=True)
         out = (p.stdout or "").strip()
@@ -28,122 +35,199 @@ def run(cmd: list[str]) -> tuple[int, str]:
         return 1, str(e)
 
 
-def ensure_trailing_newlines(root: Path, lines: list[str]) -> None:
-    """Ensure all text files have exactly one trailing newline."""
-    # Files that commonly need trailing newline fixes after Jinja2 processing
-    files_to_check = list(root.rglob("*.sh")) + list(root.rglob("*.bash")) + list(root.rglob("*.bats"))
-    files_to_check += [
-        root / "justfile",
-        root / ".pre-commit-config.yaml",
-        root / ".gitignore",
-        root / "README.md",
-    ]
-    # Also check files in bin/ that may not have extensions
-    bin_dir = root / "bin"
-    if bin_dir.exists():
-        files_to_check += list(bin_dir.iterdir())
+def ensure_trailing_newlines(root: Path, files: list[str] | None = None) -> list[str]:
+    """Ensure specified files have exactly one trailing newline."""
+    messages: list[str] = []
 
-    for f in files_to_check:
-        if f.exists() and f.is_file():
+    if files is None:
+        # For bash projects, check shell scripts and common config files
+        files_to_check: list[Path] = []
+        files_to_check.extend(root.rglob("*.sh"))
+        files_to_check.extend(root.rglob("*.bash"))
+        files_to_check.extend(root.rglob("*.bats"))
+        files_to_check.append(root / "justfile")
+        files_to_check.append(root / ".pre-commit-config.yaml")
+        files_to_check.append(root / ".gitignore")
+        files_to_check.append(root / "README.md")
+
+        # Also check files in bin/ that may not have extensions
+        bin_dir = root / "bin"
+        if bin_dir.exists():
+            files_to_check.extend(bin_dir.iterdir())
+
+        for f in files_to_check:
+            if f.exists() and f.is_file():
+                try:
+                    content = f.read_bytes()
+                    if content and not content.endswith(b"\n"):
+                        f.write_bytes(content + b"\n")
+                        messages.append(f"Added trailing newline: {f.relative_to(root)}")
+                    elif content.endswith(b"\n\n"):
+                        while content.endswith(b"\n\n"):
+                            content = content[:-1]
+                        f.write_bytes(content)
+                        messages.append(f"Removed extra trailing newlines: {f.relative_to(root)}")
+                except Exception:  # noqa: BLE001
+                    pass
+        return messages
+
+    # Handle explicit file list
+    for filename in files:
+        f = root / filename
+        if not f.exists():
+            continue
+
+        content = f.read_bytes()
+        if not content:
+            continue
+
+        if not content.endswith(b"\n"):
+            f.write_bytes(content + b"\n")
+            messages.append(f"Added trailing newline: {f.name}")
+        elif content.endswith(b"\n\n"):
+            while content.endswith(b"\n\n"):
+                content = content[:-1]
+            f.write_bytes(content)
+            messages.append(f"Removed extra trailing newlines: {f.name}")
+
+    return messages
+
+
+# =============================================================================
+# Git utilities (from cookiecutter_hooks.git)
+# =============================================================================
+
+
+def git_init(root: Path) -> tuple[bool, str]:
+    """Initialize a git repository if none exists."""
+    if is_monorepo_context():
+        return True, "git init: SKIPPED (monorepo context)"
+
+    if (root / ".git").exists():
+        return True, "git init: SKIPPED (already exists)"
+
+    code, out = run(["git", "init", "-q"])
+    if code == 0:
+        return True, "git init: OK"
+    return False, f"git init: FAILED: {out}"
+
+
+def ensure_executable_scripts(
+    root: Path,
+    patterns: list[str] | None = None,
+) -> list[str]:
+    """Ensure shell scripts are executable."""
+    messages: list[str] = []
+
+    if patterns is None:
+        patterns = [
+            "bin/*",
+            "lib/*.sh",
+            "lib/*.bash",
+            "scripts/*.sh",
+            "scripts/*.bash",
+            "tests/*.bats",
+            "tests/*.sh",
+            "tests/*.bash",
+        ]
+
+    for pattern in patterns:
+        for p in sorted(root.glob(pattern)):
+            if not p.is_file():
+                continue
             try:
-                content = f.read_bytes()
-                if content and not content.endswith(b"\n"):
-                    f.write_bytes(content + b"\n")
-                    lines.append(f"Added trailing newline: {f.relative_to(root)}")
-                elif content.endswith(b"\n\n"):
-                    # Remove extra trailing newlines
-                    while content.endswith(b"\n\n"):
-                        content = content[:-1]
-                    f.write_bytes(content)
-                    lines.append(f"Removed extra trailing newlines: {f.relative_to(root)}")
-            except Exception:  # noqa: BLE001
-                pass
+                current_mode = p.stat().st_mode
+                new_mode = current_mode | stat.S_IXUSR | stat.S_IXGRP | stat.S_IXOTH
+                if current_mode != new_mode:
+                    p.chmod(new_mode)
+                    messages.append(f"chmod +x {p.relative_to(root)}: OK")
+            except Exception as e:  # noqa: BLE001
+                messages.append(f"chmod +x {p.relative_to(root)}: FAILED: {e}")
+
+    return messages
+
+
+# =============================================================================
+# Logging utilities (from cookiecutter_hooks.logging)
+# =============================================================================
+
+
+class PostGenLogger:
+    """Logger for post-generation hook operations."""
+
+    def __init__(self, root: Path, log_filename: str = ".cookiecutter_postgen.log"):
+        self._root = root
+        self._log_path = root / log_filename
+        self._messages: list[str] = []
+        self._messages.append(f"post-gen at: {root}")
+
+    def log(self, message: str) -> None:
+        self._messages.append(message)
+
+    def log_all(self, messages: list[str]) -> None:
+        self._messages.extend(messages)
+
+    def add_next_steps(self, steps: list[str]) -> None:
+        self._messages.append("Next steps:")
+        for i, step in enumerate(steps, 1):
+            self._messages.append(f"  {i}) {step}")
+
+    def write(self) -> bool:
+        try:
+            self._log_path.write_text("\n".join(self._messages) + "\n", encoding="utf-8")
+            return True
+        except Exception:  # noqa: BLE001
+            return False
+
+
+# =============================================================================
+# Main hook logic
+# =============================================================================
 
 
 def main() -> None:
     root = Path.cwd()
-    log = root / ".cookiecutter_postgen.log"
-    lines: list[str] = []
-    lines.append(f"post-gen at: {root}")
+    logger = PostGenLogger(root)
 
     # Ensure trailing newlines in generated files
-    ensure_trailing_newlines(root, lines)
+    messages = ensure_trailing_newlines(root)
+    logger.log_all(messages)
 
-    # Initialize a git repository if none exists
-    # Skip git init when running in monorepo context (MONOREPO_BUILDER=1)
-    if is_monorepo_context():
-        lines.append("git init: SKIPPED (monorepo context)")
-    elif not (root / ".git").exists():
-        code, out = run(["git", "init", "-q"])
-        if code == 0:
-            lines.append("git init: OK")
-        else:
-            lines.append(f"git init: FAILED: {out}")
+    # Initialize git repository (skipped in monorepo context)
+    success, message = git_init(root)
+    logger.log(message)
 
-    # Try to update prek hooks automatically.
+    # Try to update prek hooks automatically
     ran_update = False
     if which("just") is not None:
         code_sum, out_sum = run(["just", "--summary"])
         names = set(out_sum.split()) if code_sum == 0 else set()
         if "update-prek" in names:
             code_up, out_up = run(["just", "update-prek"])
-            lines.append(f"auto: just update-prek: {'OK' if code_up == 0 else 'FAILED'}")
+            logger.log(f"auto: just update-prek: {'OK' if code_up == 0 else 'FAILED'}")
             if code_up != 0 and out_up:
-                lines.append(out_up)
+                logger.log(out_up)
             ran_update = code_up == 0
     if not ran_update:
         code_pc, out_pc = run(["prek", "auto-update"])
-        lines.append(f"auto: prek auto-update fallback: {'OK' if code_pc == 0 else 'FAILED'}")
+        logger.log(f"auto: prek auto-update fallback: {'OK' if code_pc == 0 else 'FAILED'}")
         if code_pc != 0 and out_pc:
-            lines.append(out_pc)
+            logger.log(out_pc)
 
-    # Ensure shell scripts are executable (shebang checkers expect +x)
-    for script_dir in [root / "bin", root / "lib", root / "scripts", root / "tests"]:
-        if script_dir.exists():
-            # Make .sh files executable
-            for p in sorted(script_dir.rglob("*.sh")):
-                try:
-                    p.chmod(p.stat().st_mode | stat.S_IXUSR | stat.S_IXGRP | stat.S_IXOTH)
-                    lines.append(f"chmod +x {p.relative_to(root)}: OK")
-                except Exception as e:  # noqa: BLE001
-                    lines.append(f"chmod +x {p.relative_to(root)}: FAILED: {e}")
-            # Make .bats files executable
-            for p in sorted(script_dir.rglob("*.bats")):
-                try:
-                    p.chmod(p.stat().st_mode | stat.S_IXUSR | stat.S_IXGRP | stat.S_IXOTH)
-                    lines.append(f"chmod +x {p.relative_to(root)}: OK")
-                except Exception as e:  # noqa: BLE001
-                    lines.append(f"chmod +x {p.relative_to(root)}: FAILED: {e}")
-            # Make .bash files executable
-            for p in sorted(script_dir.rglob("*.bash")):
-                try:
-                    p.chmod(p.stat().st_mode | stat.S_IXUSR | stat.S_IXGRP | stat.S_IXOTH)
-                    lines.append(f"chmod +x {p.relative_to(root)}: OK")
-                except Exception as e:  # noqa: BLE001
-                    lines.append(f"chmod +x {p.relative_to(root)}: FAILED: {e}")
+    # Make scripts executable
+    messages = ensure_executable_scripts(root)
+    logger.log_all(messages)
 
-    # Make all files in bin/ executable (they are CLI entry points)
-    bin_dir = root / "bin"
-    if bin_dir.exists():
-        for p in sorted(bin_dir.iterdir()):
-            if p.is_file():
-                try:
-                    p.chmod(p.stat().st_mode | stat.S_IXUSR | stat.S_IXGRP | stat.S_IXOTH)
-                    lines.append(f"chmod +x {p.relative_to(root)}: OK")
-                except Exception as e:  # noqa: BLE001
-                    lines.append(f"chmod +x {p.relative_to(root)}: FAILED: {e}")
+    # Add next steps
+    logger.add_next_steps([
+        "just setup      # install bats-core, prek hooks",
+        "just test       # run bats tests",
+        "just validate   # run prek hooks on all files",
+        "just lint       # run shellcheck on all scripts",
+    ])
 
-    # Short reminder
-    lines.append("Next steps:")
-    lines.append("  1) just setup      # install bats-core, prek hooks")
-    lines.append("  2) just test       # run bats tests")
-    lines.append("  3) just validate   # run prek hooks on all files")
-    lines.append("  4) just lint       # run shellcheck on all scripts")
-
-    try:
-        log.write_text("\n".join(lines) + "\n", encoding="utf-8")
-    except Exception:
-        pass
+    # Write log file
+    logger.write()
 
 
 if __name__ == "__main__":

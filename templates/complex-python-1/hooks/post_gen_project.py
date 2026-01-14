@@ -1,31 +1,29 @@
 #!/usr/bin/env python3
+"""Post-generation hook for complex-python-1 template.
+
+This hook uses patterns from the cookiecutter_hooks library
+(scripts/cookiecutter-hooks/) but is self-contained for portability.
+"""
+
 from __future__ import annotations
 
 import os
 import subprocess
 from pathlib import Path
 
-# This hook runs in the root of the rendered project
+
+# =============================================================================
+# Core utilities (from cookiecutter_hooks.core)
+# =============================================================================
 
 
 def is_monorepo_context() -> bool:
-    """Check if running in monorepo-builder context.
-
-    When MONOREPO_BUILDER=1 is set, the template is being generated
-    as a subproject within a monorepo. In this case, git init should
-    be skipped because the monorepo has its own git repository.
-    """
+    """Check if running in monorepo-builder context."""
     return os.environ.get("MONOREPO_BUILDER") == "1"
 
 
-LIB = "{{cookiecutter.project_lib_name}}"
-APP = "{{cookiecutter.project_app_name}}"
-
-ROOT = Path.cwd()
-SUBS = [LIB, APP]
-
-
 def run(cmd: list[str]) -> tuple[int, str]:
+    """Run a command and return (returncode, combined output)."""
     try:
         p = subprocess.run(cmd, check=False, capture_output=True, text=True)
         out = (p.stdout or "").strip()
@@ -35,28 +33,93 @@ def run(cmd: list[str]) -> tuple[int, str]:
         return 1, str(e)
 
 
-def ensure_trailing_newlines(root: Path, lines: list[str]) -> None:
-    """Ensure all text files have exactly one trailing newline."""
-    # Files that commonly need trailing newline fixes after Jinja2 processing
-    files_to_check = [
-        root / "justfile",
-        root / "spack.yaml",
-    ]
-    for f in files_to_check:
-        if f.exists():
-            content = f.read_bytes()
-            if content and not content.endswith(b"\n"):
-                f.write_bytes(content + b"\n")
-                lines.append(f"Added trailing newline: {f.name}")
-            elif content.endswith(b"\n\n"):
-                # Remove extra trailing newlines
-                while content.endswith(b"\n\n"):
-                    content = content[:-1]
-                f.write_bytes(content)
-                lines.append(f"Removed extra trailing newlines: {f.name}")
+def ensure_trailing_newlines(root: Path, files: list[str] | None = None) -> list[str]:
+    """Ensure specified files have exactly one trailing newline."""
+    messages: list[str] = []
+
+    if files is None:
+        files = ["justfile", "spack.yaml", ".pre-commit-config.yaml", "pyproject.toml"]
+
+    for filename in files:
+        f = root / filename
+        if not f.exists():
+            continue
+
+        content = f.read_bytes()
+        if not content:
+            continue
+
+        if not content.endswith(b"\n"):
+            f.write_bytes(content + b"\n")
+            messages.append(f"Added trailing newline: {f.name}")
+        elif content.endswith(b"\n\n"):
+            while content.endswith(b"\n\n"):
+                content = content[:-1]
+            f.write_bytes(content)
+            messages.append(f"Removed extra trailing newlines: {f.name}")
+
+    return messages
 
 
-def _safe_symlink_or_copy(link: Path, target_rel: Path, target_abs: Path) -> None:
+# =============================================================================
+# Git utilities (from cookiecutter_hooks.git)
+# =============================================================================
+
+
+def git_init(root: Path) -> tuple[bool, str]:
+    """Initialize a git repository if none exists."""
+    if is_monorepo_context():
+        return True, "git init: SKIPPED (monorepo context)"
+
+    if (root / ".git").exists():
+        return True, "git init: SKIPPED (already exists)"
+
+    code, out = run(["git", "init", "-q"])
+    if code == 0:
+        return True, "git init: OK"
+    return False, f"git init: FAILED: {out}"
+
+
+# =============================================================================
+# Logging utilities (from cookiecutter_hooks.logging)
+# =============================================================================
+
+
+class PostGenLogger:
+    """Logger for post-generation hook operations."""
+
+    def __init__(self, root: Path, log_filename: str = ".cookiecutter_postgen.log"):
+        self._root = root
+        self._log_path = root / log_filename
+        self._messages: list[str] = []
+        self._messages.append(f"post-gen at: {root}")
+
+    def log(self, message: str) -> None:
+        self._messages.append(message)
+
+    def log_all(self, messages: list[str]) -> None:
+        self._messages.extend(messages)
+
+    def add_next_steps(self, steps: list[str]) -> None:
+        self._messages.append("Next steps:")
+        for i, step in enumerate(steps, 1):
+            self._messages.append(f"  {i}) {step}")
+
+    def write(self) -> bool:
+        try:
+            self._log_path.write_text("\n".join(self._messages) + "\n", encoding="utf-8")
+            return True
+        except Exception:  # noqa: BLE001
+            return False
+
+
+# =============================================================================
+# Symlink utilities for monorepo structure
+# =============================================================================
+
+
+def safe_symlink_or_copy(link: Path, target_rel: Path, target_abs: Path) -> str | None:
+    """Create a symlink or copy if symlink fails."""
     try:
         needs_link = True
         if link.exists() or link.is_symlink():
@@ -85,10 +148,12 @@ def _safe_symlink_or_copy(link: Path, target_rel: Path, target_abs: Path) -> Non
         if needs_link:
             try:
                 link.symlink_to(target_rel)
+                return f"Linked: {link.name}"
             except Exception:
                 if target_abs.exists():
                     try:
                         link.write_text(target_abs.read_text())
+                        return f"Copied: {link.name}"
                     except Exception:
                         pass
     except Exception:
@@ -96,77 +161,72 @@ def _safe_symlink_or_copy(link: Path, target_rel: Path, target_abs: Path) -> Non
         if target_abs.exists():
             try:
                 link.write_text(target_abs.read_text())
+                return f"Copied (fallback): {link.name}"
             except Exception:
                 pass
+    return None
+
+
+# =============================================================================
+# Main hook logic
+# =============================================================================
+
+
+# Cookiecutter context - these are replaced by cookiecutter during generation
+LIB = "{{ cookiecutter.project_lib_name }}"
+APP = "{{ cookiecutter.project_app_name }}"
 
 
 def main() -> None:
-    log_path = ROOT / ".cookiecutter_postgen.log"
-    try:
-        msgs: list[str] = []
-        msgs.append("ROOT=" + str(ROOT))
+    root = Path.cwd()
+    logger = PostGenLogger(root)
 
-        # Ensure trailing newlines in generated files
-        ensure_trailing_newlines(ROOT, msgs)
+    # Ensure trailing newlines in generated files
+    messages = ensure_trailing_newlines(root)
+    logger.log_all(messages)
 
-        # Note: Spack files are always included in the template.
-        # The justfile's install-deps recipe handles both Spack and non-Spack cases
-        # by checking for spack.yaml and spack availability at runtime.
+    # Note: Spack files are always included in the template.
+    # The justfile's install-deps recipe handles both Spack and non-Spack cases
+    # by checking for spack.yaml and spack availability at runtime.
 
-        for sub in SUBS:
-            subdir = ROOT / sub
-            subdir.mkdir(parents=True, exist_ok=True)
+    # Set up symlinks for subprojects
+    subs = [LIB, APP]
+    for sub in subs:
+        subdir = root / sub
+        subdir.mkdir(parents=True, exist_ok=True)
 
-            # .env -> ../.env
-            _safe_symlink_or_copy(
-                link=subdir / ".env",
-                target_rel=Path("..") / ".env",
-                target_abs=ROOT / ".env",
-            )
-            msgs.append(f"linked .env for {sub}")
+        # .env -> ../.env
+        msg = safe_symlink_or_copy(
+            link=subdir / ".env",
+            target_rel=Path("..") / ".env",
+            target_abs=root / ".env",
+        )
+        if msg:
+            logger.log(f"{sub}: {msg}")
 
-            # justfile-common-subproject.just -> ../justfile-common-subproject.just
-            _safe_symlink_or_copy(
-                link=subdir / "justfile-common-subproject.just",
-                target_rel=Path("..") / "justfile-common-subproject.just",
-                target_abs=ROOT / "justfile-common-subproject.just",
-            )
-            msgs.append(f"linked justfile-common-subproject.just for {sub}")
+        # justfile-common-subproject.just -> ../justfile-common-subproject.just
+        msg = safe_symlink_or_copy(
+            link=subdir / "justfile-common-subproject.just",
+            target_rel=Path("..") / "justfile-common-subproject.just",
+            target_abs=root / "justfile-common-subproject.just",
+        )
+        if msg:
+            logger.log(f"{sub}: {msg}")
 
-        # Initialize a git repository if none exists
-        # Skip git init in monorepo context - the monorepo has its own git repository
-        if is_monorepo_context():
-            msgs.append("git init: SKIPPED (monorepo context)")
-        elif not (ROOT / ".git").exists():
-            code, out = run(["git", "init", "-q"])
-            if code == 0:
-                msgs.append("git init: OK")
-            else:
-                msgs.append(f"git init: FAILED: {out}")
+    # Initialize git repository (skipped in monorepo context)
+    success, message = git_init(root)
+    logger.log(message)
 
-        # Leave a short reminder for the user
-        msgs.append("Next steps:")
-        msgs.append("  1) just setup      # install deps, install pre-commit hooks")
-        msgs.append("  2) just test       # run tests with coverage")
-        msgs.append("  3) just validate   # run pre-commit hooks on all files")
-        msgs.append("  4) just clean      # remove build artifacts")
+    # Add next steps
+    logger.add_next_steps([
+        "just setup      # install deps, install pre-commit hooks",
+        "just test       # run tests with coverage",
+        "just validate   # run pre-commit hooks on all files",
+        "just clean      # remove build artifacts",
+    ])
 
-        msgs.append("post_gen_project.py: OK")
-    except Exception as e:  # noqa: BLE001
-        try:
-            with log_path.open("a", encoding="utf-8") as fh:
-                fh.write("post_gen error: " + str(e) + "\n")
-        except Exception:
-            pass
-        # Swallow exceptions to avoid Cookiecutter cleanup
-        return
-    else:
-        try:
-            with log_path.open("w", encoding="utf-8") as fh:
-                for m in msgs:
-                    fh.write(m + "\n")
-        except Exception:
-            pass
+    # Write log file
+    logger.write()
 
 
 if __name__ == "__main__":
