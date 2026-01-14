@@ -1,0 +1,8 @@
+---
+# Shell/Bash pre-commit hooks
+# Includes shfmt for formatting (shellcheck is in local-common.yaml as it requires local installation)
+repos:
+  - repo: https://github.com/scop/pre-commit-shfmt
+    rev: v3.12.0-2
+    hooks:
+      - id: shfmt

@@ -14,6 +14,11 @@ from cookiecutter_hooks.justfile_modules import (
     get_modules_for_template,
 )
 from cookiecutter_hooks.logging import PostGenLogger
+from cookiecutter_hooks.precommit import (
+    PrecommitConfigManager,
+    get_fragments_for_template,
+    merge_fragments,
+)
 
 __all__ = [
     "run",
@@ -29,4 +34,7 @@ __all__ = [
     "FeatureManager",
     "JustfileModuleManager",
     "get_modules_for_template",
+    "PrecommitConfigManager",
+    "get_fragments_for_template",
+    "merge_fragments",
 ]

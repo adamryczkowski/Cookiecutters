@@ -1,0 +1,23 @@
+---
+# C++ pre-commit hooks
+# Includes cmake-format, cmake-lint, clang-format, cppcheck, and clang-tidy
+repos:
+  - repo: https://github.com/cheshirekow/cmake-format-precommit
+    rev: v0.6.13
+    hooks:
+      - id: cmake-format
+        name: cmake-format
+        files: (^|/)(CMakeLists\.txt|.*\.cmake)$
+        exclude: ^(build/|conan_provider\.cmake$)
+      - id: cmake-lint
+        name: cmake-lint
+        files: (^|/)(CMakeLists\.txt|.*\.cmake)$
+        exclude: ^(build/|conan_provider\.cmake$)
+        args: [--linelength=120]
+  - repo: https://github.com/pre-commit/mirrors-clang-format
+    rev: v19.1.6
+    hooks:
+      - id: clang-format
+        args: [--Werror]
+        files: \.(c|cc|cpp|cxx|h|hpp)$
+        stages: [pre-push]

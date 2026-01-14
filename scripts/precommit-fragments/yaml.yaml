@@ -1,0 +1,15 @@
+---
+# YAML pre-commit hooks
+# Includes yamlfix for auto-fixing and yamllint for validation
+repos:
+  - repo: https://github.com/lyz-code/yamlfix
+    rev: 1.17.0
+    hooks:
+      - id: yamlfix
+  - repo: https://github.com/adrienverge/yamllint
+    rev: v1.37.1
+    hooks:
+      - id: yamllint
+        args:
+          - -d
+          - '{extends: default, rules: {line-length: {max: 120}, truthy: disable}}'

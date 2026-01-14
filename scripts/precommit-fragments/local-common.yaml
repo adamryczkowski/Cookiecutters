@@ -1,0 +1,18 @@
+---
+# Common local hooks
+# These hooks require local tool installations (shellcheck, just)
+repos:
+  - repo: local
+    hooks:
+      - id: shellcheck
+        name: ShellCheck (local)
+        entry: shellcheck
+        language: system
+        types: [shell]
+      - id: format-justfiles
+        name: Format justfiles
+        entry: bash -c 'just --justfile "$1" --dump > "$1.formatted" && mv "$1.formatted"
+          "$1"' --
+        files: ((^|/)justfile$)|(.*\.justfile$)
+        language: system
+        pass_filenames: true

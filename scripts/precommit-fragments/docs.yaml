@@ -1,0 +1,21 @@
+---
+# Documentation pre-commit hooks
+# Includes markdownlint and codespell for spelling checks
+repos:
+  - repo: https://github.com/igorshubovych/markdownlint-cli
+    rev: v0.47.0
+    hooks:
+      - id: markdownlint
+  - repo: https://github.com/codespell-project/codespell
+    rev: v2.4.1
+    hooks:
+      - id: codespell
+        files: \.(md|rst|adoc|txt)$
+        args: [-L, thirdparty]
+  - repo: https://github.com/crate-ci/typos
+    rev: v1.40.0
+    hooks:
+      - id: typos
+        name: typos
+        files: \.(md|rst|adoc)$
+        args: [--force-exclude]
