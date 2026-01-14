@@ -139,6 +139,25 @@ class PostGenLogger:
 
 
 # =============================================================================
+# Feature management (from cookiecutter_hooks.features)
+# =============================================================================
+
+
+def remove_files(root: Path, files: list[str]) -> list[str]:
+    """Remove specified files from the project."""
+    messages: list[str] = []
+    for file_path in files:
+        full_path = root / file_path
+        if full_path.exists():
+            try:
+                full_path.unlink()
+                messages.append(f"Removed: {file_path}")
+            except Exception as e:  # noqa: BLE001
+                messages.append(f"Failed to remove {file_path}: {e}")
+    return messages
+
+
+# =============================================================================
 # Main hook logic
 # =============================================================================
 
@@ -150,6 +169,18 @@ def main() -> None:
     # Ensure trailing newlines in generated files
     messages = ensure_trailing_newlines(root)
     logger.log_all(messages)
+
+    # Handle optional mamba feature
+    # cookiecutter context is available via Jinja2 templating
+    use_mamba = "{{ cookiecutter.use_mamba }}"
+    if use_mamba.lower() not in ("y", "yes", "true", "1"):
+        # Remove mamba-related files if mamba is not enabled
+        mamba_files = [
+            "environment.yml",
+            "scripts/mamba-ensure.sh",
+        ]
+        messages = remove_files(root, mamba_files)
+        logger.log_all(messages)
 
     # Note: Spack files are always included in the template.
     # The justfile's install-deps recipe handles both Spack and non-Spack cases

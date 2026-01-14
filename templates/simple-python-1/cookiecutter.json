@@ -5,5 +5,6 @@
   "project_description": "A simple Python project generated from cookiecutter",
   "author_name": "Your Name",
   "author_email": "you@example.com",
-  "_python_version": "3.12"
+  "_python_version": "3.12",
+  "use_mamba": ["n", "y"]
 }

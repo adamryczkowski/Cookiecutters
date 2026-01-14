@@ -1,0 +1,9 @@
+# mamba/micromamba environment for {{cookiecutter.project_name}}
+# This file defines system-level dependencies managed by mamba.
+# See: https://mamba.readthedocs.io/en/latest/user_guide/micromamba.html
+name: {{cookiecutter.package_name}}
+channels:
+  - conda-forge
+dependencies:
+  - python={{cookiecutter._python_version}}
+  - pip

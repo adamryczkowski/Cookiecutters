@@ -196,6 +196,7 @@ class TestGetModulesForTemplate:
         assert "prek-hooks" in required
         assert "python-poetry" in required
         assert "spack-env" in optional
+        assert "mamba-env" in optional
 
     def test_cpp_template(self) -> None:
         """Test modules for C++ template."""

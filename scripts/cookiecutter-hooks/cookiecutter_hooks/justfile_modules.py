@@ -31,6 +31,7 @@ class JustfileModuleManager:
         "prek-hooks": "Pre-commit/prek hook management",
         "spack-env": "Spack environment management",
         "mise-env": "mise tool version management",
+        "mamba-env": "mamba/micromamba environment management",
         "python-poetry": "Poetry-based Python project recipes",
         "cpp-cmake": "CMake/Conan C++ project recipes",
         "rust-cargo": "Cargo Rust project recipes",
@@ -220,7 +221,7 @@ def get_modules_for_template(template_type: str) -> tuple[list[str], list[str]]:
     if template_type == "python":
         return (
             base_modules + ["python-poetry"],
-            ["spack-env"],
+            ["spack-env", "mamba-env"],
         )
     elif template_type == "cpp":
         return (

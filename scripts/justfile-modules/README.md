@@ -10,6 +10,7 @@ This directory contains reusable justfile modules that can be imported into gene
 | `prek-hooks.just` | Pre-commit/prek hook management |
 | `spack-env.just` | Spack environment management |
 | `mise-env.just` | mise tool version management |
+| `mamba-env.just` | mamba/micromamba environment management |
 | `python-poetry.just` | Poetry-based Python project recipes |
 | `cpp-cmake.just` | CMake/Conan C++ project recipes |
 | `rust-cargo.just` | Cargo Rust project recipes |

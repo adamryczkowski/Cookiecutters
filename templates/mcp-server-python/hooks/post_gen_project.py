@@ -33,6 +33,29 @@ def make_scripts_executable() -> None:
             print(f"Made {script} executable")
 
 
+def remove_files(files: list[str]) -> None:
+    """Remove specified files from the project."""
+    for file_path in files:
+        full_path = Path(file_path)
+        if full_path.exists():
+            try:
+                full_path.unlink()
+                print(f"Removed: {file_path}")
+            except Exception as e:
+                print(f"Failed to remove {file_path}: {e}")
+
+
+def handle_mamba_feature() -> None:
+    """Handle optional mamba feature - remove files if not enabled."""
+    use_mamba = "{{ cookiecutter.use_mamba }}"
+    if use_mamba.lower() not in ("y", "yes", "true", "1"):
+        mamba_files = [
+            "environment.yml",
+            "scripts/mamba-ensure.sh",
+        ]
+        remove_files(mamba_files)
+
+
 def init_git_repo() -> None:
     """Initialize a git repository if git is available.
 
@@ -99,6 +122,9 @@ def main() -> int:
 
     # Cookiecutter runs the hook from within the generated project directory
     # so we don't need to change directory
+
+    # Handle optional features
+    handle_mamba_feature()
 
     make_scripts_executable()
     init_git_repo()
