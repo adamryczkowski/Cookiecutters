@@ -1,7 +1,10 @@
 """Version discovery service - main orchestrator."""
 
+from __future__ import annotations
+
 import asyncio
 from pathlib import Path
+from typing import TYPE_CHECKING
 
 from spack_version_discovery.models import (
     DiscoveryReport,
@@ -14,6 +17,9 @@ from spack_version_discovery.models import (
 from spack_version_discovery.parser import MetafileParser
 from spack_version_discovery.selector import VersionSelector
 from spack_version_discovery.sources.base import VersionSourceBase
+
+if TYPE_CHECKING:
+    from spack_version_discovery.sorter import SortingConfig
 from spack_version_discovery.sources.mamba import MambaRemoteSource, MambaSource
 from spack_version_discovery.sources.mise import MiseRemoteSource, MiseSource
 from spack_version_discovery.sources.pyenv import PyenvRemoteSource, PyenvSource
@@ -150,17 +156,35 @@ class VersionDiscoveryService:
         self,
         versions: list[VersionInfo],
         requirement: ToolRequirement,
+        sorting_config: SortingConfig | None = None,
     ) -> VersionInfo | None:
         """Select the best version from discovered versions.
 
         Args:
             versions: List of discovered versions
             requirement: The tool requirement with constraints
+            sorting_config: Optional sorting configuration for new sorting logic
 
         Returns:
             The selected version, or None if no match
         """
+        if sorting_config is not None:
+            return self.selector.select_with_config(
+                versions, requirement, sorting_config
+            )
         return self.selector.select(versions, requirement)
+
+    def get_sorted_versions(
+        self,
+        versions: list[VersionInfo],
+        requirement: ToolRequirement,
+        sorting_config: SortingConfig | None = None,
+    ) -> list[VersionInfo]:
+        """Get all versions filtered and sorted according to configuration.
+
+        Useful for interactive selection where user chooses from a list.
+        """
+        return self.selector.get_sorted_versions(versions, requirement, sorting_config)
 
     async def discover_and_select(
         self,

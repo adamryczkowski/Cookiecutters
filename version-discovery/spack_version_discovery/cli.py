@@ -12,6 +12,7 @@ from rich.table import Table
 from spack_version_discovery import __version__
 from spack_version_discovery.models import ToolRequirement, VersionInfo, VersionSource
 from spack_version_discovery.service import VersionDiscoveryService
+from spack_version_discovery.sorter import SortingConfig
 
 
 def normalize_version_string(version_str: str) -> str:
@@ -357,23 +358,53 @@ def select(
             help="Allow selecting versions that need installation.",
         ),
     ] = True,
+    blacklist: Annotated[
+        list[str],
+        typer.Option(
+            "--blacklist",
+            "-b",
+            help="Exclude package manager source (repeatable).",
+        ),
+    ] = [],
+    prefer: Annotated[
+        list[str],
+        typer.Option(
+            "--prefer",
+            "-p",
+            help="Prefer package manager source (repeatable, order matters).",
+        ),
+    ] = [],
+    all_versions: Annotated[
+        bool,
+        typer.Option(
+            "--all-versions",
+            help="Show all minor versions (disable major version filtering).",
+        ),
+    ] = False,
 ) -> None:
     """Interactively select a tool version.
 
     Outputs the selected version in format: path:source:version
     This can be parsed by shell scripts. All interactive output goes to stderr
     so that stdout can be piped/captured.
+
+    Use --blacklist to exclude sources (e.g., --blacklist spack_repository).
+    Use --prefer to prioritize sources (e.g., --prefer mise --prefer pyenv).
     """
     import sys
 
     service = VersionDiscoveryService()
     requirement = ToolRequirement(name=tool, version_constraint=constraint)
 
+    # Build sorting configuration from CLI options
+    sorting_config = SortingConfig(
+        blacklist=set(blacklist),
+        preferred_sources=list(prefer),
+        only_major_versions=not all_versions,
+    )
+
     with stderr_console.status(f"[bold green]Discovering {tool} versions..."):
         versions = asyncio.run(service.discover_versions(requirement))
-
-    if constraint:
-        versions = service.selector.filter_by_constraint(versions, constraint)
 
     if not versions:
         stderr_console.print(
@@ -381,11 +412,12 @@ def select(
         )
         raise typer.Exit(1)
 
-    # Filter to only show latest patch version for each (major, minor) from spack_repository
-    versions = filter_latest_patch_versions(versions)
+    # Use new sorting logic with configuration
+    versions = service.get_sorted_versions(versions, requirement, sorting_config)
 
-    # Sort: installed first, then by priority, then by version descending
-    versions = sorted(versions, key=version_sort_key, reverse=True)
+    if not versions:
+        stderr_console.print(f"[red]No {tool} versions found after filtering[/red]")
+        raise typer.Exit(1)
 
     # Filter to only installed versions if not allowing install
     if not allow_install:

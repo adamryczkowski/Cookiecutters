@@ -1,6 +1,6 @@
 """Spack Version Discovery - A tool for discovering Spack-managed tool versions."""
 
-__version__ = "0.1.0"
+__version__ = "0.5.0"
 
 from spack_version_discovery.models import (
     ToolRequirement,

@@ -1,9 +1,14 @@
 """Version selector for choosing the best version from discovered options."""
 
+from __future__ import annotations
+
 import re
-from typing import Callable
+from typing import TYPE_CHECKING, Callable
 
 from spack_version_discovery.models import ToolRequirement, VersionInfo, VersionSource
+
+if TYPE_CHECKING:
+    from spack_version_discovery.sorter import SortingConfig
 
 
 class VersionConstraintError(Exception):
@@ -53,6 +58,57 @@ class VersionSelector:
                 return installed[0]
 
         return sorted_versions[0]
+
+    def select_with_config(
+        self,
+        versions: list[VersionInfo],
+        requirement: ToolRequirement,
+        sorting_config: SortingConfig | None = None,
+    ) -> VersionInfo | None:
+        """Select the best version using the new sorting configuration.
+
+        This method applies the new sorting logic with user preferences,
+        blacklists, and major version filtering.
+        """
+        if not versions:
+            return None
+
+        # Filter versions by constraint first
+        matching = self.filter_by_constraint(versions, requirement.version_constraint)
+        if not matching:
+            return None
+
+        # Apply new sorting logic
+        from spack_version_discovery.sorter import SortingConfig, VersionSorter
+
+        sorter = VersionSorter(sorting_config or SortingConfig())
+        sorted_versions = sorter.filter_and_sort(matching, requirement)
+
+        return sorted_versions[0] if sorted_versions else None
+
+    def get_sorted_versions(
+        self,
+        versions: list[VersionInfo],
+        requirement: ToolRequirement,
+        sorting_config: SortingConfig | None = None,
+    ) -> list[VersionInfo]:
+        """Get all versions filtered and sorted according to configuration.
+
+        Useful for interactive selection where user chooses from a list.
+        """
+        if not versions:
+            return []
+
+        # Filter versions by constraint first
+        matching = self.filter_by_constraint(versions, requirement.version_constraint)
+        if not matching:
+            return []
+
+        # Apply new sorting logic
+        from spack_version_discovery.sorter import SortingConfig, VersionSorter
+
+        sorter = VersionSorter(sorting_config or SortingConfig())
+        return sorter.filter_and_sort(matching, requirement)
 
     def filter_by_constraint(
         self,
