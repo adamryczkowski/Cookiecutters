@@ -101,7 +101,7 @@ install-deps: install-poetry
 
 # Install frontend dependencies
 install-frontend:
-    cd frontend && npm ci
+    cd frontend && npm install
 
 # Install Playwright browsers
 install-playwright: install-deps
@@ -179,6 +179,49 @@ test:
 
 # Run all tests including frontend
 test-all: test test-frontend
+
+# =============================================================================
+# E2E Testing (Playwright)
+# =============================================================================
+
+# Run E2E tests with Playwright
+test-e2e: build-frontend install-playwright
+    poetry run pytest e2e_playwright/ -v
+
+# Run E2E tests in headed mode (visible browser)
+test-e2e-headed: build-frontend install-playwright
+    poetry run pytest e2e_playwright/ -v --headed
+
+# Run E2E tests with debug output
+test-e2e-debug: build-frontend install-playwright
+    PWDEBUG=1 poetry run pytest e2e_playwright/ -v --headed
+
+{% if cookiecutter.include_visual_tests == 'y' %}
+# =============================================================================
+# Visual Regression Testing
+# =============================================================================
+
+# Run visual regression tests
+test-visual: build-frontend install-playwright
+    poetry run pytest visual_tests/ -v
+
+# Update visual test baselines
+update-visual-baselines: build-frontend install-playwright
+    poetry run pytest visual_tests/ -v --update-baselines
+
+{% endif %}
+{% if cookiecutter.include_animation_tests == 'y' %}
+# =============================================================================
+# Animation Testing
+# =============================================================================
+
+# Run animation tests
+test-animation: build-frontend install-playwright
+    poetry run pytest animation_tests/ -v
+
+{% endif %}
+# Run full test suite (unit + frontend + e2e)
+test-full: test test-frontend test-e2e{% if cookiecutter.include_visual_tests == 'y' %} test-visual{% endif %}{% if cookiecutter.include_animation_tests == 'y' %} test-animation{% endif %}
 
 # =============================================================================
 # Code Quality

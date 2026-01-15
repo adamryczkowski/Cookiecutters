@@ -1,10 +1,15 @@
-"""Unit tests for the CounterButton component."""
+"""Unit tests for the CounterButton component.
+
+These tests run with a mocked Streamlit runtime (see conftest.py).
+For integration tests that run with the real Streamlit runtime,
+see the e2e_playwright/ directory.
+"""
 
 from __future__ import annotations
 
 import inspect
 from typing import get_type_hints
-from unittest.mock import MagicMock, patch
+from unittest.mock import MagicMock
 
 import pytest
 
@@ -88,6 +93,8 @@ def test_color_variants_are_valid(color: str) -> None:
     # The color parameter should accept the given values
     # This is a static check - actual validation happens at runtime
     assert sig.parameters["color"].annotation is not None
+    # Ensure the parametrized color is a valid string
+    assert isinstance(color, str)
 
 
 @pytest.mark.parametrize(
@@ -101,17 +108,18 @@ def test_size_variants_are_valid(size: str) -> None:
     sig = inspect.signature(counter_button)
     # The size parameter should accept the given values
     assert sig.parameters["size"].annotation is not None
+    # Ensure the parametrized size is a valid string
+    assert isinstance(size, str)
 
 
-def test_frontend_build_dir_path() -> None:
-    """Test that the frontend build directory path is correctly configured."""
-    from pathlib import Path
-
+def test_component_is_registered() -> None:
+    """Test that the component is registered at module load time."""
     from {{ cookiecutter.package_name }} import component
 
-    # The frontend directory should be relative to the component module
-    expected_parent = Path(component.__file__).parent
-    assert component._FRONTEND_BUILD_DIR == expected_parent / "frontend"
+    # The component should be registered (mocked in conftest.py)
+    assert hasattr(component, "_component")
+    # The component callable should exist
+    assert component._component is not None
 
 
 def test_on_num_clicks_change_callback() -> None:
@@ -123,27 +131,20 @@ def test_on_num_clicks_change_callback() -> None:
     assert result is None
 
 
-class TestCounterButtonWithMockedStreamlit:
-    """Tests that mock the Streamlit runtime."""
+def test_component_registration(mock_component: MagicMock) -> None:
+    """Test that the component is registered with Streamlit."""
+    # The component should have been registered during import
+    mock_component.assert_called_once()
 
-    @pytest.fixture
-    def mock_streamlit(self) -> MagicMock:
-        """Create a mock Streamlit module."""
-        mock_st = MagicMock()
-        mock_component_result = MagicMock()
-        mock_component_result.get.return_value = 5
-        mock_st.components.v2.component.return_value.return_value = mock_component_result
-        return mock_st
+    # Check the registration arguments
+    call_args = mock_component.call_args
+    assert call_args is not None
 
-    def test_counter_button_calls_component(self, mock_streamlit: MagicMock) -> None:
-        """Test that counter_button calls the underlying component."""
-        with patch.dict("sys.modules", {"streamlit": mock_streamlit}):
-            # Need to reimport to use the mocked streamlit
-            import importlib
+    # Check that the component name is correct
+    args, kwargs = call_args
+    assert len(args) >= 1
+    assert "{{ cookiecutter.package_name }}" in args[0]
 
-            from {{ cookiecutter.package_name }} import component
-
-            importlib.reload(component)
-
-            # The component should be registered
-            mock_streamlit.components.v2.component.assert_called_once()
+    # Check that js and html are provided
+    assert "js" in kwargs or len(args) >= 2
+    assert "html" in kwargs or len(args) >= 3

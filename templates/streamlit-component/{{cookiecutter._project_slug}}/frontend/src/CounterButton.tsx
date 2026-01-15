@@ -1,3 +1,4 @@
+{% raw %}
 import { useCallback, useState } from "react";
 import type { CounterButtonProps } from "./types";
 import { StyledButton, CountBadge } from "./styled-components";
@@ -42,3 +43,4 @@ export function CounterButton({
 }
 
 export default CounterButton;
+{% endraw %}

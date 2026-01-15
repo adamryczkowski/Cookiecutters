@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-from pathlib import Path
 from typing import TYPE_CHECKING, Any, Literal
 
 import streamlit as st
@@ -10,14 +9,12 @@ import streamlit as st
 if TYPE_CHECKING:
     from collections.abc import Mapping
 
-# Path to the built frontend assets
-_FRONTEND_BUILD_DIR = Path(__file__).parent / "frontend"
-
 # Register the component once at module load
 # The js parameter uses a glob pattern to match the hashed output file
+# The asset_dir is configured in this package's pyproject.toml
 _component = st.components.v2.component(  # type: ignore[attr-defined]
     "{{ cookiecutter.package_name }}.counter-button",
-    js=str(_FRONTEND_BUILD_DIR / "index-*.js"),
+    js="index-*.js",
     html='<div class="react-root"></div>',
 )
 

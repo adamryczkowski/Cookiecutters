@@ -29,6 +29,16 @@ Repository = "https://github.com/{{ cookiecutter.github_username }}/{{ cookiecut
 
 [tool.poetry]
 packages = [{ include = "{{ cookiecutter.package_name }}" }]
+include = [
+    { path = "{{ cookiecutter.package_name }}/frontend/**/*", format = ["sdist", "wheel"] },
+]
+
+# Streamlit V2 component configuration
+# This registers the component with Streamlit's component discovery system
+# The asset_dir is relative to the package root (where __init__.py is located)
+[[tool.streamlit.component.components]]
+name = "{{ cookiecutter.package_name }}.counter-button"
+asset_dir = "frontend"
 
 [tool.poetry.group.dev.dependencies]
 prek = "^0.2.27"
@@ -44,13 +54,22 @@ coverage = "^7.6.0"
 playwright = "^1.49.0"
 pytest-playwright = "^0.6.0"
 pillow = "^11.0.0"
+requests = "^2.32.0"
+types-requests = "^2.32.0"
+types-pillow = "^10.2.0"
 
 [tool.pyright]
 pythonVersion = "3.12"
 venvPath = "."
 venv = ".venv"
 typeCheckingMode = "strict"
-include = ["{{ cookiecutter.package_name }}", "tests", "e2e_playwright"]
+include = [
+    "{{ cookiecutter.package_name }}",
+    "tests",
+    "e2e_playwright",
+    "visual_tests",
+    "animation_tests",
+]
 exclude = ["**/node_modules", "**/__pycache__", ".venv"]
 
 [tool.pytest.ini_options]
