@@ -1,0 +1,24 @@
+# Project configuration for environment managers
+# This file is sourced by the justfile to configure the build environment
+
+# Environment manager flags
+# Set to "true" to enable, "false" to disable
+{% if cookiecutter._use_spack == 'y' %}
+USE_SPACK="true"
+{% else %}
+USE_SPACK="false"
+{% endif %}
+{% if cookiecutter._use_mamba == 'y' %}
+USE_MAMBA="true"
+{% else %}
+USE_MAMBA="false"
+{% endif %}
+{% if cookiecutter._use_mise == 'y' %}
+USE_MISE="true"
+{% else %}
+USE_MISE="false"
+{% endif %}
+
+# Python path (set automatically by environment setup scripts)
+# Leave empty to use system Python or Poetry's default
+PYTHON_PATH=""

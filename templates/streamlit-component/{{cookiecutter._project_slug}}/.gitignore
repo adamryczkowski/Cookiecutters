@@ -62,7 +62,6 @@ pip-delete-this-directory.txt
 # Environment
 .env
 .envrc
-.project-config
 
 # Spack
 .spack-env/

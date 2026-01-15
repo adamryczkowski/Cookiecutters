@@ -47,6 +47,7 @@ def ensure_trailing_newlines(root: Path, files: list[str] | None = None) -> list
             "pyproject.toml",
             "mise.toml",
             "environment.yml",
+            ".project-config",
         ]
 
     for filename in files:

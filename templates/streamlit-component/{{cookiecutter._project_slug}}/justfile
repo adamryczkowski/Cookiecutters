@@ -56,13 +56,26 @@ install-deps: install-poetry
 
     # Load project configuration if present
     PYTHON_PATH=""
-    USE_SPACK=""
-    USE_MAMBA=""
+    USE_SPACK="false"
+    USE_MAMBA="false"
+    USE_MISE="false"
     if [ -f ".project-config" ]; then
       source ./.project-config
     fi
 
-    # Handle mamba environment
+    # Handle mise for Node.js (if enabled)
+    if [ "$USE_MISE" = "true" ] && [ -f "mise.toml" ]; then
+      echo "==> Setting up mise environment..."
+      if [ -f "./scripts/mise-ensure.sh" ]; then
+        bash ./scripts/mise-ensure.sh
+      fi
+      # Activate mise for this shell session
+      if command -v mise >/dev/null 2>&1; then
+        eval "$(mise activate bash)"
+      fi
+    fi
+
+    # Handle mamba environment (for Python)
     if [ "$USE_MAMBA" = "true" ] && [ -f "environment.yml" ]; then
       echo "==> Setting up mamba environment..."
       bash ./scripts/mamba-ensure.sh
@@ -73,13 +86,12 @@ install-deps: install-poetry
         PYTHON_PATH=".mamba-env/bin/python3"
         echo "Using mamba Python: $PYTHON_PATH"
       fi
-    # Handle Spack environment
-    elif [ -f "spack.yaml" ]; then
-      if [ "$USE_SPACK" = "true" ] || command -v spack >/dev/null 2>&1; then
-        bash ./scripts/spack-ensure.sh
-        if [ -f ".spack-activate.sh" ]; then
-          source ./.spack-activate.sh
-        fi
+    # Handle Spack environment (for Python and optionally Node.js)
+    elif [ "$USE_SPACK" = "true" ] && [ -f "spack.yaml" ]; then
+      echo "==> Setting up Spack environment..."
+      bash ./scripts/spack-ensure.sh
+      if [ -f ".spack-activate.sh" ]; then
+        source ./.spack-activate.sh
       fi
     fi
 
@@ -101,6 +113,22 @@ install-deps: install-poetry
 
 # Install frontend dependencies
 install-frontend:
+    #!/usr/bin/env bash
+    set -euo pipefail
+
+    # Load project configuration if present
+    USE_MISE="false"
+    if [ -f ".project-config" ]; then
+      source ./.project-config
+    fi
+
+    # Activate mise for Node.js if enabled
+    if [ "$USE_MISE" = "true" ] && [ -f "mise.toml" ]; then
+      if command -v mise >/dev/null 2>&1; then
+        eval "$(mise activate bash)"
+      fi
+    fi
+
     cd frontend && npm install
 
 # Install Playwright browsers
