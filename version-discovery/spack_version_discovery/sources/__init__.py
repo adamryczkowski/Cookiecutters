@@ -8,6 +8,7 @@ from spack_version_discovery.sources.spack_buildcache import SpackBuildcacheSour
 from spack_version_discovery.sources.spack_installed import SpackInstalledSource
 from spack_version_discovery.sources.spack_repository import SpackRepositorySource
 from spack_version_discovery.sources.system_path import SystemPathSource
+from spack_version_discovery.sources.vcpkg import VcpkgRemoteSource, VcpkgSource
 
 __all__ = [
     "VersionSourceBase",
@@ -21,6 +22,9 @@ __all__ = [
     # Mamba sources
     "MambaSource",
     "MambaRemoteSource",
+    # Vcpkg sources
+    "VcpkgSource",
+    "VcpkgRemoteSource",
     # Spack sources
     "SpackInstalledSource",
     "SpackBuildcacheSource",

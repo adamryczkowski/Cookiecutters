@@ -142,12 +142,18 @@ class TestVersionSorterSourceTier:
         assert tier == 1
 
     def test_system_path_tier_when_not_use_system(self):
+        """System path always gets tier 1, regardless of use_system flag.
+
+        The use_system flag affects whether system versions are *eligible*
+        for selection, not their sorting tier. System PATH versions always
+        get tier 1 because they represent the most immediately available option.
+        """
         sorter = VersionSorter(SortingConfig())
         requirement = ToolRequirement(name="python", use_system=False)
         version = make_version("3.12.0", VersionSource.SYSTEM_PATH, is_installed=True)
         tier = sorter._get_source_tier(version, requirement)
-        # Should be tier 3 (other installed) not tier 1
-        assert tier == 3
+        # System path always gets tier 1, regardless of use_system
+        assert tier == 1
 
     def test_preferred_source_tier(self):
         sorter = VersionSorter(SortingConfig(preferred_sources=["mise"]))

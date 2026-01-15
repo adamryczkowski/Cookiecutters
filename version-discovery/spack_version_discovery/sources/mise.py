@@ -262,7 +262,8 @@ class MiseRemoteSource(VersionSourceBase):
     async def discover(self, requirement: ToolRequirement) -> list[VersionInfo]:
         """Discover versions available for download from mise.
 
-        Uses `mise ls-remote <tool> --json` to list available versions.
+        Uses `mise ls-remote <tool>` to list available versions.
+        The output is plain text, one version per line.
 
         Args:
             requirement: The tool requirement
@@ -279,12 +280,12 @@ class MiseRemoteSource(VersionSourceBase):
         versions: list[VersionInfo] = []
 
         try:
-            # Run mise ls-remote <tool> --json to get available versions
+            # Run mise ls-remote <tool> to get available versions
+            # Output is plain text, one version per line
             process = await asyncio.create_subprocess_exec(
                 mise_path,
                 "ls-remote",
                 mise_tool_name,
-                "--json",
                 stdout=asyncio.subprocess.PIPE,
                 stderr=asyncio.subprocess.PIPE,
                 env={**os.environ, "LC_ALL": "C"},
@@ -297,25 +298,14 @@ class MiseRemoteSource(VersionSourceBase):
             if process.returncode != 0:
                 return []
 
-            # Parse JSON output
-            # Format: [{"version": "3.12.0", "created_at": "..."}, ...]
-            data = json.loads(stdout.decode("utf-8", errors="replace"))
-
-            if not isinstance(data, list):
-                return []
-
-            for entry in data:
-                if isinstance(entry, dict):
-                    version_str = entry.get("version")
-                elif isinstance(entry, str):
-                    version_str = entry
-                else:
-                    continue
-
+            # Parse plain text output - one version per line
+            output = stdout.decode("utf-8", errors="replace")
+            for line in output.splitlines():
+                version_str = line.strip()
                 if not version_str:
                     continue
 
-                # Skip non-standard versions (e.g., pypy, anaconda)
+                # Skip non-standard versions (e.g., pypy, anaconda, -dev versions)
                 # Only include versions that look like semantic versions
                 if not self._is_standard_version(version_str):
                     continue
@@ -330,7 +320,7 @@ class MiseRemoteSource(VersionSourceBase):
                     )
                 )
 
-        except (asyncio.TimeoutError, OSError, json.JSONDecodeError, ValueError):
+        except (asyncio.TimeoutError, OSError, ValueError):
             pass
 
         return versions

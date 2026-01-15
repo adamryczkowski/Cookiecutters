@@ -62,7 +62,7 @@ ensure-tools: ensure-spack
     # This avoids the slow poetry install no-op on every invocation
     if [ -d "version-discovery" ]; then
       if (cd version-discovery && poetry run spack-version-discovery --help >/dev/null 2>&1); then
-        echo "spack-version-discovery is already installed."
+        echo "✓ spack-version-discovery is already installed."
       else
         echo "Installing spack-version-discovery..."
         (cd version-discovery && poetry install --quiet)
@@ -74,6 +74,66 @@ ensure-tools: ensure-spack
         fi
       fi
     fi
+
+    # Detect and report available package managers for version discovery
+    # This helps users understand which sources will be available
+    echo ""
+    echo "=== Package Manager Detection ==="
+    # spack
+    SPACK_DIR="${HOME}/.local/share/spack"
+    if [ -d "$SPACK_DIR" ] && [ -x "$SPACK_DIR/bin/spack" ]; then
+      spack_version=$("$SPACK_DIR/bin/spack" --version 2>/dev/null || echo "unknown")
+      echo "✓ spack: $spack_version"
+    else
+      echo "✗ spack: not found (will be installed during setup)"
+    fi
+    # mise
+    if command -v mise >/dev/null 2>&1; then
+      mise_version=$(mise --version 2>/dev/null | head -1 || echo "unknown")
+      echo "✓ mise: $mise_version"
+    else
+      echo "✗ mise: not found"
+    fi
+    # pyenv
+    if command -v pyenv >/dev/null 2>&1; then
+      pyenv_version=$(pyenv --version 2>/dev/null | cut -d' ' -f2 || echo "unknown")
+      echo "✓ pyenv: $pyenv_version"
+    else
+      echo "✗ pyenv: not found"
+    fi
+    # micromamba/mamba/conda
+    # Note: micromamba --version outputs just the version number (e.g., "2.5.0")
+    if command -v micromamba >/dev/null 2>&1; then
+      micromamba_version=$(micromamba --version 2>/dev/null | head -1 || echo "unknown")
+      echo "✓ micromamba: $micromamba_version"
+    elif command -v mamba >/dev/null 2>&1; then
+      mamba_version=$(mamba --version 2>/dev/null | head -1 || echo "unknown")
+      echo "✓ mamba: $mamba_version"
+    elif command -v conda >/dev/null 2>&1; then
+      conda_version=$(conda --version 2>/dev/null | cut -d' ' -f2 || echo "unknown")
+      echo "✓ conda: $conda_version"
+    elif [ -x "${HOME}/.local/bin/micromamba" ]; then
+      micromamba_version=$("${HOME}/.local/bin/micromamba" --version 2>/dev/null | head -1 || echo "unknown")
+      echo "✓ micromamba: $micromamba_version (at ~/.local/bin/micromamba)"
+    elif [ -x "${HOME}/.local/share/mamba/bin/micromamba" ]; then
+      micromamba_version=$("${HOME}/.local/share/mamba/bin/micromamba" --version 2>/dev/null | head -1 || echo "unknown")
+      echo "✓ micromamba: $micromamba_version (at ~/.local/share/mamba)"
+    else
+      echo "✗ mamba/micromamba/conda: not found"
+    fi
+    # vcpkg
+    # Note: vcpkg version outputs date-based versions like "2025-12-16-44bb3ce..."
+    # We extract the date part (YYYY-MM-DD) as the version
+    if command -v vcpkg >/dev/null 2>&1; then
+      vcpkg_version=$(vcpkg version 2>/dev/null | grep -oE '[0-9]{4}-[0-9]{2}-[0-9]{2}' | head -1 || echo "unknown")
+      echo "✓ vcpkg: $vcpkg_version"
+    elif [ -x "${HOME}/.local/share/vcpkg/vcpkg" ]; then
+      vcpkg_version=$("${HOME}/.local/share/vcpkg/vcpkg" version 2>/dev/null | grep -oE '[0-9]{4}-[0-9]{2}-[0-9]{2}' | head -1 || echo "unknown")
+      echo "✓ vcpkg: $vcpkg_version (at ~/.local/share/vcpkg)"
+    else
+      echo "✗ vcpkg: not found"
+    fi
+    echo ""
 
     # Ensure shellcheck is available for pre-commit hooks
     ./scripts/ensure-shellcheck.sh
@@ -104,7 +164,6 @@ ensure-spack:
 
     if [ -d "$SPACK_DIR" ] && [ -x "$SPACK_DIR/bin/spack" ]; then
       echo "Spack is already installed at $SPACK_DIR"
-      "$SPACK_DIR/bin/spack" --version
     else
       echo "Installing Spack to $SPACK_DIR..."
       mkdir -p "$(dirname "$SPACK_DIR")"
@@ -665,6 +724,60 @@ apply-the-template template_name project_path:
         echo "The project will use this Python for the virtualenv."
         echo ""
       fi
+    elif [[ "$tmpl" == *"mcp-server-python"* ]]; then
+      echo ""
+      echo "=== Python Environment Selection ==="
+      echo ""
+
+      # Use the version discovery CLI to select Python interactively
+      # The CLI outputs the result to stdout in format: path:source:version
+      # We use a temp file to capture the result while keeping the terminal interactive
+      python_result_file=$(mktemp)
+      trap "rm -f '$python_result_file'" EXIT
+
+      # Run the select command interactively (stdin/stderr connected to terminal)
+      # and capture only the final line (the result) to the temp file
+      (cd version-discovery && poetry run spack-version-discovery select python -c ">=3.12") | tail -1 > "$python_result_file"
+
+      python_result=$(cat "$python_result_file")
+      rm -f "$python_result_file"
+
+      if [[ -z "$python_result" ]] || [[ "$python_result" == *"Cancelled"* ]]; then
+        echo "Python selection cancelled." >&2
+        exit 6
+      fi
+
+      # Parse the result (format: path:source:version)
+      python_path="${python_result%%:*}"
+      rest="${python_result#*:}"
+      python_source="${rest%%:*}"
+      python_version="${rest##*:}"
+
+      # Determine use_spack based on source
+      if [[ "$python_source" == "spack_installed" ]] || [[ "$python_source" == "spack-install" ]]; then
+        use_spack="true"
+        if [[ "$python_source" == "spack-install" ]]; then
+          echo ""
+          echo "You selected to install Python $python_version via Spack. The generated project will"
+          echo "automatically install Python via Spack when you run 'just setup'."
+          echo ""
+          # For spack-install, python_path will be set by spack-ensure.sh later
+          python_path=""
+        else
+          echo ""
+          echo "Selected Python: $python_version from Spack"
+          echo "Path: $python_path"
+          echo "The project will use this Spack Python for the virtualenv."
+          echo ""
+        fi
+      else
+        use_spack="false"
+        echo ""
+        echo "Selected Python: $python_version (${python_source})"
+        echo "Path: $python_path"
+        echo "The project will use this Python for the virtualenv."
+        echo ""
+      fi
     elif [[ "$tmpl" == *"complex-python-1"* ]]; then
       echo ""
       echo "=== Python Environment Selection ==="
@@ -1031,9 +1144,21 @@ apply-the-template template_name project_path:
     if [[ "$tmpl" == *"simple-python-1"* ]]; then
       extra_args+=("_project_slug=$target_basename")
       extra_args+=("_python_version=$python_version")
+      # Set _use_mamba based on selected source
+      if [[ "$python_source" == *"mamba"* ]]; then
+        extra_args+=("_use_mamba=y")
+      fi
     fi
     if [[ "$tmpl" == *"complex-python-1"* ]]; then
       extra_args+=("_python_version=$python_version")
+    fi
+    if [[ "$tmpl" == *"mcp-server-python"* ]]; then
+      extra_args+=("_project_slug=$target_basename")
+      extra_args+=("_python_version=$python_version")
+      # Set _use_mamba based on selected source
+      if [[ "$python_source" == *"mamba"* ]]; then
+        extra_args+=("_use_mamba=y")
+      fi
     fi
     if [[ "$tmpl" == *"nanobind-cpp23-poetry"* ]]; then
       extra_args+=("_python_version=$python_version")
@@ -1089,7 +1214,12 @@ apply-the-template template_name project_path:
     # This contains settings that shouldn't be in cookiecutter prompts (paths, use_spack, etc.)
     # Note: simple-cpp23 no longer needs .project-config - version variables are baked into
     # template files via cookiecutter private variables, and Spack is always required.
-    if [[ "$tmpl" == *"simple-python-1"* ]] || [[ "$tmpl" == *"nanobind-cpp23-poetry"* ]] || [[ "$tmpl" == *"complex-python-1"* ]]; then
+    if [[ "$tmpl" == *"simple-python-1"* ]] || [[ "$tmpl" == *"nanobind-cpp23-poetry"* ]] || [[ "$tmpl" == *"complex-python-1"* ]] || [[ "$tmpl" == *"mcp-server-python"* ]]; then
+      # Determine if mamba should be used based on selected source
+      use_mamba="false"
+      if [[ "${python_source:-}" == *"mamba"* ]]; then
+        use_mamba="true"
+      fi
       {
         echo "# Machine-specific project configuration"
         echo "# Generated by apply-the-template - add to .gitignore"
@@ -1100,6 +1230,7 @@ apply-the-template template_name project_path:
           echo "PYTHON_PATH=\"\""
         fi
         echo "USE_SPACK=\"${use_spack:-false}\""
+        echo "USE_MAMBA=\"${use_mamba}\""
       } > "$gen_dir/.project-config"
     fi
     if [[ "$tmpl" == *"slidev-presentation"* ]]; then

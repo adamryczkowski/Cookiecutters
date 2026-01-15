@@ -126,15 +126,17 @@ function ensure_project_env() {
 	mamba_cmd=$(find_mamba)
 
 	# Create or update the environment
+	# Note: Use "./$ENV_DIR" to ensure micromamba treats it as a relative path
+	# Without the "./" prefix, micromamba interprets it as an environment name
 	if [[ -d "$ENV_DIR" ]]; then
 		log_info "Updating mamba environment..."
-		if ! $mamba_cmd update -p "$ENV_DIR" -f "$env_file" -y; then
+		if ! $mamba_cmd update -p "./$ENV_DIR" -f "$env_file" -y; then
 			log_error "Failed to update mamba environment"
 			return 1
 		fi
 	else
 		log_info "Creating mamba environment..."
-		if ! $mamba_cmd create -p "$ENV_DIR" -f "$env_file" -y; then
+		if ! $mamba_cmd create -p "./$ENV_DIR" -f "$env_file" -y; then
 			log_error "Failed to create mamba environment"
 			return 1
 		fi

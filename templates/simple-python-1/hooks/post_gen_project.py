@@ -172,7 +172,7 @@ def main() -> None:
 
     # Handle optional mamba feature
     # cookiecutter context is available via Jinja2 templating
-    use_mamba = "{{ cookiecutter.use_mamba }}"
+    use_mamba = "{{ cookiecutter._use_mamba }}"
     if use_mamba.lower() not in ("y", "yes", "true", "1"):
         # Remove mamba-related files if mamba is not enabled
         mamba_files = [

@@ -27,6 +27,7 @@ _DOWNLOAD_SOURCES = frozenset(
         VersionSource.MISE_REMOTE,
         VersionSource.PYENV_REMOTE,
         VersionSource.MAMBA_REMOTE,
+        VersionSource.VCPKG_REMOTE,
         VersionSource.SPACK_BUILDCACHE,
     }
 )
@@ -109,19 +110,23 @@ class VersionSorter:
     def _get_source_tier(
         self,
         version: VersionInfo,
-        requirement: ToolRequirement,
+        requirement: ToolRequirement,  # noqa: ARG002 - kept for API compatibility
     ) -> int:
         """Get source preference tier (1-4).
 
-        1 = system-provided (if use_system=True)
-        2 = preferred source
-        3 = other installed
-        4 = not installed
+        1 = system-provided (always first, regardless of use_system flag)
+        2 = preferred source (from USER_PREFERENCE list)
+        3 = other installed source
+        4 = not installed source
+
+        Note: The use_system flag affects whether system versions are *eligible*
+        for selection, not their sorting tier. System PATH versions always get
+        tier 1 because they represent the most immediately available option.
         """
         source_name = version.source.value
 
-        # Tier 1: System-provided (if use_system=True)
-        if requirement.use_system and version.source == VersionSource.SYSTEM_PATH:
+        # Tier 1: System-provided (always first, regardless of use_system)
+        if version.source == VersionSource.SYSTEM_PATH:
             return 1
 
         # Tier 2: Preferred source

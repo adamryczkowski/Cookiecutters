@@ -23,6 +23,9 @@ class VersionSource(str, Enum):
     # Pyenv sources
     PYENV = "pyenv"  # Installed via pyenv
     PYENV_REMOTE = "pyenv_remote"  # Available for download via pyenv
+    # Vcpkg sources (C/C++ build tools)
+    VCPKG = "vcpkg"  # Installed via vcpkg
+    VCPKG_REMOTE = "vcpkg_remote"  # Available for download via vcpkg
 
 
 class VersionInfo(BaseModel):

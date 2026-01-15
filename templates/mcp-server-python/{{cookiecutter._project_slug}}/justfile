@@ -54,17 +54,33 @@ install-deps: install-poetry
     set -euo pipefail
     # Disable keyring to avoid hangs on systems with misconfigured keyring
     export POETRY_KEYRING_ENABLED=false
-    # Load project configuration if present
+    # Load project configuration if present (contains PYTHON_PATH, USE_SPACK, USE_MAMBA)
     PYTHON_PATH=""
     USE_SPACK=""
+    USE_MAMBA=""
     if [ -f ".project-config" ]; then
+      # shellcheck disable=SC1091
       source ./.project-config
     fi
+    # If USE_MAMBA is set and environment.yml exists, ensure mamba env and use its Python
+    if [ "$USE_MAMBA" = "true" ] && [ -f "environment.yml" ]; then
+      echo "==> Setting up mamba environment..."
+      bash ./scripts/mamba-ensure.sh
+      if [ -f ".mamba-activate.sh" ]; then
+        # shellcheck disable=SC1091
+        source ./.mamba-activate.sh
+      fi
+      # Use the mamba-installed Python for Poetry
+      if [ -x ".mamba-env/bin/python3" ]; then
+        PYTHON_PATH=".mamba-env/bin/python3"
+        echo "Using mamba Python: $PYTHON_PATH"
+      fi
     # Spack integration (optional)
-    if [ -f "spack.yaml" ]; then
+    elif [ -f "spack.yaml" ]; then
       if [ "$USE_SPACK" = "true" ] || command -v spack >/dev/null 2>&1; then
         bash ./scripts/spack-ensure.sh
         if [ -f ".spack-activate.sh" ]; then
+          # shellcheck disable=SC1091
           source ./.spack-activate.sh
         fi
       fi
@@ -75,6 +91,7 @@ install-deps: install-poetry
       unset VIRTUAL_ENV
     fi
     # Configure Poetry Python
+    # Priority: PYTHON_PATH from config/mamba > Spack view Python > auto-detect
     if [ -n "$PYTHON_PATH" ] && [ -x "$PYTHON_PATH" ]; then
       echo "Configuring Poetry to use specified Python: $PYTHON_PATH"
       poetry env use "$PYTHON_PATH"
