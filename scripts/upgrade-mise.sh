@@ -3,6 +3,9 @@
 #
 # Sources used:
 # - https://mise.jdx.dev/installing-mise.html
+#
+# Note: We use the install script instead of `mise self-update` because
+# self-update can have version detection issues in some environments.
 
 set -euo pipefail
 
@@ -17,10 +20,16 @@ elif [ ! -x "$MISE_BIN" ]; then
 	exit 1
 fi
 
+echo "Current mise version:"
+"$MISE_BIN" --version
+
+echo ""
 echo "Upgrading mise..."
 
-# mise has a built-in self-update command
-"$MISE_BIN" self-update
+# Re-run the install script to get the latest version
+# This is more reliable than self-update which can have version detection issues
+export MISE_INSTALL_PATH="$MISE_BIN"
+curl -fsSL https://mise.run | sh
 
 echo ""
 echo "mise upgraded successfully!"

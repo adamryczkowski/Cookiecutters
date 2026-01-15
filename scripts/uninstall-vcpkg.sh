@@ -31,8 +31,8 @@ echo "This will remove vcpkg and its installation directory."
 echo ""
 echo "The following will be deleted:"
 echo "  - $VCPKG_DIR (vcpkg installation)"
-if [ -f "$BASHRC_D/vcpkg.bash" ]; then
-	echo "  - $BASHRC_D/vcpkg.bash (bash integration)"
+if [ -f "$BASHRC_D/vcpkg.sh" ]; then
+	echo "  - $BASHRC_D/vcpkg.sh (bash integration)"
 fi
 echo ""
 echo "NOTE: This will also remove all packages installed via vcpkg!"
@@ -51,9 +51,9 @@ rm -rf "$VCPKG_DIR"
 echo "  Removed $VCPKG_DIR"
 
 # Remove bash integration file
-if [ -f "$BASHRC_D/vcpkg.bash" ]; then
-	rm -f "$BASHRC_D/vcpkg.bash"
-	echo "  Removed $BASHRC_D/vcpkg.bash"
+if [ -f "$BASHRC_D/vcpkg.sh" ]; then
+	rm -f "$BASHRC_D/vcpkg.sh"
+	echo "  Removed $BASHRC_D/vcpkg.sh"
 fi
 
 echo ""

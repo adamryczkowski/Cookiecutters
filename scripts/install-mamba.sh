@@ -35,7 +35,8 @@ curl -fsSL -o "$INSTALLER_FILE" "$INSTALLER_URL"
 
 # Run the installer in batch mode with custom prefix
 echo "Running installer..."
-bash "$INSTALLER_FILE" -b -p "$MAMBA_DIR"
+chmod +x "$INSTALLER_FILE"
+"$INSTALLER_FILE" -b -p "$MAMBA_DIR"
 
 # Create marker file to indicate this was installed via justfile
 touch "$MARKER_FILE"

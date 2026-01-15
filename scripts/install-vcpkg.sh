@@ -50,7 +50,7 @@ echo "vcpkg installed successfully!"
 
 # Create bash integration file
 mkdir -p "$BASHRC_D"
-cat >"$BASHRC_D/vcpkg.bash" <<'EOF'
+cat >"$BASHRC_D/vcpkg.sh" <<'EOF'
 # vcpkg C/C++ package manager integration
 # Installed via: just install-vcpkg
 export VCPKG_ROOT="${VCPKG_ROOT:-$HOME/.local/share/vcpkg}"
@@ -60,7 +60,7 @@ fi
 EOF
 
 echo ""
-echo "Bash integration file created at: $BASHRC_D/vcpkg.bash"
+echo "Bash integration file created at: $BASHRC_D/vcpkg.sh"
 echo ""
 if [ ! -f "$HOME/.bashrc" ] || ! grep -q 'bashrc\.d' "$HOME/.bashrc" 2>/dev/null; then
 	echo "NOTE: To enable vcpkg in your shell, add the following to your ~/.bashrc:"

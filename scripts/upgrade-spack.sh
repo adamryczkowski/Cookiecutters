@@ -28,9 +28,15 @@ if ! git diff --quiet; then
 	fi
 fi
 
-# Fetch and reset to the latest changes (force sync with upstream)
-git fetch --depth=2 origin develop
-git reset --hard origin/develop
+# For shallow clones, we need to unshallow first or use pull
+# Check if this is a shallow clone
+if [ -f .git/shallow ]; then
+	echo "Detected shallow clone. Fetching more history..."
+	git fetch --unshallow origin develop || git fetch --depth=100 origin develop
+fi
+
+# Pull the latest changes
+git pull origin develop
 
 echo ""
 echo "Spack upgraded successfully!"
