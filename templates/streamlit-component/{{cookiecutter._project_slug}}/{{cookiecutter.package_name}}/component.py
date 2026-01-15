@@ -3,9 +3,12 @@
 from __future__ import annotations
 
 from pathlib import Path
-from typing import Literal
+from typing import TYPE_CHECKING, Any, Literal
 
 import streamlit as st
+
+if TYPE_CHECKING:
+    from collections.abc import Mapping
 
 # Path to the built frontend assets
 _FRONTEND_BUILD_DIR = Path(__file__).parent / "frontend"
@@ -19,9 +22,12 @@ _component = st.components.v2.component(  # type: ignore[attr-defined]
 )
 
 
-def _on_num_clicks_change(value: int) -> int:
-    """Callback for when num_clicks changes in the frontend."""
-    return value
+def _on_num_clicks_change() -> None:
+    """Callback for when num_clicks changes in the frontend.
+
+    V2 API: This callback is invoked when the frontend updates the state.
+    The actual value is accessed from the component result, not passed here.
+    """
 
 
 def counter_button(
@@ -57,31 +63,21 @@ def counter_button(
     int
         The current click count.
     """
-    # Get current count from session state or use initial value
-    state_key = f"counter_button_{key or 'default'}"
-    if state_key not in st.session_state:
-        st.session_state[state_key] = initial_value
-
-    current_count: int = st.session_state[state_key]
-
-    # Mount the component
-    result = _component(  # pyright: ignore[reportUnknownVariableType]
+    # Mount the component - V2 API returns a dict-like object
+    result: Mapping[str, Any] = _component(  # type: ignore[assignment]
         key=key,
         data={
             "label": label,
-            "count": current_count,
+            "count": initial_value,
             "color": color,
             "size": size,
             "disabled": disabled,
         },
-        default={"num_clicks": current_count},
+        default={"num_clicks": initial_value},
         on_num_clicks_change=_on_num_clicks_change,
     )
 
-    # Update session state if the count changed
-    new_count: int | None = result.num_clicks  # type: ignore[union-attr]
-    if new_count is not None and new_count != current_count:
-        st.session_state[state_key] = new_count
-        return int(new_count)  # pyright: ignore[reportUnknownArgumentType]
-
-    return current_count
+    # Access the click count from the result
+    # The result is a dict-like object with the state fields
+    num_clicks = result.get("num_clicks", initial_value)
+    return int(num_clicks) if num_clicks is not None else initial_value
