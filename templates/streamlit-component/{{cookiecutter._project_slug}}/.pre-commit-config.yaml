@@ -1,0 +1,145 @@
+---
+fail_fast: false
+repos:
+  # =============================================================================
+  # General Hooks
+  # =============================================================================
+  - repo: https://github.com/pre-commit/pre-commit-hooks
+    rev: v6.0.0
+    hooks:
+      - id: end-of-file-fixer
+        exclude: ^spack\.lock$
+      - id: trailing-whitespace
+      - id: check-added-large-files
+      - id: check-merge-conflict
+      - id: check-case-conflict
+      - id: check-json
+      - id: check-toml
+      - id: check-yaml
+      - id: mixed-line-ending
+      - id: debug-statements
+
+  # =============================================================================
+  # Secrets
+  # =============================================================================
+  - repo: https://github.com/sirwart/ripsecrets
+    rev: v0.1.11
+    hooks:
+      - id: ripsecrets
+
+  # =============================================================================
+  # Python
+  # =============================================================================
+  - repo: https://github.com/astral-sh/ruff-pre-commit
+    rev: v0.14.10
+    hooks:
+      - id: ruff
+        name: ruff lint
+        args: [--fix]
+      - id: ruff-format
+        name: ruff-format
+  - repo: https://github.com/python-poetry/poetry
+    rev: 2.1.3
+    hooks:
+      - id: poetry-check
+        name: poetry check
+  - repo: https://github.com/RobertCraigie/pyright-python
+    rev: v1.1.405
+    hooks:
+      - id: pyright
+        name: pyright
+
+  # =============================================================================
+  # Shell/Bash
+  # =============================================================================
+  - repo: https://github.com/scop/pre-commit-shfmt
+    rev: v3.12.0-2
+    hooks:
+      - id: shfmt
+
+  # =============================================================================
+  # Markdown
+  # =============================================================================
+  - repo: https://github.com/igorshubovych/markdownlint-cli
+    rev: v0.47.0
+    hooks:
+      - id: markdownlint
+
+  # =============================================================================
+  # TOML
+  # =============================================================================
+  - repo: https://github.com/ComPWA/taplo-pre-commit
+    rev: v0.9.3
+    hooks:
+      - id: taplo-format
+      - id: taplo-lint
+
+  # =============================================================================
+  # YAML
+  # =============================================================================
+  - repo: https://github.com/lyz-code/yamlfix
+    rev: 1.17.0
+    hooks:
+      - id: yamlfix
+  - repo: https://github.com/adrienverge/yamllint
+    rev: v1.37.1
+    hooks:
+      - id: yamllint
+        args:
+          - -d
+          - '{extends: default, rules: {line-length: {max: 120}, truthy: disable}}'
+
+  # =============================================================================
+  # Spelling
+  # =============================================================================
+  - repo: https://github.com/codespell-project/codespell
+    rev: v2.4.1
+    hooks:
+      - id: codespell
+        files: \.(md|rst|adoc|txt)$
+        args: [-L, thirdparty]
+
+  # =============================================================================
+  # Local Hooks
+  # =============================================================================
+  - repo: local
+    hooks:
+      # ShellCheck (local installation, no Docker)
+      - id: shellcheck
+        name: ShellCheck (local)
+        entry: shellcheck
+        language: system
+        types: [shell]
+
+      # Justfile formatting
+      - id: format-justfiles
+        name: Format justfiles
+        entry: bash -c 'just --justfile "$1" --dump > "$1.formatted" && mv "$1.formatted"
+          "$1"' --
+        files: ((^|/)justfile$)|(.*\.justfile$)
+        language: system
+        pass_filenames: true
+
+      # INI syntax check
+      - id: check-ini
+        name: Check INI syntax
+        entry: python -c "import configparser, sys; [configparser.ConfigParser().read(f)
+          for f in sys.argv[1:]]"
+        language: python
+        types: [ini]
+
+      # Tests
+      - id: pytest
+        name: pytest with coverage
+        entry: bash -c 'poetry run coverage run --source {{cookiecutter.package_name}}
+          -m pytest -W error::RuntimeWarning && poetry run coverage report -m'
+        language: system
+        pass_filenames: false
+        always_run: true
+      - id: valgrind-pytests
+        name: valgrind memcheck for pytest (manual)
+        entry: bash scripts/valgrind-pytests.sh
+        language: system
+        pass_filenames: false
+        stages: [manual]
+        always_run: true

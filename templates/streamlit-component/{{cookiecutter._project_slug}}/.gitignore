@@ -1,0 +1,104 @@
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.Python
+build/
+develop-eggs/
+dist/
+downloads/
+eggs/
+.eggs/
+lib/
+lib64/
+parts/
+sdist/
+var/
+wheels/
+*.egg-info/
+.installed.cfg
+*.egg
+
+# Virtual environments
+.venv/
+venv/
+ENV/
+env/
+
+# IDE
+.idea/
+.vscode/
+*.swp
+*.swo
+*~
+
+# Testing
+.pytest_cache/
+.coverage
+.coverage.*
+htmlcov/
+.tox/
+.nox/
+
+# Type checking
+.mypy_cache/
+.pyright/
+
+# Linting
+.ruff_cache/
+
+# Build artifacts
+*.manifest
+*.spec
+
+# Installer logs
+pip-log.txt
+pip-delete-this-directory.txt
+
+# Jupyter
+.ipynb_checkpoints/
+
+# Environment
+.env
+.envrc
+.project-config
+
+# Spack
+.spack-env/
+.spack-activate.sh
+
+# mamba
+.mamba-env/
+.mamba-activate.sh
+
+# Node.js (if using frontend build tools)
+node_modules/
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+
+# Frontend build
+frontend/dist/
+frontend/coverage/
+
+# Playwright
+playwright-report/
+test-results/
+
+# Visual testing
+visual_tests/screenshots/
+!visual_tests/screenshots/.gitkeep
+
+# Animation testing
+animation_tests/frames/
+animation_tests/reports/
+!animation_tests/frames/.gitkeep
+!animation_tests/reports/.gitkeep
+
+# Cookiecutter
+.cookiecutter_postgen.log
+
+# OS
+.DS_Store
+Thumbs.db

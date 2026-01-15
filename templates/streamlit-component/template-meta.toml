@@ -1,0 +1,39 @@
+# template-meta.toml - Metadata for monorepo compatibility
+# See: docs/monorepo-v2-implementation-plan.md Section 1.3
+
+[template]
+# Whether this template is itself a monorepo template (should be excluded from add-project)
+# Used during: Template selection in add-project to filter out monorepo templates
+is_monorepo_template = false
+
+# How to add inter-project path dependencies
+# Used during: Adding dependencies between subprojects after generation
+# Values: "poetry" | "cmake" | "npm" | "cargo" | "none"
+# If "none", the template doesn't support inter-project dependencies
+dependency_format = "poetry"
+
+[environment]
+# List of environment management tools this template uses
+# Values: "spack" | "mise" | "mamba" | "none"
+tools = ["spack", "mise"]
+
+# Spack-specific configuration
+[environment.spack]
+# Categories of packages this template needs from Spack
+categories = ["python", "nodejs"]
+
+# mise-specific configuration
+[environment.mise]
+# Categories of tools managed by mise
+categories = ["node"]
+
+# Tool version constraints for version discovery
+# These constraints limit which versions can be auto-selected for testing
+[tools.python]
+# Limit to stable Python versions that Poetry can work with
+# Python 3.14 is still in development and may not be compatible
+version_constraint = ">=3.11,<3.14"
+
+[tools.node]
+# Node.js version constraint for mise
+version_constraint = ">=20"

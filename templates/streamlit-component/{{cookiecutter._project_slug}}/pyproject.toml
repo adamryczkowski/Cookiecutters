@@ -1,0 +1,72 @@
+[build-system]
+requires = ["poetry-core>=2.0.0"]
+build-backend = "poetry.core.masonry.api"
+
+[project]
+name = "{{ cookiecutter.package_name }}"
+version = "0.1.0"
+description = "{{ cookiecutter.project_description }}"
+readme = "README.md"
+requires-python = ">={{ cookiecutter._python_version }}"
+authors = [{ name = "{{ cookiecutter.author_name }}", email = "{{ cookiecutter.author_email }}" }]
+keywords = ["streamlit", "component", "custom-component"]
+classifiers = [
+    "Development Status :: 3 - Alpha",
+    "Intended Audience :: Developers",
+    "License :: OSI Approved :: MIT License",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
+    "Topic :: Software Development :: Libraries :: Python Modules",
+]
+dependencies = [
+    "streamlit>=1.53.0",
+]
+
+[project.urls]
+Homepage = "https://github.com/{{ cookiecutter.github_username }}/{{ cookiecutter._project_slug }}"
+Repository = "https://github.com/{{ cookiecutter.github_username }}/{{ cookiecutter._project_slug }}"
+
+[tool.poetry]
+packages = [{ include = "{{ cookiecutter.package_name }}" }]
+
+[tool.poetry.group.dev.dependencies]
+prek = "^0.2.27"
+pyright = "^1.1.405"
+ruff = "^0.8.0"
+
+[tool.poetry.group.test.dependencies]
+pytest = "^8.3.0"
+pytest-cov = "^6.0.0"
+coverage = "^7.6.0"
+
+[tool.poetry.group.e2e.dependencies]
+playwright = "^1.49.0"
+pytest-playwright = "^0.6.0"
+pillow = "^11.0.0"
+
+[tool.pyright]
+pythonVersion = "3.12"
+venvPath = "."
+venv = ".venv"
+typeCheckingMode = "strict"
+include = ["{{ cookiecutter.package_name }}", "tests", "e2e_playwright"]
+exclude = ["**/node_modules", "**/__pycache__", ".venv"]
+
+[tool.pytest.ini_options]
+python_files = ["test_*.py", "*_test.py"]
+testpaths = ["tests"]
+addopts = "-v"
+
+[tool.coverage.run]
+source = ["{{ cookiecutter.package_name }}"]
+branch = true
+
+[tool.coverage.report]
+show_missing = true
+skip_empty = true
+fail_under = 0
+
+[tool.ruff]
+line-length = 100
+target-version = "py312"

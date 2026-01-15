@@ -1,0 +1,7 @@
+spack:
+  specs:
+    - python@{{ cookiecutter._python_version }}
+  view: true
+  concretizer:
+    unify: true
+    reuse: true

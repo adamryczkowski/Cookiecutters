@@ -1,0 +1,8 @@
+name: {{ cookiecutter._project_slug }}
+channels:
+  - conda-forge
+dependencies:
+  - python={{ cookiecutter._python_version }}
+  - pip
+  - pip:
+      - poetry

@@ -1,0 +1,16 @@
+{
+  "_project_slug": "my-streamlit-component",
+  "project_name": "{{ cookiecutter._project_slug }}",
+  "package_name": "{{ cookiecutter._project_slug | replace('-', '_') }}",
+  "project_description": "A custom Streamlit component",
+  "author_name": "Your Name",
+  "author_email": "your.email@example.com",
+  "github_username": "yourusername",
+  "_python_version": "3.12",
+  "_node_version": "22",
+  "_use_spack": "n",
+  "_use_mamba": "n",
+  "_use_mise": "y",
+  "include_visual_tests": ["y", "n"],
+  "include_animation_tests": ["y", "n"]
+}

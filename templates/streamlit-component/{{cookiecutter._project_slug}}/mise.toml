@@ -1,0 +1,5 @@
+[tools]
+node = "{{ cookiecutter._node_version }}"
+
+[env]
+NODE_ENV = "development"
