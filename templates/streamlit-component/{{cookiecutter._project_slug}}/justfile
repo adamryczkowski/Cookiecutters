@@ -99,6 +99,14 @@ install-deps: install-poetry
 
     poetry install --with dev,test,e2e
 
+# Install frontend dependencies
+install-frontend:
+    cd frontend && npm ci
+
+# Install Playwright browsers
+install-playwright: install-deps
+    poetry run playwright install chromium
+
 # Install prek hooks into .git/hooks
 install-hooks: install-deps
     #!/usr/bin/env bash
@@ -109,20 +117,54 @@ install-hooks: install-deps
     poetry run prek install --install-hooks
 
 # Full development setup
-setup: install-deps install-hooks
+setup: install-deps install-frontend install-hooks build-frontend
     @echo "Setup complete."
+
+# =============================================================================
+# Frontend Development
+# =============================================================================
+
+# Start frontend development server (watch mode)
+dev-frontend:
+    cd frontend && npm run dev
+
+# Build frontend for production
+build-frontend:
+    cd frontend && npm run build
+
+# Run frontend unit tests
+test-frontend:
+    cd frontend && npm run test:run
+
+# Run frontend tests with coverage
+test-frontend-coverage:
+    cd frontend && npm run test:coverage
+
+# Lint frontend code
+lint-frontend:
+    cd frontend && npm run lint
+
+# Format frontend code
+format-frontend:
+    cd frontend && npm run format
+
+# Type check frontend
+typecheck-frontend:
+    cd frontend && npm run typecheck
 
 # =============================================================================
 # Development
 # =============================================================================
 
 # Start the example Streamlit app
-dev-app:
+dev-app: build-frontend
     poetry run streamlit run example_app/app.py
 
 # Show development instructions
 dev:
-    @echo "Run: just dev-app  # Start Streamlit app"
+    @echo "Run in separate terminals:"
+    @echo "  just dev-frontend  # Start Vite dev server (watch mode)"
+    @echo "  just dev-app       # Start Streamlit app"
 
 # =============================================================================
 # Testing
@@ -135,8 +177,8 @@ test:
     poetry run coverage run -m pytest tests/ -q
     poetry run coverage report -m
 
-# Run all tests including integration
-test-all: test
+# Run all tests including frontend
+test-all: test test-frontend
 
 # =============================================================================
 # Code Quality
@@ -196,7 +238,7 @@ package:
     poetry build -f wheel
 
 # Build everything
-build: package
+build: build-frontend package
 
 # =============================================================================
 # Cleanup
@@ -207,7 +249,8 @@ clean:
     #!/usr/bin/env bash
     set -euo pipefail
     rm -rf build/ dist/ .pytest_cache/ .coverage* htmlcov/ .ruff_cache/ .mypy_cache/
-    rm -rf {{ cookiecutter.package_name }}/frontend/
+    rm -rf frontend/node_modules/ frontend/coverage/
+    rm -f {{ cookiecutter.package_name }}/frontend/*.js {{ cookiecutter.package_name }}/frontend/*.js.map
     find . -name "__pycache__" -type d -prune -exec rm -rf {} +
     find . -name "*.egg-info" -type d -prune -exec rm -rf {} +
 

@@ -2,158 +2,26 @@
 
 from __future__ import annotations
 
-from typing import TYPE_CHECKING, Literal
+from pathlib import Path
+from typing import Literal
 
 import streamlit as st
 
-if TYPE_CHECKING:
-    from collections.abc import Callable
-
-# CSS for the CounterButton component
-_CSS = """
-.counter-button {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    gap: 8px;
-    padding: 8px 16px;
-    border: none;
-    border-radius: 4px;
-    font-family: inherit;
-    font-weight: 500;
-    cursor: pointer;
-    transition: transform 0.1s ease, filter 0.2s ease;
-    user-select: none;
-}
-
-.counter-button:hover:not(:disabled) {
-    filter: brightness(1.1);
-}
-
-.counter-button:active:not(:disabled) {
-    transform: scale(0.95);
-}
-
-.counter-button:disabled {
-    opacity: 0.5;
-    cursor: not-allowed;
-}
-
-/* Color variants */
-.counter-button--primary {
-    background-color: var(--st-primary-color, #ff4b4b);
-    color: white;
-}
-
-.counter-button--secondary {
-    background-color: var(--st-secondary-background-color, #f0f2f6);
-    color: var(--st-text-color, #262730);
-}
-
-.counter-button--success {
-    background-color: #28a745;
-    color: white;
-}
-
-.counter-button--danger {
-    background-color: #dc3545;
-    color: white;
-}
-
-/* Size variants */
-.counter-button--small {
-    padding: 4px 8px;
-    font-size: 12px;
-}
-
-.counter-button--medium {
-    padding: 8px 16px;
-    font-size: 14px;
-}
-
-.counter-button--large {
-    padding: 12px 24px;
-    font-size: 16px;
-}
-
-.counter-badge {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    min-width: 20px;
-    height: 20px;
-    padding: 0 6px;
-    border-radius: 10px;
-    background-color: rgba(255, 255, 255, 0.2);
-    font-size: 12px;
-    font-weight: 600;
-}
-
-/* Respect reduced motion preference */
-@media (prefers-reduced-motion: reduce) {
-    .counter-button {
-        transition: none;
-    }
-    .counter-button:active:not(:disabled) {
-        transform: none;
-    }
-}
-"""
-
-# JavaScript for the CounterButton component
-_JS = """
-export default function(component) {
-    const { data, setTriggerValue, parentElement } = component;
-
-    // Extract props from data
-    const label = data.label || "Click";
-    const count = data.count || 0;
-    const color = data.color || "primary";
-    const size = data.size || "medium";
-    const disabled = data.disabled || false;
-
-    // Create button element
-    const button = document.createElement("button");
-    button.className = `counter-button counter-button--${color} counter-button--${size}`;
-    button.disabled = disabled;
-    button.setAttribute("aria-label", `${label}, clicked ${count} times`);
-
-    // Create label span
-    const labelSpan = document.createElement("span");
-    labelSpan.textContent = label;
-    button.appendChild(labelSpan);
-
-    // Create count badge
-    const badge = document.createElement("span");
-    badge.className = "counter-badge";
-    badge.textContent = count.toString();
-    button.appendChild(badge);
-
-    // Add click handler
-    button.onclick = () => {
-        if (!disabled) {
-            setTriggerValue("clicked", count + 1);
-        }
-    };
-
-    // Clear and append to parent
-    parentElement.innerHTML = "";
-    parentElement.appendChild(button);
-}
-"""
-
-# HTML template for the component
-_HTML = '<div class="counter-button-container"></div>'
-
+# Path to the built frontend assets
+_FRONTEND_BUILD_DIR = Path(__file__).parent / "frontend"
 
 # Register the component once at module load
-# Note: st.components.v2 is not fully typed in Streamlit yet
+# The js parameter uses a glob pattern to match the hashed output file
 _component = st.components.v2.component(  # type: ignore[attr-defined]
-    "counter-button",
-    html=_HTML,
-    css=_CSS,
-    js=_JS,
+    "{{ cookiecutter.package_name }}.counter-button",
+    js=str(_FRONTEND_BUILD_DIR / "index-*.js"),
+    html='<div class="react-root"></div>',
 )
+
+
+def _on_num_clicks_change(value: int) -> int:
+    """Callback for when num_clicks changes in the frontend."""
+    return value
 
 
 def counter_button(
@@ -194,14 +62,9 @@ def counter_button(
     if state_key not in st.session_state:
         st.session_state[state_key] = initial_value
 
-    current_count = st.session_state[state_key]
+    current_count: int = st.session_state[state_key]
 
-    # Callback to update count when button is clicked
-    def on_click(new_count: int) -> int:
-        st.session_state[state_key] = new_count
-        return new_count
-
-    # Mount the component (st.components.v2 is not fully typed)
+    # Mount the component
     result = _component(  # pyright: ignore[reportUnknownVariableType]
         key=key,
         data={
@@ -211,14 +74,14 @@ def counter_button(
             "size": size,
             "disabled": disabled,
         },
-        default={"clicked": current_count},
-        on_clicked_change=on_click,
+        default={"num_clicks": current_count},
+        on_num_clicks_change=_on_num_clicks_change,
     )
 
-    # Return the current count (st.components.v2 result is not fully typed)
-    clicked: int | None = result.clicked  # type: ignore[union-attr]
-    return (
-        int(clicked)  # pyright: ignore[reportUnknownArgumentType]
-        if clicked is not None
-        else current_count
-    )
+    # Update session state if the count changed
+    new_count: int | None = result.num_clicks  # type: ignore[union-attr]
+    if new_count is not None and new_count != current_count:
+        st.session_state[state_key] = new_count
+        return int(new_count)  # pyright: ignore[reportUnknownArgumentType]
+
+    return current_count

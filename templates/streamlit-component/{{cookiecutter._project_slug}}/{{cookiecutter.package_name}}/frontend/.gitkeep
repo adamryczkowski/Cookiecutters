@@ -1,3 +1,2 @@
-# This directory will contain built frontend assets.
-# The V2 component API uses inline HTML/CSS/JS, so this directory
-# is primarily for any additional static assets if needed.
+# This directory contains the built frontend assets.
+# Run `npm run build` in the frontend/ directory to generate them.
