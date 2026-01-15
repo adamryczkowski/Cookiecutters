@@ -257,6 +257,24 @@ my-monorepo/
 | `just <subproject>::setup` | Setup specific subproject |
 | `just <subproject>::test` | Test specific subproject |
 
+## Documentation
+
+Detailed documentation is available in the [`docs/`](docs/) directory:
+
+| Document | Description |
+|----------|-------------|
+| [Hook Library Guide](docs/hook-library.md) | Developer guide for the shared cookiecutter hook library |
+| [Environment Managers](docs/environment-managers.md) | Guide for Spack, mise, and mamba environment management |
+| [Optional Features](docs/optional-features.md) | User guide for optional feature configuration |
+
+### Internal Documentation
+
+Additional planning and research documents:
+
+- [Template Cleaning Plan](docs/30-cleaning-research-plan.md) — Architecture refactoring plan
+- [Monorepo Builder Plan](docs/monorepo-builder-plan.md) — Monorepo feature design
+- [Prek Migration](docs/prek-migration-plan.md) — Pre-commit to prek migration
+
 ## Project Structure
 
 ```
@@ -264,6 +282,10 @@ Cookiecutters/
 ├── justfile                    # Root orchestration commands
 ├── README.md                   # This file
 ├── .gitignore
+├── docs/                       # Documentation
+│   ├── hook-library.md         # Hook library developer guide
+│   ├── environment-managers.md # Environment manager guide
+│   └── optional-features.md    # Optional features guide
 ├── templates/                  # Cookiecutter templates
 │   ├── simple-python-1/
 │   ├── simple-cpp23/
@@ -276,6 +298,12 @@ Cookiecutters/
 │   ├── slidev-presentation/
 │   └── flutter-cpp-ffi/
 ├── scripts/
+│   ├── cookiecutter-hooks/     # Shared hook library
+│   │   ├── cookiecutter_hooks/ # Python package
+│   │   ├── tests/              # Unit tests
+│   │   └── pyproject.toml
+│   ├── justfile-modules/       # Reusable justfile modules
+│   ├── precommit-fragments/    # Pre-commit config fragments
 │   └── monorepo-builder/       # Monorepo builder tool
 │       ├── monorepo_builder/   # Python package
 │       ├── pyproject.toml

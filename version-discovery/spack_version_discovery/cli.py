@@ -715,6 +715,11 @@ def template_versions(
     """
     import json as json_module
 
+    try:
+        import tomllib
+    except ImportError:
+        import tomli as tomllib  # type: ignore[import-not-found]
+
     cookiecutter_json = template_path / "cookiecutter.json"
     if not cookiecutter_json.exists():
         stderr_console.print(f"[red]Error: {cookiecutter_json} not found[/red]")
@@ -723,6 +728,23 @@ def template_versions(
     # Read cookiecutter.json
     with open(cookiecutter_json) as f:
         config = json_module.load(f)
+
+    # Read template-meta.toml if it exists (for version constraints)
+    template_meta: dict = {}
+    template_meta_path = template_path / "template-meta.toml"
+    if template_meta_path.exists():
+        with open(template_meta_path, "rb") as f:
+            template_meta = tomllib.load(f)
+        stderr_console.print(
+            f"[dim]Reading version constraints from {template_meta_path.name}[/dim]"
+        )
+
+    # Extract tool constraints from template-meta.toml [tools.<name>] sections
+    tool_constraints: dict[str, str] = {}
+    tools_section = template_meta.get("tools", {})
+    for tool_name, tool_config in tools_section.items():
+        if isinstance(tool_config, dict) and "version_constraint" in tool_config:
+            tool_constraints[tool_name] = tool_config["version_constraint"]
 
     # Find all _*_version variables
     version_vars = {
@@ -755,10 +777,14 @@ def template_versions(
         if isinstance(use_system, str):
             use_system = use_system.lower() in ("true", "yes", "1")
 
+        # Check for version constraint in template-meta.toml
+        meta_constraint = tool_constraints.get(tool_name)
+
         tool_mapping[var_name] = {
             "tool_name": tool_name,
             "default_version": default_version,
             "use_system": use_system,
+            "meta_constraint": meta_constraint,
         }
 
     service = VersionDiscoveryService()
@@ -768,15 +794,24 @@ def template_versions(
         tool_name = tool_info["tool_name"]
         default_version = tool_info["default_version"]
         use_system = tool_info["use_system"]
+        meta_constraint = tool_info.get("meta_constraint")
 
         use_system_marker = " [use_system]" if use_system else ""
+        constraint_marker = (
+            f" [constraint: {meta_constraint}]" if meta_constraint else ""
+        )
         stderr_console.print(
-            f"[dim]Selecting {tool_name} version (default: {default_version}){use_system_marker}...[/dim]"
+            f"[dim]Selecting {tool_name} version (default: {default_version}){use_system_marker}{constraint_marker}...[/dim]"
         )
 
-        # Create requirement with constraint based on default version
-        # For partial versions like "3.12", use >= constraint
-        constraint = f">={default_version}"
+        # Use constraint from template-meta.toml if available, otherwise use default
+        # The meta_constraint takes precedence as it's explicitly configured
+        if meta_constraint:
+            constraint = meta_constraint
+        else:
+            # For partial versions like "3.12", use >= constraint
+            constraint = f">={default_version}"
+
         requirement = ToolRequirement(
             name=tool_name,
             version_constraint=constraint,
