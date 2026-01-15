@@ -118,40 +118,6 @@ ensure-spack:
       echo ""
     fi
 
-# Upgrade Spack to the latest version
-upgrade-spack:
-    #!/usr/bin/env bash
-    set -euo pipefail
-    SPACK_DIR="{{ spack_dir }}"
-
-    if [ ! -d "$SPACK_DIR" ]; then
-      echo "Spack is not installed at $SPACK_DIR"
-      echo "Run 'just setup' first to install Spack."
-      exit 1
-    fi
-
-    echo "Upgrading Spack at $SPACK_DIR..."
-    cd "$SPACK_DIR"
-
-    # Check if there are local changes
-    if ! git diff --quiet; then
-      echo "WARNING: There are local changes in the Spack directory."
-      echo "These will be preserved, but may cause conflicts."
-      read -r -p "Continue? [y/N]: " response
-      if [[ ! "$response" =~ ^[Yy]$ ]]; then
-        echo "Aborted."
-        exit 1
-      fi
-    fi
-
-    # Fetch and reset to the latest changes (force sync with upstream)
-    git fetch --depth=2 origin develop
-    git reset --hard origin/develop
-
-    echo ""
-    echo "Spack upgraded successfully!"
-    "$SPACK_DIR/bin/spack" --version
-
 # Clean up Spack disk usage by pushing packages to cache, running garbage collection, and cleaning temp files
 spack-cleanup *args:
     #!/usr/bin/env bash
@@ -1402,3 +1368,68 @@ validate-changes base='origin/HEAD' head='HEAD': format
 
     # Run prek on the changed files (once, after format)
     prek run --from-ref "$base_ref" --to-ref "$head_ref"
+
+# ------------------------------------------------------------------------------
+# Package Manager Installation Actions
+# ------------------------------------------------------------------------------
+# These actions install/upgrade/uninstall various package managers to the user's
+# home directory (~/.local/share/<tool-name>). Each tool creates a bash
+# integration file in ~/.bashrc.d/ for shell integration.
+#
+# To enable these integrations, add the following to your ~/.bashrc:
+#
+#   # Source all files in ~/.bashrc.d
+#   if [ -d "$HOME/.bashrc.d" ]; then
+#       for f in "$HOME/.bashrc.d"/*.bash; do
+#           [ -r "$f" ] && . "$f"
+#       done
+#   fi
+# ------------------------------------------------------------------------------
+
+# Install Spack package manager to ~/.local/share/spack
+install-spack:
+    ./scripts/install-spack.sh
+
+# Upgrade Spack to the latest version
+upgrade-spack:
+    ./scripts/upgrade-spack.sh
+
+# Uninstall Spack (only if installed via install-spack)
+uninstall-spack:
+    ./scripts/uninstall-spack.sh
+
+# Install Mamba (via Miniforge) to ~/.local/share/mamba
+install-mamba:
+    ./scripts/install-mamba.sh
+
+# Upgrade Mamba to the latest version
+upgrade-mamba:
+    ./scripts/upgrade-mamba.sh
+
+# Uninstall Mamba (only if installed via install-mamba)
+uninstall-mamba:
+    ./scripts/uninstall-mamba.sh
+
+# Install mise (mise-en-place) to ~/.local/bin/mise with data in ~/.local/share/mise
+install-mise:
+    ./scripts/install-mise.sh
+
+# Upgrade mise to the latest version
+upgrade-mise:
+    ./scripts/upgrade-mise.sh
+
+# Uninstall mise (only if installed via install-mise)
+uninstall-mise:
+    ./scripts/uninstall-mise.sh
+
+# Install vcpkg C/C++ package manager to ~/.local/share/vcpkg
+install-vcpkg:
+    ./scripts/install-vcpkg.sh
+
+# Upgrade vcpkg to the latest version
+upgrade-vcpkg:
+    ./scripts/upgrade-vcpkg.sh
+
+# Uninstall vcpkg (only if installed via install-vcpkg)
+uninstall-vcpkg:
+    ./scripts/uninstall-vcpkg.sh
