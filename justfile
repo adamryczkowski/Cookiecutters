@@ -1398,7 +1398,7 @@ upgrade-spack:
 uninstall-spack:
     ./scripts/uninstall-spack.sh
 
-# Install Mamba (via Miniforge) to ~/.local/share/mamba
+# Install Mamba (via micromamba) to ~/.local/share/mamba
 install-mamba:
     ./scripts/install-mamba.sh
 

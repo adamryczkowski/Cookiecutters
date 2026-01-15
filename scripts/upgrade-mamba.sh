@@ -1,30 +1,35 @@
 #!/usr/bin/env bash
-# Upgrade Mamba/Conda to the latest version
+# Upgrade micromamba to the latest version
 #
 # Sources used:
-# - https://mamba.readthedocs.io/en/latest/installation/mamba-installation.html
+# - https://mamba.readthedocs.io/en/latest/installation/micromamba-installation.html
 
 set -euo pipefail
 
 MAMBA_DIR="${MAMBA_DIR:-$HOME/.local/share/mamba}"
+MAMBA_BIN="${MAMBA_BIN:-$HOME/.local/bin/micromamba}"
 
-if [ ! -d "$MAMBA_DIR" ]; then
-	echo "Mamba is not installed at $MAMBA_DIR"
-	echo "Run 'just install-mamba' first to install Mamba."
+# Set MAMBA_ROOT_PREFIX - required for micromamba to work
+export MAMBA_ROOT_PREFIX="$MAMBA_DIR"
+
+# Check if micromamba is installed
+if command -v micromamba >/dev/null 2>&1; then
+	MAMBA_BIN=$(command -v micromamba)
+elif [ ! -x "$MAMBA_BIN" ]; then
+	echo "micromamba is not installed"
+	echo "Run 'just install-mamba' first to install micromamba."
 	exit 1
 fi
 
-if [ ! -x "$MAMBA_DIR/bin/mamba" ]; then
-	echo "Mamba executable not found at $MAMBA_DIR/bin/mamba"
-	exit 1
-fi
-
-echo "Upgrading Mamba at $MAMBA_DIR..."
-
-# Update conda first, then mamba
-"$MAMBA_DIR/bin/conda" update -n base conda -y
-"$MAMBA_DIR/bin/mamba" update -n base mamba -y
+echo "Current micromamba version:"
+"$MAMBA_BIN" --version
 
 echo ""
-echo "Mamba upgraded successfully!"
-"$MAMBA_DIR/bin/mamba" --version
+echo "Upgrading micromamba..."
+
+# micromamba has a self-update command
+"$MAMBA_BIN" self-update
+
+echo ""
+echo "micromamba upgraded successfully!"
+"$MAMBA_BIN" --version
