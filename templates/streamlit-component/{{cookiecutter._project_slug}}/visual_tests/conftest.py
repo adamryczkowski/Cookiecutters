@@ -3,20 +3,13 @@
 from __future__ import annotations
 
 from pathlib import Path
-from typing import TYPE_CHECKING
 
 import pytest
 
-from e2e_playwright.shared.streamlit_runner import StreamlitRunner
+# Import shared fixtures - pytest will auto-discover them
+from e2e_playwright.shared import streamlit_app, visual_page  # noqa: F401
 
-if TYPE_CHECKING:
-    from collections.abc import Generator
-
-    from playwright.sync_api import Page
-
-# Project paths
-ROOT_DIR = Path(__file__).parent.parent
-EXAMPLE_APP = ROOT_DIR / "example_app" / "app.py"
+# Visual test specific paths
 BASELINES_DIR = Path(__file__).parent / "baselines"
 SCREENSHOTS_DIR = Path(__file__).parent / "screenshots"
 
@@ -35,27 +28,6 @@ def pytest_addoption(parser: pytest.Parser) -> None:
 def update_baselines(request: pytest.FixtureRequest) -> bool:
     """Check if baselines should be updated."""
     return bool(request.config.getoption("--update-baselines"))
-
-
-@pytest.fixture(scope="module")
-def streamlit_app() -> "Generator[StreamlitRunner, None, None]":
-    """Start the Streamlit example app for the test module."""
-    with StreamlitRunner(EXAMPLE_APP) as runner:
-        yield runner
-
-
-@pytest.fixture
-def visual_page(page: "Page", streamlit_app: StreamlitRunner) -> "Page":
-    """Navigate to the Streamlit app with consistent viewport for visual tests."""
-    # Set consistent viewport size for reproducible screenshots
-    page.set_viewport_size({"width": 1280, "height": 720})
-    page.goto(streamlit_app.server_url)
-    # Wait for the app to finish loading
-    page.wait_for_selector('[data-testid="stAppViewContainer"]', timeout=10000)
-    # Wait for fonts and images to load
-    page.wait_for_load_state("networkidle")
-    page.wait_for_timeout(1000)
-    return page
 
 
 @pytest.fixture

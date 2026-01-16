@@ -2,39 +2,19 @@
 
 from __future__ import annotations
 
-from pathlib import Path
 from typing import TYPE_CHECKING
 
 import pytest
 
-from .shared.streamlit_runner import StreamlitRunner
+# Import shared fixtures - pytest will auto-discover them
+from e2e_playwright.shared import app_page as shared_app_page  # noqa: F401
+from e2e_playwright.shared import streamlit_app  # noqa: F401
 
 if TYPE_CHECKING:
-    from collections.abc import Generator
-
     from playwright.sync_api import Page
 
-# Project paths
-ROOT_DIR = Path(__file__).parent.parent
-EXAMPLE_APP = ROOT_DIR / "example_app" / "app.py"
-
-
-@pytest.fixture(scope="module")
-def streamlit_app() -> "Generator[StreamlitRunner, None, None]":
-    """Start the Streamlit example app for the test module."""
-    with StreamlitRunner(EXAMPLE_APP) as runner:
-        yield runner
-
-
-@pytest.fixture
-def app_page(page: "Page", streamlit_app: StreamlitRunner) -> "Page":
-    """Navigate to the Streamlit app and wait for it to load."""
-    page.goto(streamlit_app.server_url)
-    # Wait for the app to finish loading (spinner disappears)
-    page.wait_for_selector('[data-testid="stAppViewContainer"]', timeout=10000)
-    # Give the component time to mount
-    page.wait_for_timeout(500)
-    return page
+# Re-export the shared fixture with the expected name for pytest discovery
+app_page = shared_app_page
 
 
 @pytest.fixture

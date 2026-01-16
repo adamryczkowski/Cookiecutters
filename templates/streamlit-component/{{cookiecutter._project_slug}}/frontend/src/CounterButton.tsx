@@ -1,7 +1,7 @@
 {% raw %}
-import { useCallback, useState } from "react";
+import { useCallback, useState, useEffect, useRef } from "react";
 import type { CounterButtonProps } from "./types";
-import { StyledButton, CountBadge } from "./styled-components";
+import { StyledButton, CountBadgeContainer, CountNumber } from "./styled-components";
 
 export function CounterButton({
   label,
@@ -12,6 +12,23 @@ export function CounterButton({
   setStateValue,
 }: CounterButtonProps) {
   const [isFocused, setIsFocused] = useState(false);
+  const [isAnimating, setIsAnimating] = useState(false);
+  const prevCountRef = useRef(count);
+
+  // Trigger animation when count changes
+  useEffect(() => {
+    if (prevCountRef.current !== count) {
+      setIsAnimating(true);
+      prevCountRef.current = count;
+
+      // Reset animation state after animation completes
+      const timer = setTimeout(() => {
+        setIsAnimating(false);
+      }, 400); // Match animation duration
+
+      return () => clearTimeout(timer);
+    }
+  }, [count]);
 
   const handleClick = useCallback(() => {
     if (!disabled) {
@@ -37,7 +54,11 @@ export function CounterButton({
       }}
     >
       <span>{label}</span>
-      <CountBadge>{count}</CountBadge>
+      <CountBadgeContainer>
+        <CountNumber key={count} isAnimating={isAnimating}>
+          {count}
+        </CountNumber>
+      </CountBadgeContainer>
     </StyledButton>
   );
 }

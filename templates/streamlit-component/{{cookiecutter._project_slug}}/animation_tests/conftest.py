@@ -3,40 +3,15 @@
 from __future__ import annotations
 
 from pathlib import Path
-from typing import TYPE_CHECKING
 
 import pytest
 
-from e2e_playwright.shared.streamlit_runner import StreamlitRunner
+# Import shared fixtures - pytest will auto-discover them
+from e2e_playwright.shared import animation_page, streamlit_app  # noqa: F401
 
-if TYPE_CHECKING:
-    from collections.abc import Generator
-
-    from playwright.sync_api import Page
-
-# Project paths
-ROOT_DIR = Path(__file__).parent.parent
-EXAMPLE_APP = ROOT_DIR / "example_app" / "app.py"
+# Animation test specific paths
 FRAMES_DIR = Path(__file__).parent / "frames"
 REPORTS_DIR = Path(__file__).parent / "reports"
-
-
-@pytest.fixture(scope="module")
-def streamlit_app() -> "Generator[StreamlitRunner, None, None]":
-    """Start the Streamlit example app for the test module."""
-    with StreamlitRunner(EXAMPLE_APP) as runner:
-        yield runner
-
-
-@pytest.fixture
-def animation_page(page: "Page", streamlit_app: StreamlitRunner) -> "Page":
-    """Navigate to the Streamlit app for animation testing."""
-    page.set_viewport_size({"width": 1280, "height": 720})
-    page.goto(streamlit_app.server_url)
-    page.wait_for_selector('[data-testid="stAppViewContainer"]', timeout=10000)
-    page.wait_for_load_state("networkidle")
-    page.wait_for_timeout(500)
-    return page
 
 
 @pytest.fixture

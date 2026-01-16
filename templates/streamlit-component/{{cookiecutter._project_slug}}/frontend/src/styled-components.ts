@@ -8,6 +8,21 @@ const clickAnimation = keyframes`
   100% { transform: scale(1); }
 `;
 
+// Scrolling animation for the counter - slides up and fades
+const scrollUpAnimation = keyframes`
+  0% {
+    transform: translateY(100%);
+    opacity: 0;
+  }
+  20% {
+    opacity: 1;
+  }
+  100% {
+    transform: translateY(0);
+    opacity: 1;
+  }
+`;
+
 const colorVariants = {
   primary: css`
     background-color: var(--st-primary-color, #ff4b4b);
@@ -81,7 +96,11 @@ export const StyledButton = styled.button<StyledButtonProps>`
   }
 `;
 
-export const CountBadge = styled.span`
+interface CountBadgeProps {
+  isAnimating?: boolean;
+}
+
+export const CountBadge = styled.span<CountBadgeProps>`
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -92,4 +111,46 @@ export const CountBadge = styled.span`
   background-color: rgba(255, 255, 255, 0.2);
   font-size: 12px;
   font-weight: 600;
+  overflow: hidden;
+  position: relative;
+
+  ${({ isAnimating }) =>
+    isAnimating &&
+    css`
+      animation: ${scrollUpAnimation} 0.4s ease-out;
+    `}
+
+  @media (prefers-reduced-motion: reduce) {
+    animation: none;
+  }
+`;
+
+// Container for the scrolling number effect
+export const CountBadgeContainer = styled.span`
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 20px;
+  height: 20px;
+  padding: 0 6px;
+  border-radius: 10px;
+  background-color: rgba(255, 255, 255, 0.2);
+  overflow: hidden;
+  position: relative;
+`;
+
+export const CountNumber = styled.span<{ isAnimating?: boolean }>`
+  display: inline-block;
+  font-size: 12px;
+  font-weight: 600;
+
+  ${({ isAnimating }) =>
+    isAnimating &&
+    css`
+      animation: ${scrollUpAnimation} 0.4s ease-out;
+    `}
+
+  @media (prefers-reduced-motion: reduce) {
+    animation: none;
+  }
 `;

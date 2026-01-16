@@ -210,6 +210,28 @@ dev:
     @echo "  just dev-frontend  # Start Vite dev server (watch mode)"
     @echo "  just dev-app       # Start Streamlit app"
 
+# Run interactive demo showcasing the CounterButton component
+demo: build-frontend install-playwright
+    #!/usr/bin/env bash
+    set -euo pipefail
+    if [ -f ".mamba-activate.sh" ]; then
+      source ./.mamba-activate.sh
+    elif [ -f ".spack-activate.sh" ]; then
+      source ./.spack-activate.sh
+    fi
+    poetry run python scripts/run_demo.py
+
+# Run automated demo with Playwright (clicks buttons automatically)
+demo-auto: build-frontend install-playwright
+    #!/usr/bin/env bash
+    set -euo pipefail
+    if [ -f ".mamba-activate.sh" ]; then
+      source ./.mamba-activate.sh
+    elif [ -f ".spack-activate.sh" ]; then
+      source ./.spack-activate.sh
+    fi
+    poetry run python scripts/run_demo.py --auto-click
+
 # =============================================================================
 # Testing
 # =============================================================================
