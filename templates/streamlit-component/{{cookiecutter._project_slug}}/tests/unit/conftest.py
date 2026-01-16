@@ -12,13 +12,8 @@ from unittest.mock import MagicMock
 import pytest
 
 
-def pytest_configure(_config: pytest.Config) -> None:
-    """Configure pytest before test collection.
-
-    This patches Streamlit's V2 component registration before any test
-    modules are imported, which is necessary because the component
-    registration happens at module load time.
-    """
+def pytest_configure(config: pytest.Config) -> None:  # noqa: ARG001
+    """Configure pytest before test collection."""
     # Create a mock for streamlit.components.v2
     mock_v2 = MagicMock()
     mock_component = MagicMock()

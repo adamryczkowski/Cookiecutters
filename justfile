@@ -1214,7 +1214,7 @@ apply-the-template template_name project_path:
     # This contains settings that shouldn't be in cookiecutter prompts (paths, use_spack, etc.)
     # Note: simple-cpp23 no longer needs .project-config - version variables are baked into
     # template files via cookiecutter private variables, and Spack is always required.
-    if [[ "$tmpl" == *"simple-python-1"* ]] || [[ "$tmpl" == *"nanobind-cpp23-poetry"* ]] || [[ "$tmpl" == *"complex-python-1"* ]] || [[ "$tmpl" == *"mcp-server-python"* ]]; then
+    if [[ "$tmpl" == *"simple-python-1"* ]] || [[ "$tmpl" == *"nanobind-cpp23-poetry"* ]] || [[ "$tmpl" == *"complex-python-1"* ]] || [[ "$tmpl" == *"mcp-server-python"* ]] || [[ "$tmpl" == *"streamlit-component"* ]]; then
       # Determine if mamba should be used based on selected source
       use_mamba="false"
       if [[ "${python_source:-}" == *"mamba"* ]]; then
@@ -1348,7 +1348,7 @@ test-the-template template_name:
     if command -v mise >/dev/null 2>&1; then (cd "$projdir" && mise trust -a || true); fi
     # Generate .project-config for Python templates when using Spack
     # This is needed because test-the-template bypasses apply-the-template which normally creates this file
-    if [[ "$tmpl" == *"simple-python-1"* ]] || [[ "$tmpl" == *"nanobind-cpp23-poetry"* ]] || [[ "$tmpl" == *"complex-python-1"* ]] || [[ "$tmpl" == *"mcp-server-python"* ]]; then
+    if [[ "$tmpl" == *"simple-python-1"* ]] || [[ "$tmpl" == *"nanobind-cpp23-poetry"* ]] || [[ "$tmpl" == *"complex-python-1"* ]] || [[ "$tmpl" == *"mcp-server-python"* ]] || [[ "$tmpl" == *"streamlit-component"* ]]; then
       # Check if _use_spack=true was in the extra_context
       if [[ "$extra_context" == *"_use_spack=true"* ]]; then
         {

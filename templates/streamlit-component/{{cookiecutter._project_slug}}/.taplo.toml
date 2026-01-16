@@ -1,0 +1,21 @@
+# Taplo configuration
+# See: https://taplo.tamasfe.dev/configuration/file.html
+
+[formatting]
+align_entries = false
+array_auto_collapse = true
+array_auto_expand = true
+array_trailing_comma = true
+column_width = 100
+compact_arrays = true
+compact_inline_tables = false
+indent_string = "  "
+reorder_keys = false
+
+# Disable schema validation for pyproject.toml
+# Taplo's schema doesn't recognize all tool-specific sections like [tool.ruff.lint]
+[[rule]]
+include = ["pyproject.toml"]
+
+[rule.schema]
+enabled = false

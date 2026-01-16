@@ -6,14 +6,14 @@ import contextlib
 import socket
 import subprocess
 import sys
+import tempfile
 import time
-from pathlib import Path
-from tempfile import TemporaryFile
 from typing import TYPE_CHECKING
 
 import requests
 
 if TYPE_CHECKING:
+    from pathlib import Path
     from typing import IO
 
 
@@ -69,7 +69,7 @@ class StreamlitRunner:
         if self._server_port is None:
             self._server_port = _find_free_port()
 
-        self._stdout_file = TemporaryFile(mode="w+")
+        self._stdout_file = tempfile.TemporaryFile(mode="w+")  # noqa: SIM115
         self._process = subprocess.Popen(
             [
                 sys.executable,

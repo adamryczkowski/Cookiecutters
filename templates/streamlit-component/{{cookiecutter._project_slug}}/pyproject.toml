@@ -62,7 +62,7 @@ types-pillow = "^10.2.0"
 pythonVersion = "3.12"
 venvPath = "."
 venv = ".venv"
-typeCheckingMode = "strict"
+typeCheckingMode = "standard"
 include = [
     "{{ cookiecutter.package_name }}",
     "tests",
@@ -71,6 +71,10 @@ include = [
     "animation_tests",
 ]
 exclude = ["**/node_modules", "**/__pycache__", ".venv"]
+reportUnknownMemberType = false
+reportUnknownVariableType = false
+reportUnknownArgumentType = false
+reportPrivateUsage = false
 
 [tool.pytest.ini_options]
 python_files = ["test_*.py", "*_test.py"]

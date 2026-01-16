@@ -1,17 +1,15 @@
-"""Animation tests for CounterButton component.
-
-These tests capture frames during animations and verify smoothness.
-"""
+"""Animation tests for CounterButton component."""
 
 from __future__ import annotations
 
 import json
-from pathlib import Path
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Any
 
 from PIL import Image
 
 if TYPE_CHECKING:
+    from pathlib import Path
+
     from playwright.sync_api import Page
 
 
@@ -41,14 +39,8 @@ def _capture_frames(
     return frames
 
 
-def _analyze_animation_smoothness(frames: list[Path]) -> dict:
-    """Analyze captured frames for animation smoothness.
-
-    Returns a dict with analysis results including:
-    - frame_count: Number of frames captured
-    - unique_frames: Number of visually distinct frames
-    - smoothness_score: 0-1 score (1 = perfectly smooth)
-    """
+def _analyze_animation_smoothness(frames: list[Path]) -> dict[str, int | float]:
+    """Analyze captured frames for animation smoothness."""
     if len(frames) < 2:
         return {
             "frame_count": len(frames),

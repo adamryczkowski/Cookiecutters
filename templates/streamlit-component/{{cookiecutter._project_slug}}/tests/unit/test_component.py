@@ -1,17 +1,14 @@
-"""Unit tests for the CounterButton component.
-
-These tests run with a mocked Streamlit runtime (see conftest.py).
-For integration tests that run with the real Streamlit runtime,
-see the e2e_playwright/ directory.
-"""
+"""Unit tests for the CounterButton component."""
 
 from __future__ import annotations
 
 import inspect
-from typing import get_type_hints
-from unittest.mock import MagicMock
+from typing import TYPE_CHECKING, get_type_hints
 
 import pytest
+
+if TYPE_CHECKING:
+    from unittest.mock import MagicMock
 
 
 def test_counter_button_import() -> None:

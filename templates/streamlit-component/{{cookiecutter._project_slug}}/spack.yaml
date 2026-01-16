@@ -1,7 +1,6 @@
 spack:
   specs:
     - python@{{ cookiecutter._python_version }}
-    - node-js@{{ cookiecutter._node_version }}
   view: true
   concretizer:
     unify: true
