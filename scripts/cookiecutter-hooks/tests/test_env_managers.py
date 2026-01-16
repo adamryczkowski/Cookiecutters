@@ -267,7 +267,7 @@ class TestMambaManager:
         manager = MambaManager(readiness_check="python3")
 
         (tmp_path / "environment.yml").touch()
-        env_dir = tmp_path / ".mamba-env"
+        env_dir = tmp_path / ".venv"
         env_dir.mkdir()
 
         # Create the readiness check binary
@@ -283,7 +283,7 @@ class TestMambaManager:
         manager = MambaManager()
         content = manager.get_activation_script_content()
         assert "micromamba" in content or "mamba" in content
-        assert ".mamba-env" in content
+        assert ".venv" in content
 
     def test_get_ensure_script_content(self) -> None:
         manager = MambaManager()

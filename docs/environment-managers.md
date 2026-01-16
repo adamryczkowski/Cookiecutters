@@ -148,7 +148,7 @@ dependencies:
 | `environment.yml` | Environment specification |
 | `scripts/mamba-ensure.sh` | Bootstrap script |
 | `.mamba-activate.sh` | Activation script (generated) |
-| `.mamba-env/` | Environment directory (generated) |
+| `.venv/` | Environment directory (generated) |
 
 ### Using mamba in Generated Projects
 
@@ -160,7 +160,7 @@ just setup
 source .mamba-activate.sh
 
 # Or use micromamba directly
-micromamba activate ./.mamba-env
+micromamba activate ./.venv
 ```
 
 ## Choosing an Environment Manager
@@ -286,7 +286,7 @@ ensure-mamba:
 
 # Upgrade mamba dependencies
 upgrade-mamba-dependencies:
-    micromamba update -p .mamba-env -f environment.yml -y
+    micromamba update -p .venv -f environment.yml -y
 ```
 
 ## Troubleshooting

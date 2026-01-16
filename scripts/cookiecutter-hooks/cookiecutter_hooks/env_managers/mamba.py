@@ -14,7 +14,7 @@ _ACTIVATION_SCRIPT = """\
 # Source this file to activate the mamba environment
 
 _PROJECT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-_ENV_DIR="$_PROJECT_DIR/.mamba-env"
+_ENV_DIR="$_PROJECT_DIR/.venv"
 
 # Find micromamba or mamba
 if command -v micromamba >/dev/null 2>&1; then
@@ -49,7 +49,7 @@ set -euo pipefail
 
 # Configuration
 MICROMAMBA_VERSION="${{MICROMAMBA_VERSION:-latest}}"
-ENV_DIR=".mamba-env"
+ENV_DIR=".venv"
 
 # Colors for output (disabled if not a terminal)
 if [[ -t 1 ]]; then
@@ -200,7 +200,7 @@ function generate_activation_script() {{
 # Source this file to activate the mamba environment
 
 _PROJECT_DIR="$(cd "$(dirname "${{BASH_SOURCE[0]}}")" && pwd)"
-_ENV_DIR="$_PROJECT_DIR/.mamba-env"
+_ENV_DIR="$_PROJECT_DIR/.venv"
 
 # Find micromamba or mamba
 if command -v micromamba >/dev/null 2>&1; then
@@ -290,7 +290,7 @@ class MambaManager(EnvManager):
             return False
 
         # Check if environment directory exists
-        env_dir = project_dir / ".mamba-env"
+        env_dir = project_dir / ".venv"
         if not env_dir.exists():
             return False
 

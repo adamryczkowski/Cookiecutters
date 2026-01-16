@@ -5,7 +5,7 @@
 set -euo pipefail
 
 # Configuration
-ENV_DIR=".mamba-env"
+ENV_DIR=".venv"
 
 # Colors for output (disabled if not a terminal)
 if [[ -t 1 ]]; then
@@ -158,7 +158,7 @@ function generate_activation_script() {
 # Source this file to activate the mamba environment
 
 _PROJECT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-_ENV_DIR="$_PROJECT_DIR/.mamba-env"
+_ENV_DIR="$_PROJECT_DIR/.venv"
 
 # Find micromamba or mamba
 if command -v micromamba >/dev/null 2>&1; then

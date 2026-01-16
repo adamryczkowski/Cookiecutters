@@ -82,8 +82,8 @@ install-deps: install-poetry
       if [ -f ".mamba-activate.sh" ]; then
         source ./.mamba-activate.sh
       fi
-      if [ -x ".mamba-env/bin/python3" ]; then
-        PYTHON_PATH=".mamba-env/bin/python3"
+      if [ -x ".venv/bin/python3" ]; then
+        PYTHON_PATH=".venv/bin/python3"
         echo "Using mamba Python: $PYTHON_PATH"
       fi
     # Handle Spack environment (for Python and optionally Node.js)

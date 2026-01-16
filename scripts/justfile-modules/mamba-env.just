@@ -59,10 +59,10 @@ upgrade-mamba-dependencies:
     fi
 
     echo "==> Updating mamba environment..."
-    if [ -d ".mamba-env" ]; then
-      $mamba_cmd update -p .mamba-env -f "$env_file" -y
+    if [ -d ".venv" ]; then
+      $mamba_cmd update -p .venv -f "$env_file" -y
     else
-      $mamba_cmd create -p .mamba-env -f "$env_file" -y
+      $mamba_cmd create -p .venv -f "$env_file" -y
     fi
 
     echo "==> mamba environment upgraded successfully"

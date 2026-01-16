@@ -63,11 +63,7 @@ types-pillow = "^10.2.0"
 [tool.pyright]
 pythonVersion = "{{ cookiecutter._python_version.split('.')[:2] | join('.') }}"
 venvPath = "."
-{% if cookiecutter._use_mamba == 'y' %}
-venv = ".mamba-env"
-{% else %}
 venv = ".venv"
-{% endif %}
 typeCheckingMode = "standard"
 include = [
     "{{ cookiecutter.package_name }}",
@@ -76,7 +72,7 @@ include = [
     "visual_tests",
     "animation_tests",
 ]
-exclude = ["**/node_modules", "**/__pycache__", ".venv", ".mamba-env", ".spack-env"]
+exclude = ["**/node_modules", "**/__pycache__", ".venv", ".spack-env"]
 reportUnknownMemberType = false
 reportUnknownVariableType = false
 reportUnknownArgumentType = false
@@ -101,7 +97,6 @@ line-length = 100
 target-version = "py{{ cookiecutter._python_version.split('.')[:2] | join('') }}"
 exclude = [
     ".venv",
-    ".mamba-env",
     ".spack-env",
     "node_modules",
     "__pycache__",
