@@ -35,10 +35,14 @@ categories = ["python"]
 # Tool version constraints for version discovery
 # These constraints limit which versions can be auto-selected for testing
 [tools.python]
-# Limit to stable Python versions that Poetry can work with
+# Streamlit 1.53.0 requires Python >=3.10
 # Python 3.14 is still in development and may not be compatible
-version_constraint = ">=3.11,<3.14"
+version_constraint = ">=3.10,<3.14"
 
 [tools.node]
 # Node.js version constraint for mise
 version_constraint = ">=20"
+
+[tools.streamlit]
+# Streamlit version constraint - requires V2 component API
+version_constraint = ">=1.40"

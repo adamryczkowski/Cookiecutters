@@ -20,7 +20,7 @@ classifiers = [
     "Topic :: Software Development :: Libraries :: Python Modules",
 ]
 dependencies = [
-    "streamlit>=1.53.0",
+    "streamlit>={{ cookiecutter._streamlit_version }}",
 ]
 
 [project.urls]
@@ -36,8 +36,10 @@ include = [
 # Streamlit V2 component configuration
 # This registers the component with Streamlit's component discovery system
 # The asset_dir is relative to the package root (where __init__.py is located)
+# Note: The component name here is WITHOUT the package prefix - Streamlit adds it automatically
+# The fully-qualified name will be: {{ cookiecutter.package_name }}.counter-button
 [[tool.streamlit.component.components]]
-name = "{{ cookiecutter.package_name }}.counter-button"
+name = "counter-button"
 asset_dir = "frontend"
 
 [tool.poetry.group.dev.dependencies]

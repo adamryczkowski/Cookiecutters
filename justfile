@@ -832,6 +832,102 @@ apply-the-template template_name project_path:
         echo "The project will use this Python for the virtualenv."
         echo ""
       fi
+    elif [[ "$tmpl" == *"streamlit-component"* ]]; then
+      echo ""
+      echo "=== Streamlit Component Environment Selection ==="
+      echo "This template requires Python (for Streamlit) and Node.js (for the frontend)."
+      echo ""
+
+      # Helper function to parse version discovery result (path:source:version)
+      parse_result() {
+        local result="$1"
+        echo "${result%%:*}"  # path
+      }
+      parse_source() {
+        local result="$1"
+        local rest="${result#*:}"
+        echo "${rest%%:*}"  # source
+      }
+      parse_version() {
+        local result="$1"
+        echo "${result##*:}"  # version
+      }
+
+      # Python Selection
+      echo ""
+      echo "=== Python Selection ==="
+      echo "Minimum version: Python 3.10+ (Streamlit 1.53.0 requirement)"
+      echo ""
+
+      python_result_file=$(mktemp)
+      trap "rm -f '$python_result_file'" EXIT
+      (cd version-discovery && poetry run spack-version-discovery select python -c ">=3.10") | tail -1 > "$python_result_file"
+      python_result=$(cat "$python_result_file")
+      rm -f "$python_result_file"
+
+      if [[ -z "$python_result" ]] || [[ "$python_result" == *"Cancelled"* ]]; then
+        echo "Python selection cancelled." >&2
+        exit 6
+      fi
+
+      python_path=$(parse_result "$python_result")
+      python_source=$(parse_source "$python_result")
+      python_version=$(parse_version "$python_result")
+
+      # Determine use_spack based on source
+      if [[ "$python_source" == "spack_installed" ]] || [[ "$python_source" == "spack-install" ]]; then
+        use_spack="true"
+        if [[ "$python_source" == "spack-install" ]]; then
+          echo ""
+          echo "Python $python_version will be installed via Spack."
+        else
+          echo ""
+          echo "Selected Python: $python_version (spack_installed)"
+          [[ -n "$python_path" ]] && echo "Path: $python_path"
+        fi
+      else
+        use_spack="false"
+        echo ""
+        echo "Selected Python: $python_version ($python_source)"
+        [[ -n "$python_path" ]] && echo "Path: $python_path"
+      fi
+
+      # Node.js Selection
+      echo ""
+      echo "=== Node.js Selection ==="
+      echo "Minimum version: Node.js 20+"
+      echo ""
+
+      node_result_file=$(mktemp)
+      trap "rm -f '$node_result_file'" EXIT
+      (cd version-discovery && poetry run spack-version-discovery select node-js -c ">=20") | tail -1 > "$node_result_file"
+      node_result=$(cat "$node_result_file")
+      rm -f "$node_result_file"
+
+      if [[ -z "$node_result" ]] || [[ "$node_result" == *"Cancelled"* ]]; then
+        echo "Node.js selection cancelled." >&2
+        exit 6
+      fi
+
+      node_path=$(parse_result "$node_result")
+      node_source=$(parse_source "$node_result")
+      node_version=$(parse_version "$node_result")
+
+      echo ""
+      echo "Selected Node.js: $node_version ($node_source)"
+      [[ -n "$node_path" ]] && echo "Path: $node_path"
+
+      # Streamlit version - hardcoded since it's a Python package (not a system tool)
+      # Version 1.53.0 released Jan 14, 2026 - requires Python >=3.10
+      streamlit_version="1.53.0"
+
+      echo ""
+      echo "=== Configuration Summary ==="
+      echo "Selected configuration:"
+      echo "  - Python $python_version (source: $python_source)"
+      echo "  - Node.js $node_version (source: $node_source)"
+      echo "  - Streamlit $streamlit_version (released Jan 14, 2026)"
+      echo ""
     elif [[ "$tmpl" == *"slidev-presentation"* ]]; then
       echo ""
       echo "=== Node.js Version Selection ==="
@@ -1144,8 +1240,8 @@ apply-the-template template_name project_path:
     if [[ "$tmpl" == *"simple-python-1"* ]]; then
       extra_args+=("_project_slug=$target_basename")
       extra_args+=("_python_version=$python_version")
-      # Set _use_mamba based on selected source
-      if [[ "$python_source" == *"mamba"* ]]; then
+      # Infer _use_mamba from version resolution source (mamba or mamba_remote)
+      if [[ "$python_source" == "mamba" ]] || [[ "$python_source" == "mamba_remote" ]]; then
         extra_args+=("_use_mamba=y")
       fi
     fi
@@ -1155,9 +1251,23 @@ apply-the-template template_name project_path:
     if [[ "$tmpl" == *"mcp-server-python"* ]]; then
       extra_args+=("_project_slug=$target_basename")
       extra_args+=("_python_version=$python_version")
-      # Set _use_mamba based on selected source
-      if [[ "$python_source" == *"mamba"* ]]; then
+      # Infer _use_mamba from version resolution source (mamba or mamba_remote)
+      if [[ "$python_source" == "mamba" ]] || [[ "$python_source" == "mamba_remote" ]]; then
         extra_args+=("_use_mamba=y")
+      fi
+    fi
+    if [[ "$tmpl" == *"streamlit-component"* ]]; then
+      extra_args+=("_project_slug=$target_basename")
+      extra_args+=("_python_version=$python_version")
+      extra_args+=("_node_version=$node_version")
+      extra_args+=("_streamlit_version=$streamlit_version")
+      # Infer _use_mamba from version resolution source (mamba or mamba_remote)
+      if [[ "$python_source" == "mamba" ]] || [[ "$python_source" == "mamba_remote" ]]; then
+        extra_args+=("_use_mamba=y")
+      fi
+      # Infer _use_mise from version resolution source (mise or mise_remote)
+      if [[ "$node_source" == "mise" ]] || [[ "$node_source" == "mise_remote" ]]; then
+        extra_args+=("_use_mise=y")
       fi
     fi
     if [[ "$tmpl" == *"nanobind-cpp23-poetry"* ]]; then
@@ -1215,9 +1325,9 @@ apply-the-template template_name project_path:
     # Note: simple-cpp23 no longer needs .project-config - version variables are baked into
     # template files via cookiecutter private variables, and Spack is always required.
     if [[ "$tmpl" == *"simple-python-1"* ]] || [[ "$tmpl" == *"nanobind-cpp23-poetry"* ]] || [[ "$tmpl" == *"complex-python-1"* ]] || [[ "$tmpl" == *"mcp-server-python"* ]] || [[ "$tmpl" == *"streamlit-component"* ]]; then
-      # Determine if mamba should be used based on selected source
+      # Determine if mamba should be used based on selected source (mamba or mamba_remote)
       use_mamba="false"
-      if [[ "${python_source:-}" == *"mamba"* ]]; then
+      if [[ "${python_source:-}" == "mamba" ]] || [[ "${python_source:-}" == "mamba_remote" ]]; then
         use_mamba="true"
       fi
       {
