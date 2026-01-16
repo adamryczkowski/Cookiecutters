@@ -23,6 +23,19 @@ const scrollUpAnimation = keyframes`
   }
 `;
 
+// Scrolling animation for the label - slides from right to left and back (visible marquee)
+const scrollLabelAnimation = keyframes`
+  0% {
+    transform: translateX(0);
+  }
+  50% {
+    transform: translateX(-30%);
+  }
+  100% {
+    transform: translateX(0);
+  }
+`;
+
 const colorVariants = {
   primary: css`
     background-color: var(--st-primary-color, #ff4b4b);
@@ -46,23 +59,26 @@ const sizeVariants = {
   small: css`
     padding: 4px 8px;
     font-size: 12px;
+    min-width: 160px;
   `,
   medium: css`
     padding: 8px 16px;
     font-size: 14px;
+    min-width: 200px;
   `,
   large: css`
     padding: 12px 24px;
     font-size: 16px;
+    min-width: 240px;
   `,
 };
 
 type StyledButtonProps = Pick<CounterButtonDataShape, "color" | "size">;
 
 export const StyledButton = styled.button<StyledButtonProps>`
-  display: inline-flex;
+  display: flex;
   align-items: center;
-  justify-content: center;
+  justify-content: space-between;
   gap: 8px;
   border: none;
   border-radius: 4px;
@@ -71,6 +87,10 @@ export const StyledButton = styled.button<StyledButtonProps>`
   cursor: pointer;
   transition: filter 0.2s ease;
   user-select: none;
+  overflow: hidden;
+  position: relative;
+  width: 100%;
+  box-sizing: border-box;
 
   ${({ color }) => colorVariants[color]}
   ${({ size }) => sizeVariants[size]}
@@ -137,6 +157,7 @@ export const CountBadgeContainer = styled.span`
   background-color: rgba(255, 255, 255, 0.2);
   overflow: hidden;
   position: relative;
+  flex-shrink: 0;
 `;
 
 export const CountNumber = styled.span<{ isAnimating?: boolean }>`
@@ -148,6 +169,31 @@ export const CountNumber = styled.span<{ isAnimating?: boolean }>`
     isAnimating &&
     css`
       animation: ${scrollUpAnimation} 0.4s ease-out;
+    `}
+
+  @media (prefers-reduced-motion: reduce) {
+    animation: none;
+  }
+`;
+
+// Container for the scrolling label effect
+export const LabelContainer = styled.span`
+  display: inline-block;
+  overflow: hidden;
+  position: relative;
+  flex: 1;
+  text-align: left;
+`;
+
+// Scrolling label that animates from right to left on click
+export const ScrollingLabel = styled.span<{ isAnimating?: boolean }>`
+  display: inline-block;
+  white-space: nowrap;
+
+  ${({ isAnimating }) =>
+    isAnimating &&
+    css`
+      animation: ${scrollLabelAnimation} 1s ease-in-out;
     `}
 
   @media (prefers-reduced-motion: reduce) {

@@ -95,9 +95,10 @@ install-deps: install-poetry
       fi
     fi
 
-    # Deactivate any foreign venv
+    # Deactivate any foreign venv by unsetting VIRTUAL_ENV
+    # (deactivate is a shell function that may not be available)
     if [ -n "${VIRTUAL_ENV-}" ]; then
-      deactivate || true
+      unset VIRTUAL_ENV
     fi
 
     # Configure Poetry Python
@@ -390,7 +391,7 @@ format: install-deps
     echo "==> Formatting complete"
 
 # Run all prek hooks on all files
-validate: format
+validate: format build-frontend install-playwright
     #!/usr/bin/env bash
     set -euo pipefail
 
@@ -403,6 +404,34 @@ validate: format
 
     echo "==> Running all prek hooks"
     poetry run prek run --all-files
+
+    echo ""
+    echo "==> Running Python unit tests"
+    poetry run coverage run -m pytest tests/ -q
+    poetry run coverage report -m
+
+    echo ""
+    echo "==> Running frontend unit tests"
+    cd frontend && npm run test:run && cd ..
+
+    echo ""
+    echo "==> Running E2E tests"
+    poetry run pytest e2e_playwright/ -v
+
+{% if cookiecutter.include_visual_tests == 'y' %}
+    echo ""
+    echo "==> Running visual regression tests"
+    poetry run pytest visual_tests/ -v
+
+{% endif %}
+{% if cookiecutter.include_animation_tests == 'y' %}
+    echo ""
+    echo "==> Running animation tests"
+    poetry run pytest animation_tests/ -v
+
+{% endif %}
+    echo ""
+    echo "==> All validation checks passed!"
 
 # =============================================================================
 # Build

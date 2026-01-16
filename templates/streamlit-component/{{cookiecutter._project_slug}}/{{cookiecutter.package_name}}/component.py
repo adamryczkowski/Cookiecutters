@@ -9,12 +9,22 @@ import streamlit as st
 if TYPE_CHECKING:
     from collections.abc import Mapping
 
+# CSS to make the component fill its container
+_COMPONENT_CSS = """
+.react-root {
+    width: 100%;
+    height: 100%;
+    display: flex;
+}
+"""
+
 # Register the component once at module load
 # The js parameter uses a glob pattern to match the hashed output file
 # The asset_dir is configured in this package's pyproject.toml
 _component = st.components.v2.component(  # type: ignore[attr-defined]
     "{{ cookiecutter.package_name }}.counter-button",
     js="index-*.js",
+    css=_COMPONENT_CSS,
     html='<div class="react-root"></div>',
 )
 
@@ -60,21 +70,40 @@ def counter_button(
     int
         The current click count.
     """
+    # Determine width based on size
+    width_map = {"small": 160, "medium": 200, "large": 240}
+    component_width = width_map.get(size, 200)
+
+    # Use session state to track the current count for this component
+    # This allows us to pass the current count to the frontend on each render
+    state_key = f"_counter_button_{key}" if key else "_counter_button_default"
+    if state_key not in st.session_state:
+        st.session_state[state_key] = initial_value
+
+    current_count = st.session_state[state_key]
+
     # Mount the component - V2 API returns a dict-like object
     result: Mapping[str, Any] = _component(  # type: ignore[assignment]
         key=key,
         data={
             "label": label,
-            "count": initial_value,
+            "count": current_count,  # Pass current count, not initial_value
             "color": color,
             "size": size,
             "disabled": disabled,
         },
-        default={"num_clicks": initial_value},
+        default={"num_clicks": current_count},
+        width=component_width,
         on_num_clicks_change=_on_num_clicks_change,
     )
 
     # Access the click count from the result
     # The result is a dict-like object with the state fields
-    num_clicks = result.get("num_clicks", initial_value)
-    return int(num_clicks) if num_clicks is not None else initial_value
+    num_clicks = result.get("num_clicks", current_count)
+    new_count = int(num_clicks) if num_clicks is not None else current_count
+
+    # Update session state if the count changed
+    if new_count != current_count:
+        st.session_state[state_key] = new_count
+
+    return new_count

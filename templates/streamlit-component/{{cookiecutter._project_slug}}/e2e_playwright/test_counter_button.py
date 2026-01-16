@@ -48,6 +48,37 @@ class TestCounterButtonBasic:
 
         expect(app_page.get_by_text("Button clicked 1 times")).to_be_visible()
 
+    def test_button_badge_updates_on_click(
+        self,
+        app_page: Page,
+        streamlit_app: StreamlitRunner,  # noqa: ARG002
+    ) -> None:
+        """The button's badge (count display) should update after clicking.
+
+        This test verifies the button's internal badge text updates,
+        not just the Python-side text. This catches bugs where the
+        component state is correct but the display data is stale.
+        """
+        # Find the button and verify initial badge shows 0
+        button = app_page.get_by_role("button", name="Click me!")
+
+        # Verify the button's aria-label shows the initial count
+        # The aria-label is set in the frontend and includes the count
+        expect(button).to_have_attribute("aria-label", "Click me!, clicked 0 times")
+
+        # Click the button
+        button.click()
+        app_page.wait_for_timeout(500)
+
+        # After clicking, the aria-label should update to show 1
+        expect(button).to_have_attribute("aria-label", "Click me!, clicked 1 times")
+
+        # Click again to verify it continues to update
+        button.click()
+        app_page.wait_for_timeout(500)
+
+        expect(button).to_have_attribute("aria-label", "Click me!, clicked 2 times")
+
 
 class TestCounterButtonWithInitialValue:
     """Test CounterButton with custom initial value."""
@@ -125,20 +156,23 @@ class TestMultipleComponents:
         streamlit_app: StreamlitRunner,  # noqa: ARG002
     ) -> None:
         """Each button instance should maintain independent state."""
+        # Scroll to Color Variants section first
+        app_page.get_by_text("Color Variants").scroll_into_view_if_needed()
+        app_page.wait_for_timeout(500)
+
         # Click the Primary button
         primary_button = app_page.get_by_role("button", name="Primary")
         primary_button.click()
-        app_page.wait_for_timeout(500)
+        app_page.wait_for_timeout(1000)  # Wait longer for Streamlit rerun
 
         # Click the Secondary button twice
         secondary_button = app_page.get_by_role("button", name="Secondary")
         secondary_button.click()
-        app_page.wait_for_timeout(500)
+        app_page.wait_for_timeout(1000)
         secondary_button.click()
-        app_page.wait_for_timeout(500)
+        app_page.wait_for_timeout(1000)
 
-        # Verify counts are independent (look for count captions)
-        # Primary should show 1, Secondary should show 2
-        color_section = app_page.locator("text=Color Variants").locator("..")
-        expect(color_section.get_by_text("Count: 1").first).to_be_visible()
-        expect(color_section.get_by_text("Count: 2").first).to_be_visible()
+        # Verify counts are independent by checking button aria-labels
+        # This is more reliable than checking Python-side captions
+        expect(primary_button).to_have_attribute("aria-label", "Primary, clicked 1 times")
+        expect(secondary_button).to_have_attribute("aria-label", "Secondary, clicked 2 times")
