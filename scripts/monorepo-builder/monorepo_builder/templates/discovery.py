@@ -203,6 +203,12 @@ _TEMPLATE_METADATA: dict[str, tuple[TemplateCategory, str | None, bool, str | No
         False,
         None,
     ),
+    "streamlit-component": (
+        TemplateCategory.MIXED,
+        "Streamlit V2 custom component with React/TypeScript frontend",
+        False,
+        None,
+    ),
     "complex-python-1": (
         TemplateCategory.PYTHON,
         "Complex Python monorepo with library and application subprojects",

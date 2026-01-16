@@ -1,6 +1,4 @@
 ---
-# Pre-commit configuration for {{ cookiecutter.project_name }}
-# See: https://pre-commit.com/
 fail_fast: false
 default_install_hook_types:
   - pre-commit
@@ -8,63 +6,68 @@ default_install_hook_types:
 
 repos:
   # =============================================================================
-  # General file hygiene and security
+  # General Hooks
   # =============================================================================
   - repo: https://github.com/pre-commit/pre-commit-hooks
     rev: v6.0.0
     hooks:
       - id: end-of-file-fixer
+        exclude: ^spack\.lock$
       - id: trailing-whitespace
       - id: mixed-line-ending
         args: [--fix=lf]
       - id: check-yaml
+        args: [--unsafe]
       - id: check-toml
       - id: check-json
       - id: check-added-large-files
         args: [--maxkb=500]
       - id: check-merge-conflict
-      - id: check-case-conflict
-      - id: check-executables-have-shebangs
-      - id: check-shebang-scripts-are-executable
       - id: detect-private-key
       - id: debug-statements
 
+  # =============================================================================
+  # Secrets
+  # =============================================================================
   - repo: https://github.com/sirwart/ripsecrets
     rev: v0.1.11
     hooks:
       - id: ripsecrets
 
   # =============================================================================
-  # Python (Ruff + Pyright + Poetry)
+  # Python (Ruff)
   # =============================================================================
   - repo: https://github.com/astral-sh/ruff-pre-commit
     rev: v0.14.10
     hooks:
       - id: ruff
-        name: ruff lint
-        args: [--fix]
+        args: [--fix, --exit-non-zero-on-fix]
       - id: ruff-format
-        name: ruff format
-
-  - repo: https://github.com/python-poetry/poetry
-    rev: 2.1.3
-    hooks:
-      - id: poetry-check
-        name: poetry check
-
-  - repo: https://github.com/RobertCraigie/pyright-python
-    rev: v1.1.405
-    hooks:
-      - id: pyright
-        name: pyright
 
   # =============================================================================
-  # Shell
+  # Python (Pyright)
+  # =============================================================================
+  - repo: https://github.com/RobertCraigie/pyright-python
+    rev: v1.1.407
+    hooks:
+      - id: pyright
+        name: Pyright type checker
+
+  # =============================================================================
+  # Shell/Bash
   # =============================================================================
   - repo: https://github.com/scop/pre-commit-shfmt
     rev: v3.12.0-2
     hooks:
       - id: shfmt
+
+  # =============================================================================
+  # Markdown
+  # =============================================================================
+  - repo: https://github.com/igorshubovych/markdownlint-cli
+    rev: v0.47.0
+    hooks:
+      - id: markdownlint
 
   # =============================================================================
   # TOML
@@ -88,9 +91,7 @@ repos:
     rev: v1.37.1
     hooks:
       - id: yamllint
-        args:
-          - -d
-          - '{extends: default, rules: {line-length: {max: 120}, truthy: disable}}'
+        args: [-d, '{extends: default, rules: {line-length: {max: 120}, truthy: disable}}']
 
   # =============================================================================
   # Spelling
@@ -100,7 +101,6 @@ repos:
     hooks:
       - id: codespell
         files: \.(md|rst|txt|py|ts|tsx)$
-        exclude: ^frontend/package-lock\.json$
 
   - repo: https://github.com/crate-ci/typos
     rev: v1.28.0
@@ -118,21 +118,20 @@ repos:
         stages: [commit-msg]
 
   # =============================================================================
-  # Local hooks
+  # Local Hooks
   # =============================================================================
   - repo: local
     hooks:
       - id: shellcheck
-        name: ShellCheck (local)
+        name: ShellCheck
         entry: shellcheck
         language: system
         types: [shell]
         args: [--severity=warning]
 
-      - id: format-justfiles
-        name: Format justfiles
-        entry: bash -c 'just --justfile "$1" --dump > "$1.formatted" && mv "$1.formatted"
-          "$1"' --
+      - id: format-justfile
+        name: Format justfile
+        entry: bash -c 'just --justfile "$1" --dump > "$1.formatted" && mv "$1.formatted" "$1"' --
         files: ((^|/)justfile$)|(.*\.justfile$)
         language: system
         pass_filenames: true

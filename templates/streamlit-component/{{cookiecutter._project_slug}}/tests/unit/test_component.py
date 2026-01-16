@@ -90,7 +90,7 @@ def test_color_variants_are_valid(color: str) -> None:
     # The color parameter should accept the given values
     # This is a static check - actual validation happens at runtime
     assert sig.parameters["color"].annotation is not None
-    # Ensure the parametrized color is a valid string
+    # Ensure the parameterized color is a valid string
     assert isinstance(color, str)
 
 
@@ -105,7 +105,7 @@ def test_size_variants_are_valid(size: str) -> None:
     sig = inspect.signature(counter_button)
     # The size parameter should accept the given values
     assert sig.parameters["size"].annotation is not None
-    # Ensure the parametrized size is a valid string
+    # Ensure the parameterized size is a valid string
     assert isinstance(size, str)
 
 

@@ -71,6 +71,23 @@ def ensure_trailing_newlines(root: Path, files: list[str] | None = None) -> list
     return messages
 
 
+def format_justfile(root: Path) -> str:
+    """Format the justfile using 'just --dump'."""
+    justfile = root / "justfile"
+    if not justfile.exists():
+        return "format justfile: SKIPPED (not found)"
+
+    code, output = run(["just", "--justfile", str(justfile), "--dump"])
+    if code != 0:
+        return f"format justfile: FAILED: {output}"
+
+    try:
+        justfile.write_text(output + "\n", encoding="utf-8")
+        return "format justfile: OK"
+    except Exception as e:  # noqa: BLE001
+        return f"format justfile: FAILED: {e}"
+
+
 # =============================================================================
 # Git utilities (from cookiecutter_hooks.git)
 # =============================================================================
@@ -234,6 +251,10 @@ def main() -> None:
     if include_animation_tests.lower() not in ("y", "yes", "true", "1"):
         messages = remove_directories(root, ["animation_tests"])
         logger.log_all(messages)
+
+    # Format justfile (must be done before git init to avoid dirty state)
+    message = format_justfile(root)
+    logger.log(message)
 
     # Initialize git repository (skipped in monorepo context)
     success, message = git_init(root)

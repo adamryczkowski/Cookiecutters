@@ -163,6 +163,12 @@ repos:
         entry: bash -lc 'env -u GIT_INDEX_FILE just test-the-template simple-rust'
         pass_filenames: false
         files: ^templates/simple-rust/
+      - id: test-template-streamlit-component
+        name: 'Test cookiecutter template: streamlit-component'
+        language: system
+        entry: bash -lc 'env -u GIT_INDEX_FILE just test-the-template streamlit-component'
+        pass_filenames: false
+        files: ^templates/streamlit-component/
       - id: test-monorepo-builder
         name: 'Test monorepo-builder: validate and test'
         language: system

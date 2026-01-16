@@ -32,6 +32,7 @@ This repository provides opinionated, production-ready project scaffolds for mul
 | [`asciidoc-framework`](templates/asciidoc-framework) | Documentation | AsciiDoc documentation with Asciidoctor, PlantUML, and diagrams |
 | [`slidev-presentation`](templates/slidev-presentation) | Presentation | Slidev presentation-as-code with Node.js |
 | [`flutter-cpp-ffi`](templates/flutter-cpp-ffi) | Mobile | Flutter application with C++ native code via FFI |
+| [`streamlit-component`](templates/streamlit-component) | Mixed | Streamlit V2 custom component with React/TypeScript frontend |
 
 ## Prerequisites
 
