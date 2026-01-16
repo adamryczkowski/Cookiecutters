@@ -133,13 +133,22 @@ install-frontend:
 
 # Install Playwright browsers
 install-playwright: install-deps
+    #!/usr/bin/env bash
+    set -euo pipefail
+    if [ -f ".mamba-activate.sh" ]; then
+      source ./.mamba-activate.sh
+    elif [ -f ".spack-activate.sh" ]; then
+      source ./.spack-activate.sh
+    fi
     poetry run playwright install chromium
 
 # Install prek hooks into .git/hooks
 install-hooks: install-deps
     #!/usr/bin/env bash
     set -euo pipefail
-    if [ -f ".spack-activate.sh" ]; then
+    if [ -f ".mamba-activate.sh" ]; then
+      source ./.mamba-activate.sh
+    elif [ -f ".spack-activate.sh" ]; then
       source ./.spack-activate.sh
     fi
     poetry run prek install --install-hooks
@@ -186,6 +195,13 @@ typecheck-frontend:
 
 # Start the example Streamlit app
 dev-app: build-frontend
+    #!/usr/bin/env bash
+    set -euo pipefail
+    if [ -f ".mamba-activate.sh" ]; then
+      source ./.mamba-activate.sh
+    elif [ -f ".spack-activate.sh" ]; then
+      source ./.spack-activate.sh
+    fi
     poetry run streamlit run example_app/app.py
 
 # Show development instructions
@@ -202,6 +218,11 @@ dev:
 test:
     #!/usr/bin/env bash
     set -euo pipefail
+    if [ -f ".mamba-activate.sh" ]; then
+      source ./.mamba-activate.sh
+    elif [ -f ".spack-activate.sh" ]; then
+      source ./.spack-activate.sh
+    fi
     poetry run coverage run -m pytest tests/ -q
     poetry run coverage report -m
 
@@ -214,14 +235,35 @@ test-all: test test-frontend
 
 # Run E2E tests with Playwright
 test-e2e: build-frontend install-playwright
+    #!/usr/bin/env bash
+    set -euo pipefail
+    if [ -f ".mamba-activate.sh" ]; then
+      source ./.mamba-activate.sh
+    elif [ -f ".spack-activate.sh" ]; then
+      source ./.spack-activate.sh
+    fi
     poetry run pytest e2e_playwright/ -v
 
 # Run E2E tests in headed mode (visible browser)
 test-e2e-headed: build-frontend install-playwright
+    #!/usr/bin/env bash
+    set -euo pipefail
+    if [ -f ".mamba-activate.sh" ]; then
+      source ./.mamba-activate.sh
+    elif [ -f ".spack-activate.sh" ]; then
+      source ./.spack-activate.sh
+    fi
     poetry run pytest e2e_playwright/ -v --headed
 
 # Run E2E tests with debug output
 test-e2e-debug: build-frontend install-playwright
+    #!/usr/bin/env bash
+    set -euo pipefail
+    if [ -f ".mamba-activate.sh" ]; then
+      source ./.mamba-activate.sh
+    elif [ -f ".spack-activate.sh" ]; then
+      source ./.spack-activate.sh
+    fi
     PWDEBUG=1 poetry run pytest e2e_playwright/ -v --headed
 
 {% if cookiecutter.include_visual_tests == 'y' %}
@@ -231,10 +273,24 @@ test-e2e-debug: build-frontend install-playwright
 
 # Run visual regression tests
 test-visual: build-frontend install-playwright
+    #!/usr/bin/env bash
+    set -euo pipefail
+    if [ -f ".mamba-activate.sh" ]; then
+      source ./.mamba-activate.sh
+    elif [ -f ".spack-activate.sh" ]; then
+      source ./.spack-activate.sh
+    fi
     poetry run pytest visual_tests/ -v
 
 # Update visual test baselines
 update-visual-baselines: build-frontend install-playwright
+    #!/usr/bin/env bash
+    set -euo pipefail
+    if [ -f ".mamba-activate.sh" ]; then
+      source ./.mamba-activate.sh
+    elif [ -f ".spack-activate.sh" ]; then
+      source ./.spack-activate.sh
+    fi
     poetry run pytest visual_tests/ -v --update-baselines
 
 {% endif %}
@@ -245,6 +301,13 @@ update-visual-baselines: build-frontend install-playwright
 
 # Run animation tests
 test-animation: build-frontend install-playwright
+    #!/usr/bin/env bash
+    set -euo pipefail
+    if [ -f ".mamba-activate.sh" ]; then
+      source ./.mamba-activate.sh
+    elif [ -f ".spack-activate.sh" ]; then
+      source ./.spack-activate.sh
+    fi
     poetry run pytest animation_tests/ -v
 
 {% endif %}
@@ -257,12 +320,26 @@ test-full: test test-frontend test-e2e{% if cookiecutter.include_visual_tests ==
 
 # Static type checking
 typecheck:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    if [ -f ".mamba-activate.sh" ]; then
+      source ./.mamba-activate.sh
+    elif [ -f ".spack-activate.sh" ]; then
+      source ./.spack-activate.sh
+    fi
     poetry run pyright
 
 # Run formatting hooks
 format: install-deps
     #!/usr/bin/env bash
     set -euo pipefail
+
+    # Activate mamba or spack environment
+    if [ -f ".mamba-activate.sh" ]; then
+      source ./.mamba-activate.sh
+    elif [ -f ".spack-activate.sh" ]; then
+      source ./.spack-activate.sh
+    fi
 
     run_fmt() {
       local hook_id="$1"
@@ -294,6 +371,14 @@ format: install-deps
 validate: format
     #!/usr/bin/env bash
     set -euo pipefail
+
+    # Activate mamba or spack environment
+    if [ -f ".mamba-activate.sh" ]; then
+      source ./.mamba-activate.sh
+    elif [ -f ".spack-activate.sh" ]; then
+      source ./.spack-activate.sh
+    fi
+
     echo "==> Running all prek hooks"
     poetry run prek run --all-files
 
@@ -305,6 +390,11 @@ validate: format
 package:
     #!/usr/bin/env bash
     set -euo pipefail
+    if [ -f ".mamba-activate.sh" ]; then
+      source ./.mamba-activate.sh
+    elif [ -f ".spack-activate.sh" ]; then
+      source ./.spack-activate.sh
+    fi
     poetry check
     poetry build -f wheel
 
@@ -331,6 +421,13 @@ clean:
 
 # Upgrade prek hooks to latest versions
 upgrade-prek-dependencies:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    if [ -f ".mamba-activate.sh" ]; then
+      source ./.mamba-activate.sh
+    elif [ -f ".spack-activate.sh" ]; then
+      source ./.spack-activate.sh
+    fi
     poetry run prek auto-update --freeze
 
 alias update-prek := upgrade-prek-dependencies
@@ -338,6 +435,13 @@ alias update-pre-commit := upgrade-prek-dependencies
 
 # Upgrade Poetry dependencies
 upgrade-pip-dependencies:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    if [ -f ".mamba-activate.sh" ]; then
+      source ./.mamba-activate.sh
+    elif [ -f ".spack-activate.sh" ]; then
+      source ./.spack-activate.sh
+    fi
     poetry update
 
 # Upgrade all dependencies
