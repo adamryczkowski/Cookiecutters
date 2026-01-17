@@ -1,0 +1,43 @@
+[build-system]
+requires = ["poetry-core>=2.0.0"]
+build-backend = "poetry.core.masonry.api"
+
+[project]
+name = "lxd-template-tests"
+version = "0.1.0"
+description = "LXD container tests for cookiecutter templates"
+readme = "README.md"
+requires-python = ">= 3.12"
+authors = [{ name = "Template Tester", email = "test@example.com" }]
+keywords = ["lxd", "testing", "cookiecutter", "containers"]
+
+[project.scripts]
+lxd-test = "lxd_tests.cli:main"
+
+[tool.poetry]
+packages = [{ include = "lxd_tests" }]
+
+[tool.poetry.dependencies]
+python = "^3.12"
+pylxd = "^2.3"
+pytest = "^8.3"
+pytest-xdist = "^3.5"
+click = "^8.3"
+
+[tool.poetry.group.dev.dependencies]
+ruff = "^0.9"
+
+[tool.pytest.ini_options]
+testpaths = ["."]
+markers = [
+  "slow: marks tests as slow (deselect with '-m \"not slow\"')",
+  "requires_lxd: marks tests that require LXD",
+]
+addopts = "-v --tb=short"
+
+[tool.ruff]
+line-length = 100
+target-version = "py312"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "W"]

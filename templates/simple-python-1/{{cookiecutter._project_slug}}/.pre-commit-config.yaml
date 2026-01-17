@@ -104,10 +104,10 @@ repos:
   # =============================================================================
   - repo: local
     hooks:
-      # ShellCheck (local installation, no Docker)
+      # ShellCheck (uses wrapper to find shellcheck in Spack if not in PATH)
       - id: shellcheck
         name: ShellCheck (local)
-        entry: shellcheck
+        entry: bash scripts/shellcheck-wrapper.sh
         language: system
         types: [shell]
 

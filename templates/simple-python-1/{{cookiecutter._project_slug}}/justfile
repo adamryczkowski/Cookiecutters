@@ -136,6 +136,12 @@ format: install-deps
     #!/usr/bin/env bash
     set -euo pipefail
 
+    # Source Spack environment if available (needed for shellcheck and other Spack tools)
+    if [ -f ".spack-activate.sh" ]; then
+      # shellcheck disable=SC1091
+      source ./.spack-activate.sh
+    fi
+
     # Helper function to run a formatter with clean output
     run_fmt() {
       local hook_id="$1"
@@ -171,6 +177,11 @@ format: install-deps
 validate: format
     #!/usr/bin/env bash
     set -euo pipefail
+    # Source Spack environment if available (needed for shellcheck and other Spack tools)
+    if [ -f ".spack-activate.sh" ]; then
+      # shellcheck disable=SC1091
+      source ./.spack-activate.sh
+    fi
     echo "==> Running all prek hooks"
     poetry run prek run --all-files
 

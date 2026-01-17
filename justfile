@@ -138,6 +138,81 @@ ensure-tools: ensure-spack
     # Ensure shellcheck is available for pre-commit hooks
     ./scripts/ensure-shellcheck.sh
 
+    # Install root workspace venv with all sub-projects (optional - may fail if pylxd deps unavailable)
+    # This provides CLIs like lxd-test, monorepo-builder, spack-version-discovery
+    # Skip if SKIP_WORKSPACE_VENV is set (e.g., in LXD container tests)
+    if [ "${SKIP_WORKSPACE_VENV:-}" != "1" ]; then
+      just ensure-workspace-venv || echo "⚠ Workspace venv installation failed (optional - continuing)"
+    fi
+
+# Install the unified workspace venv with all sub-projects as editable dependencies
+[private]
+ensure-workspace-venv:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    export PATH="${HOME}/.local/bin:${PATH}"
+    export POETRY_KEYRING_ENABLED=false
+
+    # Check if root pyproject.toml exists
+    if [ ! -f "pyproject.toml" ]; then
+      echo "ERROR: Root pyproject.toml not found" >&2
+      exit 1
+    fi
+
+    # Fast-path: skip if venv exists and all CLIs work
+    # Poetry creates venv in cache directory, use poetry env info to find it
+    VENV_PATH=$(poetry env info --path 2>/dev/null || true)
+    if [ -n "$VENV_PATH" ] && [ -d "$VENV_PATH" ]; then
+      VENV_BIN="$VENV_PATH/bin"
+      if [ -x "$VENV_BIN/python" ]; then
+        # Check if all CLIs are available
+        if "$VENV_BIN/spack-version-discovery" --help >/dev/null 2>&1 && \
+           "$VENV_BIN/monorepo-builder" --help >/dev/null 2>&1 && \
+           "$VENV_BIN/lxd-test" --help >/dev/null 2>&1; then
+          echo "✓ Workspace venv is already set up with all CLIs."
+          echo ""
+          echo "To activate: eval \$(poetry env activate)"
+          echo "Or run: just activate"
+          exit 0
+        fi
+      fi
+    fi
+
+    echo "Installing workspace venv with all sub-projects..."
+    poetry install --quiet
+
+    echo ""
+    echo "✓ Workspace venv installed successfully!"
+    echo ""
+    echo "Available CLIs after activation:"
+    echo "  - spack-version-discovery  (from version-discovery/)"
+    echo "  - monorepo-builder         (from scripts/monorepo-builder/)"
+    echo "  - lxd-test                 (from tests/lxd/)"
+    echo ""
+    echo "To activate: eval \$(poetry env activate)"
+    echo "Or run: just activate"
+
+# Show command to activate the workspace venv (provides all CLIs)
+activate:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    export PATH="${HOME}/.local/bin:${PATH}"
+    VENV_PATH=$(poetry env info --path 2>/dev/null || true)
+    if [ -z "$VENV_PATH" ] || [ ! -d "$VENV_PATH" ]; then
+      echo "Workspace venv not found. Run 'just setup' first." >&2
+      exit 1
+    fi
+    echo ""
+    echo "Run this command to activate the workspace venv:"
+    echo ""
+    echo "  eval \$(poetry env activate)"
+    echo ""
+    echo "After activation, these CLIs will be available:"
+    echo "  - spack-version-discovery"
+    echo "  - monorepo-builder"
+    echo "  - lxd-test"
+    echo ""
+
 # Ensure Spack is installed to ~/.local/share/spack
 [private]
 ensure-spack:
@@ -1674,3 +1749,129 @@ upgrade-vcpkg:
 # Uninstall vcpkg (only if installed via install-vcpkg)
 uninstall-vcpkg:
     ./scripts/uninstall-vcpkg.sh
+
+# ------------------------------------------------------------------------------
+# LXD Container Testing
+# ------------------------------------------------------------------------------
+# These actions run template tests inside isolated LXD containers running
+# vanilla Ubuntu 24.04 LTS. This ensures templates work on a clean system.
+#
+# Prerequisites:
+#   - LXD installed and configured (sudo snap install lxd && sudo lxd init --auto)
+#   - User in lxd group (sudo adduser $USER lxd && newgrp lxd)
+#   - Ubuntu 24.04 image available (lxc image copy ubuntu:24.04 local: --alias ubuntu-2404)
+#
+# Environment variables for remote LXD:
+#   LXD_ENDPOINT - Remote LXD HTTPS endpoint (e.g., https://host:8443)
+#   LXD_CERT     - Path to client certificate (default: ~/.config/lxc/client.crt)
+#   LXD_KEY      - Path to client key (default: ~/.config/lxc/client.key)
+#   LXD_KEEP_CONTAINERS - Set to 1 to keep containers after test for debugging
+# ------------------------------------------------------------------------------
+
+# Ensure LXD test dependencies are installed
+[private]
+_lxd_test_setup:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    export POETRY_KEYRING_ENABLED=false
+    if [ ! -d "tests/lxd/.venv" ]; then
+      echo "Installing LXD test dependencies..."
+      (cd tests/lxd && poetry install)
+    fi
+
+# Test a single template in an LXD container (Playbook A: full template test)
+# Parameters:
+#   template_name: Name of the template to test (e.g., simple-python-1)
+#   image: Container image (default: ubuntu:24.04)
+
+# host: LXD host endpoint (default: local, or set to https://host:8443 for remote)
+test-template-in-container template_name image="ubuntu:24.04" host="local": _lxd_test_setup
+    #!/usr/bin/env bash
+    set -euo pipefail
+    export LXD_IMAGE="{{ image }}"
+    if [ "{{ host }}" != "local" ]; then
+      export LXD_ENDPOINT="{{ host }}"
+    fi
+    cd tests/lxd
+    poetry run pytest test_full_template.py -k "{{ template_name }}" -v
+
+# Test an initialized template in an LXD container (Playbook B)
+# Parameters:
+#   template_name: Name of the template to test (e.g., simple-python-1)
+#   image: Container image (default: ubuntu:24.04)
+
+# host: LXD host endpoint (default: local, or set to https://host:8443 for remote)
+test-initialized-in-container template_name image="ubuntu:24.04" host="local": _lxd_test_setup
+    #!/usr/bin/env bash
+    set -euo pipefail
+    export LXD_IMAGE="{{ image }}"
+    if [ "{{ host }}" != "local" ]; then
+      export LXD_ENDPOINT="{{ host }}"
+    fi
+    cd tests/lxd
+    poetry run pytest test_initialized_template.py -k "{{ template_name }}" -v
+
+# Test all templates in LXD containers (both playbooks)
+# Parameters:
+#   image: Container image (default: ubuntu:24.04)
+
+# host: LXD host endpoint (default: local, or set to https://host:8443 for remote)
+test-all-in-containers image="ubuntu:24.04" host="local": _lxd_test_setup
+    #!/usr/bin/env bash
+    set -euo pipefail
+    export LXD_IMAGE="{{ image }}"
+    if [ "{{ host }}" != "local" ]; then
+      export LXD_ENDPOINT="{{ host }}"
+    fi
+    cd tests/lxd
+    poetry run pytest -v
+
+# Test all templates in LXD containers in parallel
+# Parameters:
+#   jobs: Number of parallel jobs (default: 4)
+#   image: Container image (default: ubuntu:24.04)
+
+# host: LXD host endpoint (default: local, or set to https://host:8443 for remote)
+test-all-in-containers-parallel jobs="4" image="ubuntu:24.04" host="local": _lxd_test_setup
+    #!/usr/bin/env bash
+    set -euo pipefail
+    export LXD_IMAGE="{{ image }}"
+    if [ "{{ host }}" != "local" ]; then
+      export LXD_ENDPOINT="{{ host }}"
+    fi
+    cd tests/lxd
+    poetry run pytest -v -n {{ jobs }}
+
+# ------------------------------------------------------------------------------
+# Remote LXD Testing via SSH
+# ------------------------------------------------------------------------------
+# These actions run template tests on a remote host via SSH. The source code is
+# synced to the remote host, and tests run using the remote host's local LXD.
+#
+# This is the recommended approach for remote testing because:
+#   - Uses existing SSH access (no LXD network configuration needed)
+#   - No port 8443 or certificate setup required
+#   - Works through firewalls (only SSH port 22 needed)
+#
+# Prerequisites on remote host:
+#   - LXD installed and configured
+#   - just command runner installed (apt install just)
+#   - SSH access configured (key-based authentication recommended)
+# ------------------------------------------------------------------------------
+# Test a single template on a remote LXD host via SSH (Playbook A: full template test)
+# Parameters:
+#   template_name: Name of the template to test (e.g., simple-python-1)
+#   ssh_host: SSH destination (e.g., adam@192.168.42.106)
+
+# image: Container image (default: ubuntu:24.04)
+test-template-remote template_name ssh_host image="ubuntu:24.04":
+    ./scripts/lxd-test-remote.sh "{{ ssh_host }}" full "{{ template_name }}" "{{ image }}"
+
+# Test an initialized template on a remote LXD host via SSH (Playbook B)
+# Parameters:
+#   template_name: Name of the template to test (e.g., simple-python-1)
+#   ssh_host: SSH destination (e.g., adam@192.168.42.106)
+
+# image: Container image (default: ubuntu:24.04)
+test-initialized-remote template_name ssh_host image="ubuntu:24.04":
+    ./scripts/lxd-test-remote.sh "{{ ssh_host }}" initialized "{{ template_name }}" "{{ image }}"

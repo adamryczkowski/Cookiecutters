@@ -10,15 +10,15 @@
 .DS_Store
 Thumbs.db
 
-# Python artifacts (repo root)
-/__pycache__/
-/*.py[cod]
-/*$py.class
-/.pytest_cache/
-/.mypy_cache/
-/.ruff_cache/
-/.coverage*
-/htmlcov/
+# Python artifacts (all directories)
+**/__pycache__/
+*.py[cod]
+*$py.class
+**/.pytest_cache/
+**/.mypy_cache/
+**/.ruff_cache/
+.coverage*
+htmlcov/
 
 # Virtual environments and dotenvs (repo root)
 /.venv/
