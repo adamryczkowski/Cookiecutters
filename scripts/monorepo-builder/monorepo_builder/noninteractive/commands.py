@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import shutil
 import subprocess
+from dataclasses import dataclass, field
 from pathlib import Path
 
 from rich.console import Console
@@ -14,14 +15,27 @@ from monorepo_builder.core.exceptions import (
     MonorepoNotFoundError,
 )
 from monorepo_builder.core.models import EnvironmentConfig, MonorepoConfig, SubprojectConfig
+from monorepo_builder.graph.dependency import DependencyGraph
+from monorepo_builder.graph.topological import TopologicalSorter
 from monorepo_builder.metadata.reader import MetadataReader
 from monorepo_builder.metadata.writer import MetadataWriter
-from monorepo_builder.noninteractive.config_models import SubprojectFileConfig
-from monorepo_builder.noninteractive.config_parser import ConfigParser
+from monorepo_builder.noninteractive.config_models import MonorepoFileConfig, SubprojectFileConfig
+from monorepo_builder.noninteractive.config_parser import ConfigParseError, ConfigParser
 from monorepo_builder.output.root_files import RootFileGenerator
 from monorepo_builder.templates.discovery import TemplateDiscovery
 from monorepo_builder.templates.source_detector import TemplateSourceDetector
 from monorepo_builder.templates.source_resolver import TemplateSourceResolver
+
+
+@dataclass
+class BuildMonorepoResult:
+    """Result of a build_monorepo operation."""
+
+    success: bool
+    monorepo_path: Path | None = None
+    subprojects_created: list[str] = field(default_factory=list)
+    subprojects_failed: list[str] = field(default_factory=list)
+    errors: list[str] = field(default_factory=list)
 
 
 class NonInteractiveCommands:
@@ -399,3 +413,191 @@ class NonInteractiveCommands:
             data["template_source"] = template_source
 
             yaml_processor.write(metadata_path, data)
+
+    def build_monorepo(
+        self,
+        config: MonorepoFileConfig,
+        output_dir: Path | None,
+        templates_dir: Path | None,
+        force: bool,
+        dry_run: bool,
+    ) -> BuildMonorepoResult:
+        """Build a complete monorepo from a configuration file.
+
+        Args:
+            config: Parsed monorepo configuration.
+            output_dir: Override output directory from config.
+            templates_dir: Override templates directory from config.
+            force: If True, overwrite existing directory.
+            dry_run: If True, show what would be created without creating.
+
+        Returns:
+            BuildMonorepoResult with success status and details.
+        """
+        result = BuildMonorepoResult(success=False)
+
+        # Determine output directory
+        effective_output_dir = output_dir or config.output_directory
+        effective_output_dir = effective_output_dir.resolve()
+        result.monorepo_path = effective_output_dir
+
+        # Determine templates directory
+        effective_templates_dir = templates_dir or config.templates_directory
+        if effective_templates_dir is not None:
+            effective_templates_dir = effective_templates_dir.resolve()
+
+        # Validate configuration
+        parser = ConfigParser()
+        validation_errors = parser.validate_monorepo_config(config)
+        if validation_errors:
+            result.errors.extend(validation_errors)
+            return result
+
+        # Build dependency graph and get build order
+        build_order = self._get_build_order(config)
+
+        if dry_run:
+            return self._dry_run_build(config, effective_output_dir, build_order)
+
+        # Step 1: Initialize the monorepo
+        try:
+            self._console.print(f"[bold]Initializing monorepo at {effective_output_dir}...[/bold]")
+            self.init_monorepo(
+                directory=effective_output_dir,
+                name=config.name,
+                python_version=config.environment.python_version,
+                use_spack=config.environment.use_spack,
+                use_mise=config.environment.use_mise,
+                templates_dir=effective_templates_dir,
+                force=force,
+            )
+            self._console.print("[green]✓ Monorepo initialized[/green]")
+        except InvalidConfigurationError as e:
+            result.errors.append(f"Failed to initialize monorepo: {e.message}")
+            return result
+
+        # Step 2: Add subprojects in dependency order
+        self._console.print()
+        self._console.print(f"[bold]Adding {len(build_order)} subprojects...[/bold]")
+
+        for subproject_name in build_order:
+            subproject_config = config.get_subproject(subproject_name)
+            if subproject_config is None:
+                result.errors.append(f"Subproject '{subproject_name}' not found in config")
+                result.subprojects_failed.append(subproject_name)
+                continue
+
+            self._console.print(f"  [dim]Adding {subproject_name}...[/dim]")
+
+            try:
+                self._add_subproject_from_config(
+                    monorepo_dir=effective_output_dir,
+                    subproject_config=subproject_config,
+                    templates_dir=effective_templates_dir,
+                )
+                result.subprojects_created.append(subproject_name)
+                self._console.print(f"  [green]✓ {subproject_name}[/green]")
+            except (InvalidConfigurationError, ConfigParseError) as e:
+                error_msg = str(e) if isinstance(e, ConfigParseError) else e.message
+                result.errors.append(f"Failed to add '{subproject_name}': {error_msg}")
+                result.subprojects_failed.append(subproject_name)
+                self._console.print(f"  [red]✗ {subproject_name}: {error_msg}[/red]")
+
+        # Determine overall success
+        result.success = len(result.subprojects_failed) == 0
+
+        return result
+
+    def _get_build_order(self, config: MonorepoFileConfig) -> list[str]:
+        """Get the build order for subprojects based on dependencies."""
+        graph = DependencyGraph()
+        for subproject in config.subprojects:
+            graph.add_project(subproject.name, list(subproject.dependencies))
+
+        sorter = TopologicalSorter(graph)
+        return sorter.sort()
+
+    def _dry_run_build(
+        self,
+        config: MonorepoFileConfig,
+        output_dir: Path,
+        build_order: list[str],
+    ) -> BuildMonorepoResult:
+        """Show what would be created without actually creating anything."""
+        result = BuildMonorepoResult(success=True, monorepo_path=output_dir)
+
+        self._console.print("[bold yellow]DRY RUN - No files will be created[/bold yellow]")
+        self._console.print()
+        self._console.print(f"[bold]Monorepo:[/bold] {config.name}")
+        self._console.print(f"[bold]Output directory:[/bold] {output_dir}")
+        self._console.print()
+        self._console.print("[bold]Environment:[/bold]")
+        self._console.print(f"  Python version: {config.environment.python_version}")
+        self._console.print(f"  Use Spack: {config.environment.use_spack}")
+        self._console.print(f"  Use mise: {config.environment.use_mise}")
+        self._console.print()
+        self._console.print(f"[bold]Subprojects ({len(build_order)}):[/bold]")
+        self._console.print("[dim]Build order (dependencies first):[/dim]")
+
+        for i, name in enumerate(build_order, 1):
+            subproject = config.get_subproject(name)
+            if subproject:
+                deps = ", ".join(subproject.dependencies) if subproject.dependencies else "none"
+                self._console.print(f"  {i}. [cyan]{name}[/cyan]")
+                self._console.print(f"     Template: {subproject.template}")
+                self._console.print(f"     Path: {subproject.effective_path}")
+                self._console.print(f"     Dependencies: {deps}")
+                if subproject.post_generation.run_update_prek:
+                    self._console.print("     Post-gen: run update-prek")
+                if subproject.post_generation.run_validate:
+                    self._console.print("     Post-gen: run validate")
+                result.subprojects_created.append(name)
+
+        self._console.print()
+        self._console.print("[bold]Root files that would be created:[/bold]")
+        self._console.print("  • justfile")
+        self._console.print("  • .pre-commit-config.yaml")
+        self._console.print("  • .gitignore")
+        self._console.print("  • .editorconfig")
+        self._console.print("  • .monorepo.yaml")
+        self._console.print("  • scripts/common.just")
+        self._console.print("  • README.md")
+
+        return result
+
+    def _add_subproject_from_config(
+        self,
+        monorepo_dir: Path,
+        subproject_config: SubprojectFileConfig,
+        templates_dir: Path | None,
+    ) -> Path:
+        """Add a subproject using a SubprojectFileConfig."""
+        # Extract tool versions and sources
+        tool_versions: dict[str, str] = {}
+        tool_sources: dict[str, str] = {}
+        for tool_name in subproject_config.tools:
+            version = subproject_config.get_tool_version(tool_name)
+            if version:
+                tool_versions[tool_name] = version
+            source = subproject_config.get_tool_source(tool_name)
+            if source:
+                tool_sources[tool_name] = source
+
+        # Convert cookiecutter dict to string values
+        args = {k: str(v) for k, v in subproject_config.cookiecutter.items()}
+
+        return self.add_project(
+            monorepo_dir=monorepo_dir,
+            template=subproject_config.template,
+            name=subproject_config.name,
+            path=subproject_config.path,
+            args=args,
+            tool_versions=tool_versions,
+            tool_sources=tool_sources,
+            run_update_prek=subproject_config.post_generation.run_update_prek,
+            run_validate=subproject_config.post_generation.run_validate,
+            no_hooks=False,
+            dependencies=list(subproject_config.dependencies),
+            templates_dir=templates_dir,
+            config_file=None,
+        )

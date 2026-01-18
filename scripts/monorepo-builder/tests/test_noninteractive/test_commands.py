@@ -6,7 +6,12 @@ from pathlib import Path
 
 import pytest
 from monorepo_builder.core.exceptions import InvalidConfigurationError
-from monorepo_builder.noninteractive import NonInteractiveCommands
+from monorepo_builder.noninteractive import (
+    BuildMonorepoResult,
+    MonorepoFileConfig,
+    NonInteractiveCommands,
+    SubprojectFileConfig,
+)
 
 
 class TestNonInteractiveCommands:
@@ -340,3 +345,155 @@ class TestNonInteractiveCommands:
 
         assert output_dir.exists()
         assert (output_dir / ".monorepo.yaml").exists()
+
+
+class TestBuildMonorepo:
+    """Tests for the build_monorepo method."""
+
+    def test_build_monorepo_dry_run_returns_success(self, tmp_path: Path) -> None:
+        """Dry run should return success without creating files."""
+        commands = NonInteractiveCommands()
+        output_dir = tmp_path / "new-monorepo"
+
+        config = MonorepoFileConfig(
+            name="test-monorepo",
+            output_directory=output_dir,
+            subprojects=[
+                SubprojectFileConfig(template="simple-python-1", name="lib-a"),
+                SubprojectFileConfig(
+                    template="simple-python-1", name="lib-b", dependencies=["lib-a"]
+                ),
+            ],
+        )
+
+        result = commands.build_monorepo(
+            config=config,
+            output_dir=None,
+            templates_dir=None,
+            force=False,
+            dry_run=True,
+        )
+
+        assert result.success is True
+        assert result.monorepo_path == output_dir
+        assert len(result.subprojects_created) == 2
+        assert "lib-a" in result.subprojects_created
+        assert "lib-b" in result.subprojects_created
+        # Directory should NOT be created in dry run
+        assert not output_dir.exists()
+
+    def test_build_monorepo_dry_run_respects_build_order(self, tmp_path: Path) -> None:
+        """Dry run should show subprojects in dependency order."""
+        commands = NonInteractiveCommands()
+        output_dir = tmp_path / "new-monorepo"
+
+        config = MonorepoFileConfig(
+            name="test-monorepo",
+            output_directory=output_dir,
+            subprojects=[
+                SubprojectFileConfig(
+                    template="simple-python-1", name="app", dependencies=["lib-a", "lib-b"]
+                ),
+                SubprojectFileConfig(
+                    template="simple-python-1", name="lib-b", dependencies=["lib-a"]
+                ),
+                SubprojectFileConfig(template="simple-python-1", name="lib-a"),
+            ],
+        )
+
+        result = commands.build_monorepo(
+            config=config,
+            output_dir=None,
+            templates_dir=None,
+            force=False,
+            dry_run=True,
+        )
+
+        assert result.success is True
+        # lib-a should come before lib-b, and both before app
+        assert result.subprojects_created.index("lib-a") < result.subprojects_created.index("lib-b")
+        assert result.subprojects_created.index("lib-b") < result.subprojects_created.index("app")
+
+    def test_build_monorepo_validates_circular_dependencies(self, tmp_path: Path) -> None:
+        """Should fail validation for circular dependencies."""
+        commands = NonInteractiveCommands()
+        output_dir = tmp_path / "new-monorepo"
+
+        config = MonorepoFileConfig(
+            name="test-monorepo",
+            output_directory=output_dir,
+            subprojects=[
+                SubprojectFileConfig(
+                    template="simple-python-1", name="lib-a", dependencies=["lib-b"]
+                ),
+                SubprojectFileConfig(
+                    template="simple-python-1", name="lib-b", dependencies=["lib-a"]
+                ),
+            ],
+        )
+
+        result = commands.build_monorepo(
+            config=config,
+            output_dir=None,
+            templates_dir=None,
+            force=False,
+            dry_run=False,
+        )
+
+        assert result.success is False
+        assert len(result.errors) > 0
+        assert any("circular" in error.lower() for error in result.errors)
+
+    def test_build_monorepo_uses_output_override(self, tmp_path: Path) -> None:
+        """Should use output_dir parameter over config value."""
+        commands = NonInteractiveCommands()
+        config_output = tmp_path / "config-output"
+        override_output = tmp_path / "override-output"
+
+        config = MonorepoFileConfig(
+            name="test-monorepo",
+            output_directory=config_output,
+            subprojects=[],
+        )
+
+        result = commands.build_monorepo(
+            config=config,
+            output_dir=override_output,
+            templates_dir=None,
+            force=False,
+            dry_run=True,
+        )
+
+        assert result.monorepo_path == override_output
+
+    def test_build_monorepo_result_dataclass(self) -> None:
+        """BuildMonorepoResult should have correct default values."""
+        result = BuildMonorepoResult(success=True)
+
+        assert result.success is True
+        assert result.monorepo_path is None
+        assert result.subprojects_created == []
+        assert result.subprojects_failed == []
+        assert result.errors == []
+
+    def test_build_monorepo_empty_subprojects_dry_run(self, tmp_path: Path) -> None:
+        """Should handle empty subprojects list in dry run."""
+        commands = NonInteractiveCommands()
+        output_dir = tmp_path / "new-monorepo"
+
+        config = MonorepoFileConfig(
+            name="test-monorepo",
+            output_directory=output_dir,
+            subprojects=[],
+        )
+
+        result = commands.build_monorepo(
+            config=config,
+            output_dir=None,
+            templates_dir=None,
+            force=False,
+            dry_run=True,
+        )
+
+        assert result.success is True
+        assert result.subprojects_created == []

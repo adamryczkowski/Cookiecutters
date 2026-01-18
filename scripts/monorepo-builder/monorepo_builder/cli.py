@@ -1563,6 +1563,169 @@ def add_project(
         raise typer.Exit(130) from None
 
 
+@app.command()
+def build(
+    config_file: Annotated[
+        Path,
+        typer.Argument(
+            help="Path to the monorepo configuration file (TOML).",
+        ),
+    ],
+    output: Annotated[
+        Optional[Path],
+        typer.Option(
+            "--output",
+            "-o",
+            help="Output directory (overrides config file setting).",
+        ),
+    ] = None,
+    templates_dir: Annotated[
+        Optional[Path],
+        typer.Option(
+            "--templates-dir",
+            "-t",
+            help="Templates directory (overrides config file setting).",
+        ),
+    ] = None,
+    force: Annotated[
+        bool,
+        typer.Option(
+            "--force",
+            "-f",
+            help="Overwrite existing directory.",
+        ),
+    ] = False,
+    dry_run: Annotated[
+        bool,
+        typer.Option(
+            "--dry-run",
+            help="Show what would be created without creating.",
+        ),
+    ] = False,
+) -> None:
+    """Build a complete monorepo from a configuration file.
+
+    This command reads a TOML configuration file that describes the entire
+    monorepo structure including all subprojects, their dependencies, and
+    tool requirements. It then creates the monorepo with all subprojects
+    in the correct dependency order.
+
+    Example configuration file (monorepo.toml):
+
+        [monorepo]
+        name = "my-monorepo"
+        output_directory = "/path/to/output"
+
+        [environment]
+        python_version = "3.12"
+        use_mise = true
+
+        [[subproject]]
+        template = "simple-python-1"
+        name = "core-lib"
+
+        [[subproject]]
+        template = "simple-python-1"
+        name = "api-service"
+        dependencies = ["core-lib"]
+
+    Examples:
+        # Build from config file
+        monorepo-builder build monorepo.toml
+
+        # Build with custom output directory
+        monorepo-builder build monorepo.toml --output /tmp/my-monorepo
+
+        # Preview what would be created
+        monorepo-builder build monorepo.toml --dry-run
+    """
+    from monorepo_builder.noninteractive import (
+        ConfigParseError,
+        ConfigParser,
+        NonInteractiveCommands,
+    )
+
+    console.print("[bold blue]Monorepo Builder - Build from Configuration[/bold blue]")
+    console.print()
+
+    try:
+        # Parse configuration file
+        parser = ConfigParser()
+        try:
+            config = parser.parse_monorepo_config(config_file)
+        except ConfigParseError as e:
+            console.print(f"[bold red]Configuration error:[/bold red] {e.message}")
+            if e.errors:
+                for error in e.errors:
+                    console.print(f"  [red]• {error}[/red]")
+            raise typer.Exit(1) from e
+
+        # Build the monorepo
+        commands = NonInteractiveCommands(console=console)
+        result = commands.build_monorepo(
+            config=config,
+            output_dir=output,
+            templates_dir=templates_dir,
+            force=force,
+            dry_run=dry_run,
+        )
+
+        if dry_run:
+            # Dry run output is handled by build_monorepo
+            raise typer.Exit(0)
+
+        console.print()
+        if result.success:
+            console.print("[bold green]✓ Monorepo built successfully![/bold green]")
+            console.print()
+            console.print(f"Location: [bold]{result.monorepo_path}[/bold]")
+            console.print()
+            console.print(f"[bold]Subprojects created ({len(result.subprojects_created)}):[/bold]")
+            for name in result.subprojects_created:
+                console.print(f"  • [green]{name}[/green]")
+            console.print()
+            console.print("[dim]Next steps:[/dim]")
+            console.print(f"  cd {result.monorepo_path}")
+            console.print("  git init")
+            console.print("  just setup")
+        else:
+            console.print("[bold red]✗ Monorepo build failed[/bold red]")
+            console.print()
+            if result.subprojects_created:
+                console.print(
+                    f"[bold]Subprojects created ({len(result.subprojects_created)}):[/bold]"
+                )
+                for name in result.subprojects_created:
+                    console.print(f"  • [green]{name}[/green]")
+            if result.subprojects_failed:
+                console.print(
+                    f"[bold]Subprojects failed ({len(result.subprojects_failed)}):[/bold]"
+                )
+                for name in result.subprojects_failed:
+                    console.print(f"  • [red]{name}[/red]")
+            if result.errors:
+                console.print()
+                console.print("[bold]Errors:[/bold]")
+                for error in result.errors:
+                    console.print(f"  [red]• {error}[/red]")
+            raise typer.Exit(1)
+
+    except InvalidConfigurationError as e:
+        console.print()
+        console.print(f"[bold red]Error:[/bold red] {e.message}")
+        raise typer.Exit(1) from e
+
+    except MonorepoBuilderError as e:
+        console.print()
+        console.print(f"[bold red]Error:[/bold red] {e.message}")
+        raise typer.Exit(1) from e
+
+    except KeyboardInterrupt:
+        console.print()
+        console.print("[yellow]Operation cancelled by user.[/yellow]")
+        raise typer.Exit(130) from None
+
+
 def _parse_key_value_list(items: list[str]) -> dict[str, str]:
     """Parse a list of KEY=VALUE strings into a dictionary."""
     result: dict[str, str] = {}
