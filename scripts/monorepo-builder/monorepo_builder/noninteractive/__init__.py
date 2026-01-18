@@ -1,5 +1,6 @@
 """Non-interactive mode support for monorepo-builder."""
 
+from monorepo_builder.noninteractive.commands import NonInteractiveCommands
 from monorepo_builder.noninteractive.config_models import (
     EnvironmentFileConfig,
     MonorepoFileConfig,
@@ -14,6 +15,7 @@ __all__ = [
     "ConfigParser",
     "EnvironmentFileConfig",
     "MonorepoFileConfig",
+    "NonInteractiveCommands",
     "PostGenerationConfig",
     "SubprojectFileConfig",
     "ToolConfig",

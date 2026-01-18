@@ -1266,5 +1266,121 @@ def list_args(
             console.print(f"[dim]Total: {len(arguments)} public arguments[/dim]")
 
 
+@app.command()
+def init(
+    directory: Annotated[
+        Path,
+        typer.Argument(
+            help="Path to create the monorepo (must not exist unless --force is used).",
+        ),
+    ],
+    name: Annotated[
+        Optional[str],
+        typer.Option(
+            "--name",
+            "-n",
+            help="Monorepo name (defaults to directory name).",
+        ),
+    ] = None,
+    python_version: Annotated[
+        str,
+        typer.Option(
+            "--python-version",
+            help="Python version to use.",
+        ),
+    ] = "3.12",
+    use_spack: Annotated[
+        bool,
+        typer.Option(
+            "--use-spack",
+            help="Enable Spack for environment management.",
+        ),
+    ] = False,
+    use_mise: Annotated[
+        bool,
+        typer.Option(
+            "--use-mise",
+            help="Enable mise for environment management.",
+        ),
+    ] = True,
+    templates_dir: Annotated[
+        Optional[Path],
+        typer.Option(
+            "--templates-dir",
+            "-t",
+            help="Path to templates directory.",
+        ),
+    ] = None,
+    force: Annotated[
+        bool,
+        typer.Option(
+            "--force",
+            "-f",
+            help="Overwrite if directory exists.",
+        ),
+    ] = False,
+) -> None:
+    """Initialize an empty monorepo structure.
+
+    Creates a new monorepo directory with all the necessary root files
+    (justfile, .pre-commit-config.yaml, .gitignore, .editorconfig,
+    .monorepo.yaml, README.md) but no subprojects.
+
+    Use 'monorepo-builder add' or 'monorepo-builder add-project' to add
+    subprojects after initialization.
+    """
+    from monorepo_builder.noninteractive import NonInteractiveCommands
+
+    console.print("[bold blue]Monorepo Builder - Initialize[/bold blue]")
+    console.print()
+
+    try:
+        commands = NonInteractiveCommands(console=console)
+        monorepo_path = commands.init_monorepo(
+            directory=directory,
+            name=name,
+            python_version=python_version,
+            use_spack=use_spack,
+            use_mise=use_mise,
+            templates_dir=templates_dir,
+            force=force,
+        )
+
+        console.print()
+        console.print("[bold green]✓ Monorepo initialized successfully![/bold green]")
+        console.print()
+        console.print(f"Location: [bold]{monorepo_path}[/bold]")
+        console.print()
+        console.print("[bold]Generated files:[/bold]")
+        console.print("  • justfile")
+        console.print("  • .pre-commit-config.yaml")
+        console.print("  • .gitignore")
+        console.print("  • .editorconfig")
+        console.print("  • .monorepo.yaml")
+        console.print("  • scripts/common.just")
+        console.print("  • README.md")
+        console.print()
+        console.print("[dim]Next steps:[/dim]")
+        console.print(f"  cd {monorepo_path}")
+        console.print("  git init")
+        console.print("  monorepo-builder add  # Add subprojects interactively")
+        console.print("  # or: monorepo-builder add-project --template <template> --name <name>")
+
+    except InvalidConfigurationError as e:
+        console.print()
+        console.print(f"[bold red]Error:[/bold red] {e.message}")
+        raise typer.Exit(1) from e
+
+    except MonorepoBuilderError as e:
+        console.print()
+        console.print(f"[bold red]Error:[/bold red] {e.message}")
+        raise typer.Exit(1) from e
+
+    except KeyboardInterrupt:
+        console.print()
+        console.print("[yellow]Operation cancelled by user.[/yellow]")
+        raise typer.Exit(130) from None
+
+
 if __name__ == "__main__":
     app()
