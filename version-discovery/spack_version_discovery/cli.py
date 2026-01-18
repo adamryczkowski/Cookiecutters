@@ -1,6 +1,7 @@
 """Command-line interface for spack-version-discovery."""
 
 import asyncio
+import re
 from pathlib import Path
 from typing import Annotated
 
@@ -10,9 +11,44 @@ from rich.console import Console
 from rich.table import Table
 
 from spack_version_discovery import __version__
+from spack_version_discovery.major_version import get_major_version
 from spack_version_discovery.models import ToolRequirement, VersionInfo, VersionSource
 from spack_version_discovery.service import VersionDiscoveryService
 from spack_version_discovery.sorter import SortingConfig
+
+
+def format_version_for_output(version_str: str, tool_name: str) -> str:
+    """Format version string based on tool's major version rules.
+
+    For tools where only the major version matters (like protoc, gcc, node),
+    truncate the version to just the major version. For tools where major.minor
+    matters (like python, cmake), keep both components.
+
+    Args:
+        version_str: Full version string (e.g., "33.1", "3.12.5")
+        tool_name: Tool name for determining format rules
+
+    Returns:
+        Formatted version string
+    """
+    # Get the major version tuple for this tool
+    # Parse version into tuple of integers
+    parts = re.findall(r"\d+", version_str)
+    if not parts:
+        return version_str
+
+    version_tuple = tuple(int(p) for p in parts)
+    major_tuple = get_major_version(tool_name, version_tuple)
+
+    # Format the major version tuple back to a string
+    if len(major_tuple) == 1:
+        # Major only (e.g., protoc, gcc, node)
+        return str(major_tuple[0])
+    elif len(major_tuple) >= 2:
+        # Major.minor (e.g., python, cmake)
+        return f"{major_tuple[0]}.{major_tuple[1]}"
+    else:
+        return version_str
 
 
 def normalize_version_string(version_str: str) -> str:
@@ -103,7 +139,7 @@ def filter_latest_patch_versions(versions: list[VersionInfo]) -> list[VersionInf
             if v.version in spack_installed_versions:
                 continue
 
-            # Skip if there's a spack_installed version with higher or equal patch for this (major, minor)
+            # Skip if spack_installed has higher/equal patch for this (major, minor)
             if (
                 major_minor in spack_installed_by_minor
                 and parsed <= spack_installed_by_minor[major_minor]
@@ -216,22 +252,15 @@ def discover(
             for v in sorted_versions:
                 if v != result.selected:
                     if v.is_installed:
-                        alternatives.append(
-                            f"{v.version} ({v.source.value}) [installed]"
-                        )
+                        alternatives.append(f"{v.version} ({v.source.value}) [installed]")
                     else:
                         alternatives.append(f"{v.version} ({v.source.value})")
             # Show first 3 alternatives by default
             if alternatives:
                 if len(alternatives) > 3 and not show_all:
-                    alt_str = (
-                        ", ".join(alternatives[:3])
-                        + f" (+{len(alternatives) - 3} more)"
-                    )
+                    alt_str = ", ".join(alternatives[:3]) + f" (+{len(alternatives) - 3} more)"
                 else:
-                    alt_str = ", ".join(
-                        alternatives[:10] if not show_all else alternatives
-                    )
+                    alt_str = ", ".join(alternatives[:10] if not show_all else alternatives)
             else:
                 alt_str = "-"
         else:
@@ -423,53 +452,89 @@ def select(
     if not allow_install:
         versions = [v for v in versions if v.is_installed]
         if not versions:
-            stderr_console.print(
-                f"[red]No installed {tool} versions found. Use --allow-install to see installable versions.[/red]"
-            )
+            msg = f"[red]No installed {tool} versions found. "
+            msg += "Use --allow-install to see installable versions.[/red]"
+            stderr_console.print(msg)
             raise typer.Exit(1)
 
-    # Build menu options (output to stderr for piping)
-    stderr_console.print(f"\n[bold]Available {tool} versions:[/bold]\n")
-    for i, v in enumerate(versions[:20], 1):  # Limit to 20 options
-        installed_marker = (
-            "[green]✓ installed[/green]"
-            if v.is_installed
-            else "[dim](can be installed)[/dim]"
-        )
-        path_info = f" @ {v.path}" if v.path else ""
-        stderr_console.print(
-            f"  \\[{i}] {v.version} ({v.source.value}) {installed_marker}{path_info}"
-        )
+    # Pagination settings
+    page_size = 20
+    current_page = 0
+    total_pages = (len(versions) + page_size - 1) // page_size
 
-    if len(versions) > 20:
-        stderr_console.print(
-            f"\n  [dim]... and {len(versions) - 20} more versions[/dim]"
-        )
+    selected = None
+    while selected is None:
+        # Calculate page bounds
+        start_idx = current_page * page_size
+        end_idx = min(start_idx + page_size, len(versions))
+        page_versions = versions[start_idx:end_idx]
 
-    stderr_console.print("\n  [0] Cancel\n")
-
-    # Get user selection (prompt to stderr, read from stdin)
-    while True:
-        try:
-            # Write prompt to stderr
-            sys.stderr.write("Select option [1]: ")
-            sys.stderr.flush()
-            # Read from stdin
-            choice = sys.stdin.readline().strip()
-            if not choice:
-                choice = "1"
-            choice_num = int(choice)
-            if choice_num == 0:
-                stderr_console.print("[yellow]Cancelled[/yellow]")
-                raise typer.Exit(0)
-            if 1 <= choice_num <= min(20, len(versions)):
-                selected = versions[choice_num - 1]
-                break
+        # Build menu options (output to stderr for piping)
+        stderr_console.print(f"\n[bold]Available {tool} versions:[/bold]")
+        if total_pages > 1:
             stderr_console.print(
-                f"[red]Please enter a number between 0 and {min(20, len(versions))}[/red]"
+                f"[dim](Page {current_page + 1} of {total_pages}, "
+                f"showing {start_idx + 1}-{end_idx} of {len(versions)})[/dim]"
             )
-        except ValueError:
-            stderr_console.print("[red]Please enter a valid number[/red]")
+        stderr_console.print()
+
+        for i, v in enumerate(page_versions, 1):
+            display_num = start_idx + i
+            installed_marker = (
+                "[green]✓ installed[/green]" if v.is_installed else "[dim](can be installed)[/dim]"
+            )
+            path_info = f" @ {v.path}" if v.path else ""
+            stderr_console.print(
+                f"  \\[{display_num}] {v.version} ({v.source.value}) {installed_marker}{path_info}"
+            )
+
+        stderr_console.print()
+
+        # Show navigation options if there are multiple pages
+        if total_pages > 1:
+            nav_hints = []
+            if current_page < total_pages - 1:
+                nav_hints.append("'n' = next")
+            if current_page > 0:
+                nav_hints.append("'p' = previous")
+            if nav_hints:
+                stderr_console.print(f"  [dim]Navigation: {', '.join(nav_hints)}[/dim]")
+
+        stderr_console.print("  [0] Cancel\n")
+
+        # Get user selection (prompt to stderr, read from stdin)
+        default_choice = str(start_idx + 1)
+        while True:
+            try:
+                # Write prompt to stderr
+                sys.stderr.write(f"Select option [{default_choice}]: ")
+                sys.stderr.flush()
+                # Read from stdin
+                choice = sys.stdin.readline().strip()
+                if not choice:
+                    choice = default_choice
+
+                # Handle navigation commands
+                if choice.lower() == "n" and current_page < total_pages - 1:
+                    current_page += 1
+                    break  # Break inner loop to redraw menu
+                elif choice.lower() == "p" and current_page > 0:
+                    current_page -= 1
+                    break  # Break inner loop to redraw menu
+                elif choice == "0":
+                    stderr_console.print("[yellow]Cancelled[/yellow]")
+                    raise typer.Exit(0)
+                else:
+                    choice_num = int(choice)
+                    if 1 <= choice_num <= len(versions):
+                        selected = versions[choice_num - 1]
+                        break  # Break inner loop with selection
+                    stderr_console.print(
+                        f"[red]Please enter a number between 1 and {len(versions)}, "
+                        "or 'n'/'p' for navigation[/red]"
+                    )
+            except ValueError:
+                stderr_console.print("[red]Please enter a valid number or 'n'/'p'[/red]")
 
     # Output in parseable format: path:source:version
     # Use empty string for path if not available (will be installed via Spack)
@@ -518,9 +583,7 @@ def check(
         if result.selected.path:
             console.print(f"  Path: {result.selected.path}")
     else:
-        console.print(
-            f"[red]✗[/red] {tool} {constraint or 'any'}: No matching version found"
-        )
+        console.print(f"[red]✗[/red] {tool} {constraint or 'any'}: No matching version found")
         raise typer.Exit(1)
 
 
@@ -556,9 +619,7 @@ def find_compatible(
     """
 
     service = VersionDiscoveryService()
-    requirement = ToolRequirement(
-        name=tool, version_constraint=f">={requested_version}"
-    )
+    requirement = ToolRequirement(name=tool, version_constraint=f">={requested_version}")
 
     with stderr_console.status(f"[bold green]Finding compatible {tool} version..."):
         versions = asyncio.run(service.discover_versions(requirement))
@@ -583,9 +644,9 @@ def find_compatible(
                 compatible = v
             else:
                 # Prefer higher version among compatible ones
-                if service.selector._version_tuple(
-                    v.version
-                ) > service.selector._version_tuple(compatible.version):
+                if service.selector._version_tuple(v.version) > service.selector._version_tuple(
+                    compatible.version
+                ):
                     compatible = v
 
     if not compatible:
@@ -779,21 +840,15 @@ def template_versions(
             tool_constraints[tool_name] = tool_config["version_constraint"]
 
     # Find all _*_version variables
-    version_vars = {
-        k: v for k, v in config.items() if k.startswith("_") and k.endswith("_version")
-    }
+    version_vars = {k: v for k, v in config.items() if k.startswith("_") and k.endswith("_version")}
 
     if not version_vars:
-        stderr_console.print(
-            "[yellow]No version variables found in cookiecutter.json[/yellow]"
-        )
+        stderr_console.print("[yellow]No version variables found in cookiecutter.json[/yellow]")
         raise typer.Exit(0)
 
     # Find all _*_use_system variables (for endpoint tools)
     use_system_vars = {
-        k: v
-        for k, v in config.items()
-        if k.startswith("_") and k.endswith("_use_system")
+        k: v for k, v in config.items() if k.startswith("_") and k.endswith("_use_system")
     }
 
     # Map variable names to tool names and settings
@@ -829,12 +884,10 @@ def template_versions(
         meta_constraint = tool_info.get("meta_constraint")
 
         use_system_marker = " [use_system]" if use_system else ""
-        constraint_marker = (
-            f" [constraint: {meta_constraint}]" if meta_constraint else ""
-        )
-        stderr_console.print(
-            f"[dim]Selecting {tool_name} version (default: {default_version}){use_system_marker}{constraint_marker}...[/dim]"
-        )
+        constraint_marker = f" [constraint: {meta_constraint}]" if meta_constraint else ""
+        msg = f"[dim]Selecting {tool_name} version (default: {default_version})"
+        msg += f"{use_system_marker}{constraint_marker}...[/dim]"
+        stderr_console.print(msg)
 
         # Use constraint from template-meta.toml if available, otherwise use default
         # The meta_constraint takes precedence as it's explicitly configured
@@ -856,18 +909,20 @@ def template_versions(
 
             if versions:
                 # Use auto_select algorithm
-                selected = service.selector.auto_select(
-                    versions, requirement, tool_name
-                )
+                selected = service.selector.auto_select(versions, requirement, tool_name)
                 if selected:
+                    # Format version based on tool's major version rules
+                    # e.g., protoc 33.1 -> 33, python 3.12.5 -> 3.12
+                    formatted_version = format_version_for_output(selected.version, tool_name)
                     results[var_name] = {
-                        "version": selected.version,
+                        "version": formatted_version,
                         "source": selected.source.value,
                         "path": str(selected.path) if selected.path else None,
                         "use_system": use_system,
                     }
+                    src = selected.source.value
                     stderr_console.print(
-                        f"  [green]✓[/green] {tool_name}: {selected.version} ({selected.source.value})"
+                        f"  [green]✓[/green] {tool_name}: {formatted_version} ({src})"
                     )
                 else:
                     # Fall back to default
@@ -888,9 +943,9 @@ def template_versions(
                     "path": None,
                     "use_system": use_system,
                 }
-                stderr_console.print(
-                    f"  [yellow]![/yellow] {tool_name}: no versions found, using default {default_version}"
-                )
+                msg = f"  [yellow]![/yellow] {tool_name}: no versions found, "
+                msg += f"using default {default_version}"
+                stderr_console.print(msg)
         except Exception as e:
             stderr_console.print(f"  [red]✗[/red] {tool_name}: error - {e}")
             results[var_name] = {
@@ -907,9 +962,7 @@ def template_versions(
 
     # Log the decision
     if use_spack:
-        stderr_console.print(
-            "\n[blue]Spack required:[/blue] Some tools need Spack installation"
-        )
+        stderr_console.print("\n[blue]Spack required:[/blue] Some tools need Spack installation")
     else:
         stderr_console.print(
             "\n[green]Spack not required:[/green] All tools available from system PATH"

@@ -156,9 +156,7 @@ class TemplateValidator:
             ValidationResult with all issues found
         """
         result = ValidationResult()
-        templates = self._discovery.discover_templates(
-            include_excluded=include_excluded
-        )
+        templates = self._discovery.discover_templates(include_excluded=include_excluded)
 
         for template in templates:
             self._validate_template(template, result)
@@ -396,12 +394,8 @@ class TemplateValidator:
 
         # Match recipe definitions: name: or name arg1 arg2:
         # Also match alias definitions: alias name := target
-        recipe_pattern = re.compile(
-            r"^([a-zA-Z_][a-zA-Z0-9_-]*)\s*(?:[^:]*)?:", re.MULTILINE
-        )
-        alias_pattern = re.compile(
-            r"^alias\s+([a-zA-Z_][a-zA-Z0-9_-]*)\s*:=", re.MULTILINE
-        )
+        recipe_pattern = re.compile(r"^([a-zA-Z_][a-zA-Z0-9_-]*)\s*(?:[^:]*)?:", re.MULTILINE)
+        alias_pattern = re.compile(r"^alias\s+([a-zA-Z_][a-zA-Z0-9_-]*)\s*:=", re.MULTILINE)
 
         for match in recipe_pattern.finditer(content):
             action = match.group(1)

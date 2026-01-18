@@ -401,6 +401,8 @@ apply-the-template template_name project_path:
     ninja_version=""
     node_version=""
     node_path=""
+    protoc_version=""
+    protoc_source=""
     rust_version=""
     use_spack=""
 
@@ -992,6 +994,31 @@ apply-the-template template_name project_path:
       echo "Selected Node.js: $node_version ($node_source)"
       [[ -n "$node_path" ]] && echo "Path: $node_path"
 
+      # Protoc Selection (required for custom component build)
+      echo ""
+      echo "=== Protoc Selection ==="
+      echo "Minimum version: Protoc 25+"
+      echo ""
+
+      protoc_result_file=$(mktemp)
+      trap "rm -f '$protoc_result_file'" EXIT
+      (cd version-discovery && poetry run spack-version-discovery select protoc -c ">=25") | tail -1 > "$protoc_result_file"
+      protoc_result=$(cat "$protoc_result_file")
+      rm -f "$protoc_result_file"
+
+      if [[ -z "$protoc_result" ]] || [[ "$protoc_result" == *"Cancelled"* ]]; then
+        echo "Protoc selection cancelled." >&2
+        exit 6
+      fi
+
+      protoc_path=$(parse_result "$protoc_result")
+      protoc_source=$(parse_source "$protoc_result")
+      protoc_version=$(parse_version "$protoc_result")
+
+      echo ""
+      echo "Selected Protoc: $protoc_version ($protoc_source)"
+      [[ -n "$protoc_path" ]] && echo "Path: $protoc_path"
+
       # Streamlit version - hardcoded since it's a Python package (not a system tool)
       # Version 1.53.0 released Jan 14, 2026 - requires Python >=3.10
       streamlit_version="1.53.0"
@@ -1001,6 +1028,7 @@ apply-the-template template_name project_path:
       echo "Selected configuration:"
       echo "  - Python $python_version (source: $python_source)"
       echo "  - Node.js $node_version (source: $node_source)"
+      echo "  - Protoc $protoc_version (source: $protoc_source)"
       echo "  - Streamlit $streamlit_version (released Jan 14, 2026)"
       echo ""
     elif [[ "$tmpl" == *"slidev-presentation"* ]]; then
@@ -1335,13 +1363,16 @@ apply-the-template template_name project_path:
       extra_args+=("_project_slug=$target_basename")
       extra_args+=("_python_version=$python_version")
       extra_args+=("_node_version=$node_version")
+      extra_args+=("_protoc_version=$protoc_version")
       extra_args+=("_streamlit_version=$streamlit_version")
       # Infer _use_mamba from version resolution source (mamba or mamba_remote)
       if [[ "$python_source" == "mamba" ]] || [[ "$python_source" == "mamba_remote" ]]; then
         extra_args+=("_use_mamba=y")
       fi
       # Infer _use_mise from version resolution source (mise or mise_remote)
-      if [[ "$node_source" == "mise" ]] || [[ "$node_source" == "mise_remote" ]]; then
+      # Note: protoc is also managed by mise, so check both node and protoc sources
+      if [[ "$node_source" == "mise" ]] || [[ "$node_source" == "mise_remote" ]] || \
+         [[ "$protoc_source" == "mise" ]] || [[ "$protoc_source" == "mise_remote" ]]; then
         extra_args+=("_use_mise=y")
       fi
     fi

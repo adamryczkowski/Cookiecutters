@@ -6,7 +6,6 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import List, Sequence
 
-
 REQUIRED_FILES: Sequence[str] = ("justfile", "README.md", ".gitignore")
 
 
@@ -41,8 +40,7 @@ def choose_primary_template_dir(template_root: Path) -> Path:
     variable_dirs = [
         p
         for p in template_root.iterdir()
-        if p.is_dir()
-        and any(seg.startswith("{{cookiecutter.") for seg in p.parts[-1].split("/"))
+        if p.is_dir() and any(seg.startswith("{{cookiecutter.") for seg in p.parts[-1].split("/"))
     ]
     if variable_dirs:
         return sorted(variable_dirs)[0]
@@ -50,9 +48,7 @@ def choose_primary_template_dir(template_root: Path) -> Path:
 
 
 def check_required_files(target_dir: Path) -> tuple[str, ...]:
-    missing = tuple(
-        name for name in REQUIRED_FILES if not (target_dir / name).is_file()
-    )
+    missing = tuple(name for name in REQUIRED_FILES if not (target_dir / name).is_file())
     return missing
 
 
@@ -77,9 +73,7 @@ def main(argv: List[str]) -> int:
 
     roots = find_template_roots(templates_dir)
     if not roots:
-        print(
-            f"No cookiecutter templates found under: {templates_dir}", file=sys.stderr
-        )
+        print(f"No cookiecutter templates found under: {templates_dir}", file=sys.stderr)
         return 3
 
     results: list[TemplateFilesCheckResult] = []
@@ -87,9 +81,7 @@ def main(argv: List[str]) -> int:
         target_dir = choose_primary_template_dir(root)
         missing = check_required_files(target_dir)
         results.append(
-            TemplateFilesCheckResult(
-                template_root=root, target_dir=target_dir, missing=missing
-            )
+            TemplateFilesCheckResult(template_root=root, target_dir=target_dir, missing=missing)
         )
 
     for res in results:

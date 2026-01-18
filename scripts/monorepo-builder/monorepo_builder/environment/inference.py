@@ -100,9 +100,7 @@ class MonorepoEnvironmentInference:
         mise_toml = monorepo_root / "mise.toml"
         mise_hidden = monorepo_root / ".mise.toml"
         mise_path = (
-            mise_toml
-            if mise_toml.exists()
-            else (mise_hidden if mise_hidden.exists() else None)
+            mise_toml if mise_toml.exists() else (mise_hidden if mise_hidden.exists() else None)
         )
         has_mise = mise_path is not None
         mise_tools: dict[str, str] = {}
@@ -183,9 +181,7 @@ class MonorepoEnvironmentInference:
                 elif isinstance(value, list) and value:
                     result[key] = str(value[0])
                 else:
-                    logger.debug(
-                        "Skipping non-string tool value for %s in %s", key, path
-                    )
+                    logger.debug("Skipping non-string tool value for %s in %s", key, path)
 
             return result
 

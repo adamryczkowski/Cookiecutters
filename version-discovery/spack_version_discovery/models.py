@@ -38,9 +38,7 @@ class VersionInfo(BaseModel):
     variants: dict[str, Any] = Field(
         default_factory=dict, description="Spack variants if applicable"
     )
-    is_installed: bool = Field(
-        False, description="Whether this version is already installed"
-    )
+    is_installed: bool = Field(False, description="Whether this version is already installed")
     priority: int = Field(0, description="Priority for selection (higher = preferred)")
 
     @field_validator("version")
@@ -79,12 +77,8 @@ class ToolRequirement(BaseModel):
     spack_package: str | None = Field(
         None, description="Spack package name if different from tool name"
     )
-    variants: dict[str, Any] = Field(
-        default_factory=dict, description="Required Spack variants"
-    )
-    prefer_installed: bool = Field(
-        True, description="Prefer already installed versions"
-    )
+    variants: dict[str, Any] = Field(default_factory=dict, description="Required Spack variants")
+    prefer_installed: bool = Field(True, description="Prefer already installed versions")
     prefer_buildcache: bool = Field(
         True, description="Prefer buildcache versions over building from source"
     )
@@ -124,9 +118,7 @@ class TemplateMetafile(BaseModel):
     """Complete template metafile structure."""
 
     template: TemplateMetadata = Field(..., description="Template metadata")
-    tools: dict[str, ToolRequirement] = Field(
-        default_factory=dict, description="Tool requirements"
-    )
+    tools: dict[str, ToolRequirement] = Field(default_factory=dict, description="Tool requirements")
 
     @classmethod
     def from_dict(cls, data: dict[str, Any]) -> "TemplateMetafile":
@@ -158,9 +150,7 @@ class DiscoveryResult(BaseModel):
     """Result of version discovery for a single tool."""
 
     requirement: ToolRequirement = Field(..., description="Original requirement")
-    versions: list[VersionInfo] = Field(
-        default_factory=list, description="Discovered versions"
-    )
+    versions: list[VersionInfo] = Field(default_factory=list, description="Discovered versions")
     selected: VersionInfo | None = Field(None, description="Selected version (if any)")
     error: str | None = Field(None, description="Error message if discovery failed")
 
@@ -191,6 +181,4 @@ class DiscoveryReport(BaseModel):
     @property
     def unsatisfied_requirements(self) -> list[str]:
         """Get list of unsatisfied required tools."""
-        return [
-            name for name, result in self.results.items() if not result.is_satisfied
-        ]
+        return [name for name, result in self.results.items() if not result.is_satisfied]

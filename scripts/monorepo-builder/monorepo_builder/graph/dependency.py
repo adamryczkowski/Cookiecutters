@@ -317,14 +317,10 @@ class DependencyGraph:
         for name, deps in self._edges.items():
             for dep in deps:
                 if dep not in available_projects:
-                    errors.append(
-                        f"Project '{name}' depends on '{dep}', which does not exist"
-                    )
+                    errors.append(f"Project '{name}' depends on '{dep}', which does not exist")
 
         return errors
 
     def __repr__(self) -> str:
         """Return a string representation of the graph."""
-        return (
-            f"DependencyGraph(projects={sorted(self._nodes)}, edges={self.edge_count})"
-        )
+        return f"DependencyGraph(projects={sorted(self._nodes)}, edges={self.edge_count})"

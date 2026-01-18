@@ -199,13 +199,10 @@ class VersionSelector:
         elif operator == "^":
             # Caret: same major version, any minor/patch >= target
             if len(target_tuple) < 1:
-                raise VersionConstraintError(
-                    f"^ requires at least major version: {constraint}"
-                )
+                raise VersionConstraintError(f"^ requires at least major version: {constraint}")
             major = target_tuple[0]
             return lambda v: (
-                self._version_tuple(v)[0] == major
-                and self._version_tuple(v) >= target_tuple
+                self._version_tuple(v)[0] == major and self._version_tuple(v) >= target_tuple
             )
 
         else:
@@ -281,9 +278,7 @@ class VersionSelector:
         spack_installed_versions = [
             v for v in stable_matching if v.source == VersionSource.SPACK_INSTALLED
         ]
-        system_path_versions = [
-            v for v in stable_matching if v.source == VersionSource.SYSTEM_PATH
-        ]
+        system_path_versions = [v for v in stable_matching if v.source == VersionSource.SYSTEM_PATH]
         buildcache_versions = [
             v for v in stable_matching if v.source == VersionSource.SPACK_BUILDCACHE
         ]
@@ -312,9 +307,7 @@ class VersionSelector:
         # Try each source in order
         for source_versions in ordered_sources:
             if source_versions:
-                target_version = self._find_target_stable_version(
-                    source_versions, tool_name
-                )
+                target_version = self._find_target_stable_version(source_versions, tool_name)
                 if target_version:
                     return target_version
 
@@ -322,9 +315,7 @@ class VersionSelector:
         # IMPORTANT: Prefer older stable versions to avoid checksum issues
         # The newest versions often don't have checksums yet
         if repository_versions:
-            safe_repo_version = self._find_safe_repository_version(
-                repository_versions, tool_name
-            )
+            safe_repo_version = self._find_safe_repository_version(repository_versions, tool_name)
             if safe_repo_version:
                 return safe_repo_version
 
@@ -494,9 +485,7 @@ class VersionSelector:
             stable = versions
 
         # Sort by version descending
-        sorted_versions = sorted(
-            stable, key=lambda v: self._version_tuple(v.version), reverse=True
-        )
+        sorted_versions = sorted(stable, key=lambda v: self._version_tuple(v.version), reverse=True)
 
         if len(sorted_versions) == 1:
             # Only one version available, use it

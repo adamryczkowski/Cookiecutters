@@ -61,9 +61,7 @@ class TestVersionSorterBlacklist:
         assert result[0].source == VersionSource.MISE
 
     def test_blacklist_multiple_sources(self):
-        sorter = VersionSorter(
-            SortingConfig(blacklist={"spack_repository", "spack_buildcache"})
-        )
+        sorter = VersionSorter(SortingConfig(blacklist={"spack_repository", "spack_buildcache"}))
         versions = [
             make_version("3.12.0", VersionSource.MISE, is_installed=True),
             make_version("3.12.0", VersionSource.SPACK_REPOSITORY),
@@ -106,7 +104,8 @@ class TestVersionSorterMajorVersionFilter:
         version_strs = {v.version for v in result}
         assert version_strs == {"20.6.0", "22.1.0"}
 
-    def test_filter_preserves_different_sources(self):
+    def test_filter_keeps_only_highest_version_per_major_per_source(self):
+        """Test that only the highest version per major PER SOURCE is kept."""
         sorter = VersionSorter(SortingConfig(only_major_versions=True))
         versions = [
             make_version("3.12.0", VersionSource.PYENV),
@@ -115,8 +114,31 @@ class TestVersionSorterMajorVersionFilter:
             make_version("3.12.2", VersionSource.MISE),
         ]
         result = sorter._filter_major_versions(versions, "python")
-        # Should keep latest from each source: 3.12.1 (pyenv) and 3.12.2 (mise)
+        # For major 3.12: highest from PYENV is 3.12.1, highest from MISE is 3.12.2
+        # Both should be kept (one per source)
         assert len(result) == 2
+        version_source_pairs = {(v.version, v.source) for v in result}
+        assert version_source_pairs == {
+            ("3.12.1", VersionSource.PYENV),
+            ("3.12.2", VersionSource.MISE),
+        }
+
+    def test_filter_keeps_same_version_from_multiple_sources(self):
+        """Test that if multiple sources have the same highest version, all are kept."""
+        sorter = VersionSorter(SortingConfig(only_major_versions=True))
+        versions = [
+            make_version("3.12.2", VersionSource.PYENV),
+            make_version("3.12.1", VersionSource.PYENV),
+            make_version("3.12.0", VersionSource.MISE),
+            make_version("3.12.2", VersionSource.MISE),
+        ]
+        result = sorter._filter_major_versions(versions, "python")
+        # For major 3.12, highest is 3.12.2 - both PYENV and MISE have it
+        assert len(result) == 2
+        version_strs = {v.version for v in result}
+        assert version_strs == {"3.12.2"}
+        sources = {v.source for v in result}
+        assert sources == {VersionSource.PYENV, VersionSource.MISE}
 
     def test_disabled_major_version_filter(self):
         sorter = VersionSorter(SortingConfig(only_major_versions=False))
@@ -129,6 +151,43 @@ class TestVersionSorterMajorVersionFilter:
         result = sorter.filter_and_sort(versions, requirement)
         # All versions should be kept
         assert len(result) == 3
+
+    def test_deduplication_within_same_source_family(self):
+        """Test that deduplication only happens within the same source family.
+
+        spack_installed 4.2.0 should filter out spack_repository 4.2.0 (same family),
+        but mise 4.2.0 should NOT filter out spack_repository 4.2.0 (different families).
+        """
+        sorter = VersionSorter(SortingConfig(only_major_versions=True))
+        versions = [
+            # mise has 4.2.0 installed
+            make_version("4.2.0", VersionSource.MISE, is_installed=True),
+            # spack_repository also has 4.2.0 available
+            make_version("4.2.0", VersionSource.SPACK_REPOSITORY, is_installed=False),
+        ]
+        result = sorter._filter_major_versions(versions, "cmake")
+        # Both should be kept - different source families
+        assert len(result) == 2
+        sources = {v.source for v in result}
+        assert sources == {VersionSource.MISE, VersionSource.SPACK_REPOSITORY}
+
+    def test_deduplication_filters_same_source_family(self):
+        """Test that deduplication filters within the same source family.
+
+        spack_installed 4.2.0 should filter out spack_repository 4.2.0 (same family).
+        """
+        sorter = VersionSorter(SortingConfig(only_major_versions=True))
+        versions = [
+            # spack has 4.2.0 installed
+            make_version("4.2.0", VersionSource.SPACK_INSTALLED, is_installed=True),
+            # spack_repository also has 4.2.0 available
+            make_version("4.2.0", VersionSource.SPACK_REPOSITORY, is_installed=False),
+        ]
+        result = sorter._filter_major_versions(versions, "cmake")
+        # Only spack_installed should be kept - same source family, version already installed
+        assert len(result) == 1
+        assert result[0].source == VersionSource.SPACK_INSTALLED
+        assert result[0].is_installed is True
 
 
 class TestVersionSorterSourceTier:
@@ -172,9 +231,7 @@ class TestVersionSorterSourceTier:
     def test_not_installed_tier(self):
         sorter = VersionSorter(SortingConfig())
         requirement = ToolRequirement(name="python")
-        version = make_version(
-            "3.12.0", VersionSource.SPACK_REPOSITORY, is_installed=False
-        )
+        version = make_version("3.12.0", VersionSource.SPACK_REPOSITORY, is_installed=False)
         tier = sorter._get_source_tier(version, requirement)
         assert tier == 4
 
@@ -202,9 +259,7 @@ class TestVersionSorterTimeTier:
 
     def test_build_tier(self):
         sorter = VersionSorter(SortingConfig())
-        version = make_version(
-            "3.12.0", VersionSource.SPACK_REPOSITORY, is_installed=False
-        )
+        version = make_version("3.12.0", VersionSource.SPACK_REPOSITORY, is_installed=False)
         tier = sorter._get_time_tier(version)
         assert tier == 3
 

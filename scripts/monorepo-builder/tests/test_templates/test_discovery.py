@@ -6,7 +6,6 @@ from pathlib import Path
 from typing import get_args
 
 import pytest
-
 from monorepo_builder.templates import (
     TemplateCategory,
     TemplateDiscovery,
@@ -112,9 +111,7 @@ class TestTemplateDiscovery:
         names = {t.name for t in templates}
         assert names == {"mock-python", "mock-cpp", "mock-mixed"}
 
-    def test_templates_sorted_alphabetically(
-        self, populated_templates_dir: Path
-    ) -> None:
+    def test_templates_sorted_alphabetically(self, populated_templates_dir: Path) -> None:
         """Test that discovered templates are sorted alphabetically."""
         discovery = TemplateDiscovery(populated_templates_dir)
         templates = discovery.discover_templates()
@@ -175,9 +172,7 @@ class TestTemplateDiscovery:
         templates = discovery.discover_templates()
         assert templates == []
 
-    def test_skip_directories_without_cookiecutter_json(
-        self, temp_templates_dir: Path
-    ) -> None:
+    def test_skip_directories_without_cookiecutter_json(self, temp_templates_dir: Path) -> None:
         """Test that directories without cookiecutter.json are skipped."""
         # Create a directory without cookiecutter.json
         (temp_templates_dir / "incomplete-template").mkdir()
@@ -266,9 +261,7 @@ class TestTemplateDiscoveryWithRealTemplates:
         }
         assert expected.issubset(names)
 
-    def test_complex_python_1_is_excluded(
-        self, real_templates_dir: Path | None
-    ) -> None:
+    def test_complex_python_1_is_excluded(self, real_templates_dir: Path | None) -> None:
         """Test that complex-python-1 is excluded by default."""
         if real_templates_dir is None:
             pytest.skip("Real templates directory not available")
@@ -291,9 +284,7 @@ class TestTemplateDiscoveryWithRealTemplates:
         assert info.excluded is True
         assert info.exclusion_reason is not None
 
-    def test_template_categories_are_correct(
-        self, real_templates_dir: Path | None
-    ) -> None:
+    def test_template_categories_are_correct(self, real_templates_dir: Path | None) -> None:
         """Test that template categories are correctly assigned."""
         if real_templates_dir is None:
             pytest.skip("Real templates directory not available")
@@ -452,9 +443,7 @@ class TestTemplateInfoWithMetadata:
 class TestTemplateMetadataParsing:
     """Tests for template metadata parsing from template-meta.toml files."""
 
-    def test_parse_metadata_from_template(
-        self, real_templates_dir: Path | None
-    ) -> None:
+    def test_parse_metadata_from_template(self, real_templates_dir: Path | None) -> None:
         """Test that metadata is parsed from real templates."""
         if real_templates_dir is None:
             pytest.skip("Real templates directory not available")
@@ -477,13 +466,9 @@ class TestTemplateMetadataParsing:
         templates = discovery.discover_templates(include_excluded=True)
 
         for template in templates:
-            assert template.metadata is not None, (
-                f"Template {template.name} is missing metadata"
-            )
+            assert template.metadata is not None, f"Template {template.name} is missing metadata"
 
-    def test_complex_python_1_is_monorepo_template(
-        self, real_templates_dir: Path | None
-    ) -> None:
+    def test_complex_python_1_is_monorepo_template(self, real_templates_dir: Path | None) -> None:
         """Test that complex-python-1 is marked as a monorepo template."""
         if real_templates_dir is None:
             pytest.skip("Real templates directory not available")
@@ -496,9 +481,7 @@ class TestTemplateMetadataParsing:
         assert info.metadata.is_monorepo_template is True
         assert info.is_monorepo_template is True
 
-    def test_dependency_formats_are_correct(
-        self, real_templates_dir: Path | None
-    ) -> None:
+    def test_dependency_formats_are_correct(self, real_templates_dir: Path | None) -> None:
         """Test that dependency formats are correctly assigned."""
         if real_templates_dir is None:
             pytest.skip("Real templates directory not available")
@@ -509,9 +492,7 @@ class TestTemplateMetadataParsing:
         for name in ["simple-python-1", "mcp-server-python", "nanobind-cpp23-poetry"]:
             info = discovery.get_template_info(name)
             assert info is not None, f"Template {name} not found"
-            assert info.dependency_format == "poetry", (
-                f"Template {name} should use poetry"
-            )
+            assert info.dependency_format == "poetry", f"Template {name} should use poetry"
 
         # CMake-based template
         cpp_info = discovery.get_template_info("simple-cpp23")

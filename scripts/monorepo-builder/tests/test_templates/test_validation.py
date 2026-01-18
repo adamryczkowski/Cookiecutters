@@ -5,7 +5,6 @@ from __future__ import annotations
 from pathlib import Path
 
 import pytest
-
 from monorepo_builder.templates.validation import (
     TemplateValidator,
     ValidationIssue,
@@ -192,8 +191,7 @@ class TestTemplateValidatorWithRealTemplates:
         missing_action_errors = [
             issue
             for issue in result.issues
-            if "Missing required justfile action" in issue.message
-            and issue.severity == "error"
+            if "Missing required justfile action" in issue.message and issue.severity == "error"
         ]
 
         if missing_action_errors:
@@ -223,9 +221,7 @@ class TestTemplateValidatorWithRealTemplates:
             f"simple-python-1 has validation errors: {[e.message for e in errors]}"
         )
 
-    def test_recommended_actions_generate_warnings(
-        self, real_templates_dir: Path | None
-    ) -> None:
+    def test_recommended_actions_generate_warnings(self, real_templates_dir: Path | None) -> None:
         """Test that missing recommended actions generate warnings, not errors."""
         if real_templates_dir is None:
             pytest.skip("Real templates directory not available")
@@ -250,9 +246,7 @@ class TestValidateTemplatesFunction:
         result = validate_templates(temp_templates_dir)
         assert isinstance(result, ValidationResult)
 
-    def test_validate_templates_with_real_templates(
-        self, real_templates_dir: Path | None
-    ) -> None:
+    def test_validate_templates_with_real_templates(self, real_templates_dir: Path | None) -> None:
         """Test validate_templates with real templates."""
         if real_templates_dir is None:
             pytest.skip("Real templates directory not available")

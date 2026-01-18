@@ -6,6 +6,7 @@ import asyncio
 from pathlib import Path
 from typing import TYPE_CHECKING
 
+from spack_version_discovery.major_version import normalize_version
 from spack_version_discovery.models import (
     DiscoveryReport,
     DiscoveryResult,
@@ -27,6 +28,7 @@ from spack_version_discovery.sources.spack_buildcache import SpackBuildcacheSour
 from spack_version_discovery.sources.spack_installed import SpackInstalledSource
 from spack_version_discovery.sources.spack_repository import SpackRepositorySource
 from spack_version_discovery.sources.system_path import SystemPathSource
+from spack_version_discovery.sources.vcpkg import VcpkgRemoteSource, VcpkgSource
 
 
 class VersionDiscoveryService:
@@ -54,28 +56,32 @@ class VersionDiscoveryService:
 
         Sources are ordered by priority (highest first):
         1. SystemPathSource (100) - Already installed and immediately available
-        2. MiseSource (85) - Installed via mise
-        3. PyenvSource (85) - Installed via pyenv
-        4. MambaSource (85) - Installed in mamba/conda environments
-        5. SpackInstalledSource (90) - Already installed via Spack
-        6. MiseRemoteSource (75) - Available for download via mise
-        7. PyenvRemoteSource (70) - Available for download via pyenv
+        2. SpackInstalledSource (90) - Already installed via Spack
+        3. MiseSource (85) - Installed via mise
+        4. PyenvSource (85) - Installed via pyenv
+        5. MambaSource (85) - Installed in mamba/conda environments
+        6. VcpkgSource (80) - Installed via vcpkg
+        7. MiseRemoteSource (75) - Available for download via mise
         8. MambaRemoteSource (75) - Available in conda-forge/channels
         9. SpackBuildcacheSource (70) - Pre-built Spack binaries
-        10. SpackRepositorySource (50) - Requires compilation from source
+        10. VcpkgRemoteSource (70) - Available for download via vcpkg
+        11. PyenvRemoteSource (70) - Available for download via pyenv
+        12. SpackRepositorySource (50) - Requires compilation from source
         """
         return [
             # Installed sources (highest priority)
             SystemPathSource(),
+            SpackInstalledSource(),
             MiseSource(),
             PyenvSource(),
             MambaSource(),
-            SpackInstalledSource(),
+            VcpkgSource(),
             # Remote/available sources (lower priority - require download)
             MiseRemoteSource(),
-            PyenvRemoteSource(),
             MambaRemoteSource(),
             SpackBuildcacheSource(),
+            VcpkgRemoteSource(),
+            PyenvRemoteSource(),
             SpackRepositorySource(),
         ]
 
@@ -105,9 +111,50 @@ class VersionDiscoveryService:
                 all_versions.extend(result)
             # Silently ignore exceptions from individual sources
 
+        # Normalize versions for tools with multiple versioning schemes
+        # (e.g., protobuf 3.29.3 -> 29.3)
+        normalized_versions = self._normalize_versions(all_versions, requirement.name)
+
         # Deduplicate versions by (version, source) tuple
         # When duplicates exist, prefer the one with a valid path
-        return self._deduplicate_versions(all_versions)
+        return self._deduplicate_versions(normalized_versions)
+
+    def _normalize_versions(
+        self,
+        versions: list[VersionInfo],
+        tool_name: str,
+    ) -> list[VersionInfo]:
+        """Normalize version strings for tools with multiple versioning schemes.
+
+        Some tools like protobuf have multiple versioning conventions that need
+        to be unified for consistent comparison and selection.
+
+        Args:
+            versions: List of versions to normalize
+            tool_name: Name of the tool
+
+        Returns:
+            List of versions with normalized version strings
+        """
+        normalized = []
+        for v in versions:
+            new_version = normalize_version(tool_name, v.version)
+            if new_version != v.version:
+                # Create a new VersionInfo with the normalized version
+                normalized.append(
+                    VersionInfo(
+                        version=new_version,
+                        source=v.source,
+                        path=v.path,
+                        spack_spec=v.spack_spec,
+                        variants=v.variants,
+                        is_installed=v.is_installed,
+                        priority=v.priority,
+                    )
+                )
+            else:
+                normalized.append(v)
+        return normalized
 
     def _deduplicate_versions(
         self,
@@ -169,9 +216,7 @@ class VersionDiscoveryService:
             The selected version, or None if no match
         """
         if sorting_config is not None:
-            return self.selector.select_with_config(
-                versions, requirement, sorting_config
-            )
+            return self.selector.select_with_config(versions, requirement, sorting_config)
         return self.selector.select(versions, requirement)
 
     def get_sorted_versions(

@@ -6,11 +6,10 @@ from pathlib import Path
 from unittest.mock import MagicMock, patch
 
 import pytest
-from rich.console import Console
-
 from monorepo_builder.core.models import SubprojectConfig
 from monorepo_builder.prompts.subproject import SubprojectPrompter
 from monorepo_builder.templates.discovery import TemplateCategory, TemplateInfo
+from rich.console import Console
 
 
 @pytest.fixture
@@ -384,9 +383,7 @@ class TestPromptMultipleSubprojects:
         mock_confirm.return_value.ask.return_value = False
 
         prompter = SubprojectPrompter()
-        result = prompter.prompt_multiple_subprojects(
-            sample_templates, min_subprojects=2
-        )
+        result = prompter.prompt_multiple_subprojects(sample_templates, min_subprojects=2)
 
         assert len(result) == 2
 

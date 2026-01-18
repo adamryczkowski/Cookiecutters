@@ -40,6 +40,22 @@ class SpackBuildcacheSource(VersionSourceBase):
         """Check if Spack is available."""
         return self.spack_cmd is not None
 
+    def _get_spack_package_name(self, tool_name: str) -> str:
+        """Map tool name to Spack package name.
+
+        Args:
+            tool_name: The tool name from the requirement
+
+        Returns:
+            Spack package name
+        """
+        # Map common tool names to Spack package names
+        name_map = {
+            "protoc": "protobuf",
+            "protobuf": "protobuf",
+        }
+        return name_map.get(tool_name, tool_name)
+
     async def discover(self, requirement: ToolRequirement) -> list[VersionInfo]:
         """Discover versions available in Spack buildcaches.
 
@@ -52,7 +68,12 @@ class SpackBuildcacheSource(VersionSourceBase):
         if not await self.is_available():
             return []
 
-        package_name = requirement.effective_spack_package
+        # Use explicit spack_package if provided, otherwise map tool name
+        package_name = (
+            requirement.spack_package
+            if requirement.spack_package
+            else self._get_spack_package_name(requirement.name)
+        )
 
         try:
             # Run spack buildcache list to get available binaries

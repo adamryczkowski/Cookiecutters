@@ -18,9 +18,8 @@ from unittest.mock import patch
 
 import pytest
 import yaml
-from typer.testing import CliRunner
-
 from monorepo_builder.cli import app
+from typer.testing import CliRunner
 
 if TYPE_CHECKING:
     pass
@@ -353,10 +352,7 @@ class TestAddCommandErrorHandling:
             # Exit code 130 for SIGINT, or 1 if caught and re-raised
             assert result.exit_code in (1, 130)
             # May show "cancelled" or "aborted" depending on how interrupt is handled
-            assert (
-                "cancelled" in result.output.lower()
-                or "aborted" in result.output.lower()
-            )
+            assert "cancelled" in result.output.lower() or "aborted" in result.output.lower()
 
 
 class TestAddCommandHelpText:

@@ -3,7 +3,6 @@
 from unittest.mock import AsyncMock, patch
 
 import pytest
-
 from spack_version_discovery.models import ToolRequirement, VersionSource
 from spack_version_discovery.sources.base import VersionSourceBase
 from spack_version_discovery.sources.mamba import MambaSource
@@ -143,9 +142,7 @@ class TestSpackInstalledSource:
             assert await source.is_available() is True
 
     @pytest.mark.asyncio
-    async def test_is_available_without_spack(
-        self, source: SpackInstalledSource
-    ) -> None:
+    async def test_is_available_without_spack(self, source: SpackInstalledSource) -> None:
         """Test is_available returns False when spack is not available."""
         with patch(
             "spack_version_discovery.sources.spack_installed.find_spack_command"
@@ -156,9 +153,7 @@ class TestSpackInstalledSource:
             assert await new_source.is_available() is False
 
     @pytest.mark.asyncio
-    async def test_discover_installed_packages(
-        self, source: SpackInstalledSource
-    ) -> None:
+    async def test_discover_installed_packages(self, source: SpackInstalledSource) -> None:
         """Test discovering installed spack packages."""
         requirement = ToolRequirement(name="python", version_constraint=">=3.10")
         spack_json_output = """[
@@ -222,9 +217,7 @@ class TestSpackInstalledSource:
                     assert "python" in str(v.path)
 
     @pytest.mark.asyncio
-    async def test_discover_no_installed_packages(
-        self, source: SpackInstalledSource
-    ) -> None:
+    async def test_discover_no_installed_packages(self, source: SpackInstalledSource) -> None:
         """Test discovering when no packages are installed."""
         requirement = ToolRequirement(name="python")
 
@@ -265,9 +258,7 @@ class TestSpackBuildcacheSource:
             assert await source.is_available() is True
 
     @pytest.mark.asyncio
-    async def test_discover_buildcache_packages(
-        self, source: SpackBuildcacheSource
-    ) -> None:
+    async def test_discover_buildcache_packages(self, source: SpackBuildcacheSource) -> None:
         """Test discovering packages from buildcache."""
         requirement = ToolRequirement(name="python", version_constraint=">=3.10")
         buildcache_output = """[
@@ -324,9 +315,7 @@ class TestSpackRepositorySource:
             assert await source.is_available() is True
 
     @pytest.mark.asyncio
-    async def test_discover_repository_versions(
-        self, source: SpackRepositorySource
-    ) -> None:
+    async def test_discover_repository_versions(self, source: SpackRepositorySource) -> None:
         """Test discovering versions from spack repository."""
         requirement = ToolRequirement(name="python", version_constraint=">=3.10")
         versions_output = """Safe versions (already checksummed):
@@ -512,9 +501,7 @@ class TestPyenvSource:
         assert versions == []
 
     @pytest.mark.asyncio
-    async def test_discover_skips_non_cpython_versions(
-        self, source: PyenvSource
-    ) -> None:
+    async def test_discover_skips_non_cpython_versions(self, source: PyenvSource) -> None:
         """Test that pyenv source skips non-CPython versions."""
         requirement = ToolRequirement(name="python")
         pyenv_output = """3.10.8
@@ -575,9 +562,7 @@ class TestMambaSource:
             assert await source.is_available() is True
 
     @pytest.mark.asyncio
-    async def test_is_available_without_mamba_or_conda(
-        self, source: MambaSource
-    ) -> None:
+    async def test_is_available_without_mamba_or_conda(self, source: MambaSource) -> None:
         """Test is_available returns False when neither mamba nor conda is available."""
         with patch("shutil.which") as mock_which:
             mock_which.return_value = None
@@ -589,9 +574,7 @@ class TestMambaSource:
     async def test_discover_installed_packages(self, source: MambaSource) -> None:
         """Test discovering installed packages from mamba/conda environments."""
         requirement = ToolRequirement(name="python", version_constraint=">=3.10")
-        env_list_output = (
-            '{"envs": ["/home/user/miniforge3", "/home/user/miniforge3/envs/myenv"]}'
-        )
+        env_list_output = '{"envs": ["/home/user/miniforge3", "/home/user/miniforge3/envs/myenv"]}'
         package_list_output = """[
             {"name": "python", "version": "3.11.0", "channel": "conda-forge"}
         ]"""

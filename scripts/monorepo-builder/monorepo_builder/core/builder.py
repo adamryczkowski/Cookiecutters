@@ -268,9 +268,7 @@ class MonorepoBuilder:
                         config, overwrite, accept_hooks, progress, task
                     )
             else:
-                result = self._do_create_monorepo(
-                    config, overwrite, accept_hooks, None, None
-                )
+                result = self._do_create_monorepo(config, overwrite, accept_hooks, None, None)
 
         except Exception as e:
             self._progress.state = BuildState.FAILED
@@ -315,9 +313,7 @@ class MonorepoBuilder:
 
         # Step 2: Create monorepo directory
         self._update_progress(progress, task, "Creating directory structure...")
-        self._report_progress(
-            BuildState.CREATING_DIRECTORY, 2, message="Creating directories..."
-        )
+        self._report_progress(BuildState.CREATING_DIRECTORY, 2, message="Creating directories...")
         self._create_monorepo_directory(config.path, overwrite)
 
         # Step 3: Build dependency graph and get build order
@@ -342,9 +338,7 @@ class MonorepoBuilder:
                 message=f"Generating {subproject_name}...",
             )
 
-            gen_result = self._generate_subproject(
-                subproject, config.path, overwrite, accept_hooks
-            )
+            gen_result = self._generate_subproject(subproject, config.path, overwrite, accept_hooks)
             result.subproject_results[subproject_name] = gen_result
 
             if not gen_result.success:
@@ -358,9 +352,7 @@ class MonorepoBuilder:
 
         # Step 5: Adapt subprojects for monorepo context
         self._update_progress(progress, task, "Adapting subprojects...")
-        self._report_progress(
-            BuildState.ADAPTING_SUBPROJECTS, message="Adapting subprojects..."
-        )
+        self._report_progress(BuildState.ADAPTING_SUBPROJECTS, message="Adapting subprojects...")
 
         for subproject_name in build_order:
             subproject = config.get_subproject(subproject_name)
@@ -373,9 +365,7 @@ class MonorepoBuilder:
 
         # Step 6: Generate root-level files
         self._update_progress(progress, task, "Generating root files...")
-        self._report_progress(
-            BuildState.GENERATING_ROOT_FILES, message="Generating root files..."
-        )
+        self._report_progress(BuildState.GENERATING_ROOT_FILES, message="Generating root files...")
 
         generated_files = self.root_file_generator.generate_all(config, config.path)
         result.generated_files = generated_files
@@ -442,9 +432,7 @@ class MonorepoBuilder:
             raise SubprojectExistsError(subproject.name, str(subproject.path))
 
         # Generate the subproject
-        gen_result = self._generate_subproject(
-            subproject, monorepo_path, overwrite, accept_hooks
-        )
+        gen_result = self._generate_subproject(subproject, monorepo_path, overwrite, accept_hooks)
         result.subproject_results[subproject.name] = gen_result
 
         if not gen_result.success:
@@ -475,9 +463,7 @@ class MonorepoBuilder:
         )
 
         # Update .monorepo.yaml with the new project including environment info
-        self.metadata_writer.add_project(
-            monorepo_path, subproject.name, project_metadata
-        )
+        self.metadata_writer.add_project(monorepo_path, subproject.name, project_metadata)
 
         # Build updated config for root file updates
         existing_subprojects = [

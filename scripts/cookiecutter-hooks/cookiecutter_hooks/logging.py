@@ -48,9 +48,7 @@ class PostGenLogger:
             True if successful, False otherwise.
         """
         try:
-            self._log_path.write_text(
-                "\n".join(self._messages) + "\n", encoding="utf-8"
-            )
+            self._log_path.write_text("\n".join(self._messages) + "\n", encoding="utf-8")
             return True
         except Exception:  # noqa: BLE001
             return False

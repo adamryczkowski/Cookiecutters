@@ -93,9 +93,7 @@ class TemplateVersionSelections:
             context["_python_version"] = self.python.version
             # Store path and use_spack for .project-config generation
             context["__python_path__"] = self.python.path or ""
-            context["__python_use_spack__"] = (
-                "true" if self.python.use_spack else "false"
-            )
+            context["__python_use_spack__"] = "true" if self.python.use_spack else "false"
 
         if self.gcc:
             context["_gcc_version"] = self.gcc.version
@@ -121,9 +119,7 @@ class TemplateVersionSelections:
                 # Extract prefix from path for external registration
                 import os
 
-                context["_ruby_external_prefix"] = os.path.dirname(
-                    os.path.dirname(self.ruby.path)
-                )
+                context["_ruby_external_prefix"] = os.path.dirname(os.path.dirname(self.ruby.path))
             else:
                 context["_ruby_external_prefix"] = ""
 
@@ -235,9 +231,7 @@ class VersionSelectionPrompter:
             VersionSelectionResult with the user's selection, or None if cancelled
         """
         if not self.version_discovery_path.exists():
-            logger.warning(
-                "version-discovery not found at %s", self.version_discovery_path
-            )
+            logger.warning("version-discovery not found at %s", self.version_discovery_path)
             return None
 
         try:
@@ -394,8 +388,7 @@ class VersionSelectionPrompter:
                 if source == "spack-install":
                     self.console.print()
                     self.console.print(
-                        f"[green]{display_name} {version} will be installed "
-                        f"via Spack.[/green]"
+                        f"[green]{display_name} {version} will be installed via Spack.[/green]"
                     )
                 else:
                     self.console.print()
@@ -461,9 +454,7 @@ class VersionSelectionPrompter:
         elif "simple-cpp23" in template_name:
             # C++23 template needs GCC, LLVM, CMake, Ninja
             self.console.print()
-            self.console.print(
-                "[bold blue]=== C++23 Build Environment Selection ===[/bold blue]"
-            )
+            self.console.print("[bold blue]=== C++23 Build Environment Selection ===[/bold blue]")
             self.console.print(
                 "[dim]This template requires BOTH GCC and LLVM/Clang for "
                 "matrix builds (gcc/llvm × Debug/Release).[/dim]"
@@ -499,12 +490,10 @@ class VersionSelectionPrompter:
             # Nanobind template needs Python + C++ tools
             self.console.print()
             self.console.print(
-                "[bold blue]=== Nanobind C++23 Poetry Build Environment "
-                "Selection ===[/bold blue]"
+                "[bold blue]=== Nanobind C++23 Poetry Build Environment Selection ===[/bold blue]"
             )
             self.console.print(
-                "[dim]This template requires Python, GCC, LLVM/Clang, "
-                "CMake, and Ninja.[/dim]"
+                "[dim]This template requires Python, GCC, LLVM/Clang, CMake, and Ninja.[/dim]"
             )
 
             selections.python = self._run_version_discovery_interactive(
@@ -552,9 +541,7 @@ class VersionSelectionPrompter:
         elif "asciidoc-framework" in template_name:
             # AsciiDoc template needs Ruby, OpenJDK, Graphviz, PlantUML
             self.console.print()
-            self.console.print(
-                "[bold blue]=== AsciiDoc Tool Version Selection ===[/bold blue]"
-            )
+            self.console.print("[bold blue]=== AsciiDoc Tool Version Selection ===[/bold blue]")
             self.console.print(
                 "[dim]The asciidoc-framework template requires Ruby, OpenJDK, "
                 "Graphviz, and PlantUML.[/dim]"
@@ -587,9 +574,7 @@ class VersionSelectionPrompter:
                 version="1.2025.1",
                 use_spack=True,
             )
-            self.console.print(
-                f"[green]Selected PlantUML: {selections.plantuml.version}[/green]"
-            )
+            self.console.print(f"[green]Selected PlantUML: {selections.plantuml.version}[/green]")
 
         # Print configuration summary if any selections were made
         if any(
@@ -622,8 +607,7 @@ class VersionSelectionPrompter:
 
         if selections.python:
             self.console.print(
-                f"  - Python {selections.python.version} "
-                f"(source: {selections.python.source})"
+                f"  - Python {selections.python.version} (source: {selections.python.source})"
             )
 
         if selections.gcc:
@@ -633,26 +617,22 @@ class VersionSelectionPrompter:
 
         if selections.llvm:
             self.console.print(
-                f"  - LLVM/Clang {selections.llvm.version} "
-                f"(source: {selections.llvm.source})"
+                f"  - LLVM/Clang {selections.llvm.version} (source: {selections.llvm.source})"
             )
 
         if selections.cmake:
             self.console.print(
-                f"  - CMake {selections.cmake.version} "
-                f"(source: {selections.cmake.source})"
+                f"  - CMake {selections.cmake.version} (source: {selections.cmake.source})"
             )
 
         if selections.ninja:
             self.console.print(
-                f"  - Ninja {selections.ninja.version} "
-                f"(source: {selections.ninja.source})"
+                f"  - Ninja {selections.ninja.version} (source: {selections.ninja.source})"
             )
 
         if selections.node:
             self.console.print(
-                f"  - Node.js {selections.node.version} "
-                f"(source: {selections.node.source})"
+                f"  - Node.js {selections.node.version} (source: {selections.node.source})"
             )
 
         if selections.ruby:
@@ -662,20 +642,17 @@ class VersionSelectionPrompter:
 
         if selections.openjdk:
             self.console.print(
-                f"  - OpenJDK {selections.openjdk.version} "
-                f"(source: {selections.openjdk.source})"
+                f"  - OpenJDK {selections.openjdk.version} (source: {selections.openjdk.source})"
             )
 
         if selections.graphviz:
             self.console.print(
-                f"  - Graphviz {selections.graphviz.version} "
-                f"(source: {selections.graphviz.source})"
+                f"  - Graphviz {selections.graphviz.version} (source: {selections.graphviz.source})"
             )
 
         if selections.plantuml:
             self.console.print(
-                f"  - PlantUML {selections.plantuml.version} "
-                f"(will be installed via Spack)"
+                f"  - PlantUML {selections.plantuml.version} (will be installed via Spack)"
             )
 
         self.console.print()

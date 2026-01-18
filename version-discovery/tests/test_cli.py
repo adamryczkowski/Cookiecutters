@@ -3,8 +3,6 @@
 from pathlib import Path
 from unittest.mock import AsyncMock, patch
 
-from typer.testing import CliRunner
-
 from spack_version_discovery.cli import app
 from spack_version_discovery.models import (
     DiscoveryReport,
@@ -13,7 +11,7 @@ from spack_version_discovery.models import (
     VersionInfo,
     VersionSource,
 )
-
+from typer.testing import CliRunner
 
 runner = CliRunner()
 
@@ -47,9 +45,7 @@ class TestCLI:
 
     def test_sources_command(self) -> None:
         """Test sources command lists available sources."""
-        with patch(
-            "spack_version_discovery.cli.VersionDiscoveryService"
-        ) as mock_service:
+        with patch("spack_version_discovery.cli.VersionDiscoveryService") as mock_service:
             mock_instance = mock_service.return_value
             mock_instance.get_available_sources = AsyncMock(return_value=[])
             mock_instance.sources = []
@@ -66,9 +62,7 @@ class TestCLI:
 
     def test_check_command_with_tool(self) -> None:
         """Test check command with a tool name."""
-        with patch(
-            "spack_version_discovery.cli.VersionDiscoveryService"
-        ) as mock_service:
+        with patch("spack_version_discovery.cli.VersionDiscoveryService") as mock_service:
             mock_instance = mock_service.return_value
 
             # Create mock result
@@ -94,9 +88,7 @@ class TestCLI:
 
     def test_check_command_no_match(self) -> None:
         """Test check command when no version matches."""
-        with patch(
-            "spack_version_discovery.cli.VersionDiscoveryService"
-        ) as mock_service:
+        with patch("spack_version_discovery.cli.VersionDiscoveryService") as mock_service:
             mock_instance = mock_service.return_value
 
             # Create mock result with no selection
@@ -124,9 +116,7 @@ name = "test"
 version = ">=3.10"
 """)
 
-        with patch(
-            "spack_version_discovery.cli.VersionDiscoveryService"
-        ) as mock_service:
+        with patch("spack_version_discovery.cli.VersionDiscoveryService") as mock_service:
             mock_instance = mock_service.return_value
 
             # Create mock report
@@ -193,9 +183,7 @@ class TestTemplateVersionsCommand:
 version_constraint = ">=3.12,<3.14"
 """)
 
-        with patch(
-            "spack_version_discovery.cli.VersionDiscoveryService"
-        ) as mock_service:
+        with patch("spack_version_discovery.cli.VersionDiscoveryService") as mock_service:
             mock_instance = mock_service.return_value
 
             # Create mock version
@@ -216,9 +204,7 @@ version_constraint = ">=3.12,<3.14"
             # The output should show the constraint being read
             assert ">=3.12,<3.14" in result.stdout or result.exit_code == 0
 
-    def test_template_versions_uses_default_constraint_without_meta(
-        self, tmp_path: Path
-    ) -> None:
+    def test_template_versions_uses_default_constraint_without_meta(self, tmp_path: Path) -> None:
         """Test that template-versions uses default >= constraint without template-meta.toml."""
         # Create cookiecutter.json with a Python version variable
         cookiecutter_json = tmp_path / "cookiecutter.json"
@@ -226,9 +212,7 @@ version_constraint = ">=3.12,<3.14"
 
         # No template-meta.toml file
 
-        with patch(
-            "spack_version_discovery.cli.VersionDiscoveryService"
-        ) as mock_service:
+        with patch("spack_version_discovery.cli.VersionDiscoveryService") as mock_service:
             mock_instance = mock_service.return_value
 
             # Create mock version
@@ -253,9 +237,7 @@ version_constraint = ">=3.12,<3.14"
         cookiecutter_json = tmp_path / "cookiecutter.json"
         cookiecutter_json.write_text('{"_python_version": "3.12"}')
 
-        with patch(
-            "spack_version_discovery.cli.VersionDiscoveryService"
-        ) as mock_service:
+        with patch("spack_version_discovery.cli.VersionDiscoveryService") as mock_service:
             mock_instance = mock_service.return_value
 
             version = VersionInfo(
@@ -273,7 +255,8 @@ version_constraint = ">=3.12,<3.14"
 
             assert result.exit_code == 0
             # Shell format should include version and source variables
-            assert "_python_version=3.12.5" in result.stdout
+            # Note: Python versions are formatted as major.minor (e.g., 3.12.5 -> 3.12)
+            assert "_python_version=3.12" in result.stdout
             assert "_python_source=spack_installed" in result.stdout
             assert "_use_spack=true" in result.stdout
 
@@ -284,9 +267,7 @@ version_constraint = ">=3.12,<3.14"
         cookiecutter_json = tmp_path / "cookiecutter.json"
         cookiecutter_json.write_text('{"_python_version": "3.12"}')
 
-        with patch(
-            "spack_version_discovery.cli.VersionDiscoveryService"
-        ) as mock_service:
+        with patch("spack_version_discovery.cli.VersionDiscoveryService") as mock_service:
             mock_instance = mock_service.return_value
 
             version = VersionInfo(
@@ -300,19 +281,16 @@ version_constraint = ">=3.12,<3.14"
             mock_instance.selector.filter_by_constraint.return_value = [version]
             mock_instance.selector.auto_select.return_value = version
 
-            result = runner.invoke(
-                app, ["template-versions", str(tmp_path), "--format", "json"]
-            )
+            result = runner.invoke(app, ["template-versions", str(tmp_path), "--format", "json"])
 
             assert result.exit_code == 0
             output = json.loads(result.stdout)
-            assert output["_python_version"] == "3.12.5"
+            # Note: Python versions are formatted as major.minor (e.g., 3.12.5 -> 3.12)
+            assert output["_python_version"] == "3.12"
             assert output["_use_spack"] is False
 
-    def test_template_versions_constraint_filters_versions(
-        self, tmp_path: Path
-    ) -> None:
-        """Test that version constraint from template-meta.toml filters out incompatible versions."""
+    def test_template_versions_constraint_filters_versions(self, tmp_path: Path) -> None:
+        """Test that version constraint from template-meta.toml filters versions."""
         cookiecutter_json = tmp_path / "cookiecutter.json"
         cookiecutter_json.write_text('{"_python_version": "3.12"}')
 
@@ -323,9 +301,7 @@ version_constraint = ">=3.12,<3.14"
 version_constraint = ">=3.12,<3.14"
 """)
 
-        with patch(
-            "spack_version_discovery.cli.VersionDiscoveryService"
-        ) as mock_service:
+        with patch("spack_version_discovery.cli.VersionDiscoveryService") as mock_service:
             mock_instance = mock_service.return_value
 
             # Return Python 3.13 (within constraint)
@@ -343,5 +319,6 @@ version_constraint = ">=3.12,<3.14"
             result = runner.invoke(app, ["template-versions", str(tmp_path)])
 
             assert result.exit_code == 0
-            # Should select 3.13.0, not 3.14.0
-            assert "_python_version=3.13.0" in result.stdout
+            # Should select 3.13, not 3.14
+            # Note: Python versions are formatted as major.minor (e.g., 3.13.0 -> 3.13)
+            assert "_python_version=3.13" in result.stdout

@@ -5,7 +5,6 @@ from __future__ import annotations
 from pathlib import Path
 
 import pytest
-
 from monorepo_builder.core.exceptions import TemplateNotFoundError
 from monorepo_builder.core.models import SubprojectConfig
 from monorepo_builder.templates import (
@@ -75,9 +74,7 @@ class TestTemplateGenerator:
         except FileNotFoundError:
             pytest.skip("Templates directory not found in test environment")
 
-    def test_resolve_template_with_template_info(
-        self, mock_python_template: Path
-    ) -> None:
+    def test_resolve_template_with_template_info(self, mock_python_template: Path) -> None:
         """Test resolving a TemplateInfo object returns it unchanged."""
         templates_dir = mock_python_template.parent
         discovery = TemplateDiscovery(templates_dir)
@@ -135,9 +132,7 @@ class TestTemplateGenerator:
         # _python_version is private
         assert "_python_version" not in required
 
-    def test_prepare_context_with_extra_context(
-        self, mock_python_template: Path
-    ) -> None:
+    def test_prepare_context_with_extra_context(self, mock_python_template: Path) -> None:
         """Test that extra context is included."""
         templates_dir = mock_python_template.parent
         discovery = TemplateDiscovery(templates_dir)
@@ -152,9 +147,7 @@ class TestTemplateGenerator:
         assert context["project_name"] == "custom-name"
         assert context["author_name"] == "Test Author"
 
-    def test_prepare_context_without_extra_context(
-        self, mock_python_template: Path
-    ) -> None:
+    def test_prepare_context_without_extra_context(self, mock_python_template: Path) -> None:
         """Test context preparation without extra context."""
         templates_dir = mock_python_template.parent
         discovery = TemplateDiscovery(templates_dir)
@@ -170,9 +163,7 @@ class TestTemplateGenerator:
 class TestTemplateGeneratorGenerate:
     """Tests for TemplateGenerator.generate method."""
 
-    def test_generate_creates_project(
-        self, mock_python_template: Path, tmp_path: Path
-    ) -> None:
+    def test_generate_creates_project(self, mock_python_template: Path, tmp_path: Path) -> None:
         """Test that generate creates a project directory."""
         templates_dir = mock_python_template.parent
         discovery = TemplateDiscovery(templates_dir)
@@ -190,9 +181,7 @@ class TestTemplateGeneratorGenerate:
         assert result.output_path.exists()
         assert result.template_name == "mock-python"
 
-    def test_generate_with_template_info(
-        self, mock_python_template: Path, tmp_path: Path
-    ) -> None:
+    def test_generate_with_template_info(self, mock_python_template: Path, tmp_path: Path) -> None:
         """Test generate with TemplateInfo object."""
         templates_dir = mock_python_template.parent
         discovery = TemplateDiscovery(templates_dir)
@@ -304,9 +293,7 @@ class TestTemplateGeneratorGenerate:
 class TestTemplateGeneratorSubproject:
     """Tests for TemplateGenerator.generate_subproject method."""
 
-    def test_generate_subproject(
-        self, mock_python_template: Path, tmp_path: Path
-    ) -> None:
+    def test_generate_subproject(self, mock_python_template: Path, tmp_path: Path) -> None:
         """Test generating a subproject."""
         templates_dir = mock_python_template.parent
         discovery = TemplateDiscovery(templates_dir)
@@ -362,9 +349,7 @@ class TestTemplateGeneratorSubproject:
         assert result.context.get("project_name") == "my-custom-lib"
         assert result.context.get("author_name") == "Custom Author"
 
-    def test_build_subproject_context_sets_slug(
-        self, mock_python_template: Path
-    ) -> None:
+    def test_build_subproject_context_sets_slug(self, mock_python_template: Path) -> None:
         """Test that _build_subproject_context sets the project slug."""
         templates_dir = mock_python_template.parent
         discovery = TemplateDiscovery(templates_dir)
@@ -384,9 +369,7 @@ class TestTemplateGeneratorSubproject:
         # Should set a slug variable to match the path name
         # The mock-python template uses project_slug as the slug variable
         slug_set = (
-            "project_name" in context
-            or "_project_slug" in context
-            or "project_slug" in context
+            "project_name" in context or "_project_slug" in context or "project_slug" in context
         )
         assert slug_set, f"Expected a slug variable to be set, got: {context}"
         # Verify the value matches the path name
@@ -401,9 +384,7 @@ class TestTemplateGeneratorSubproject:
 class TestTemplateGeneratorWithRealTemplates:
     """Integration tests with real templates from the repository."""
 
-    def test_generate_simple_python(
-        self, real_templates_dir: Path | None, tmp_path: Path
-    ) -> None:
+    def test_generate_simple_python(self, real_templates_dir: Path | None, tmp_path: Path) -> None:
         """Test generating a project from simple-python-1 template."""
         if real_templates_dir is None:
             pytest.skip("Real templates directory not available")
@@ -431,9 +412,7 @@ class TestTemplateGeneratorWithRealTemplates:
         assert (result.output_path / "pyproject.toml").exists()
         assert (result.output_path / "justfile").exists()
 
-    def test_generate_bash_template(
-        self, real_templates_dir: Path | None, tmp_path: Path
-    ) -> None:
+    def test_generate_bash_template(self, real_templates_dir: Path | None, tmp_path: Path) -> None:
         """Test generating a project from bash template."""
         if real_templates_dir is None:
             pytest.skip("Real templates directory not available")

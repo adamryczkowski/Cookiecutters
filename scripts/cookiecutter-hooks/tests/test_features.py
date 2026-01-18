@@ -5,7 +5,6 @@ from __future__ import annotations
 from pathlib import Path
 
 import pytest
-
 from cookiecutter_hooks.features import FeatureManager, _parse_bool
 
 

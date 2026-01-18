@@ -1,7 +1,6 @@
 """Tests for the selector module."""
 
 import pytest
-
 from spack_version_discovery.models import (
     ToolRequirement,
     VersionInfo,
@@ -306,9 +305,7 @@ class TestVersionCompatibility:
         assert selector._is_version_compatible((20, 5, 0), (20, 10, 0), "node-js")
         assert not selector._is_version_compatible((18, 0, 0), (20,), "nodejs")
 
-    def test_openjdk_major_version_compatibility(
-        self, selector: VersionSelector
-    ) -> None:
+    def test_openjdk_major_version_compatibility(self, selector: VersionSelector) -> None:
         """Test that OpenJDK only requires major version match."""
         assert selector._is_version_compatible((21, 0, 3), (21,), "openjdk")
         assert selector._is_version_compatible((21, 0, 1), (21, 0, 3), "java")
@@ -329,9 +326,7 @@ class TestAutoSelect:
         """Create a VersionSelector instance."""
         return VersionSelector()
 
-    def test_auto_select_prefers_local_compatible(
-        self, selector: VersionSelector
-    ) -> None:
+    def test_auto_select_prefers_local_compatible(self, selector: VersionSelector) -> None:
         """Test that auto_select prefers local compatible versions."""
         versions = [
             VersionInfo(
@@ -385,9 +380,7 @@ class TestAutoSelect:
         assert selected.version == "15.1.0"
         assert selected.source == VersionSource.SYSTEM_PATH
 
-    def test_auto_select_falls_back_to_buildcache(
-        self, selector: VersionSelector
-    ) -> None:
+    def test_auto_select_falls_back_to_buildcache(self, selector: VersionSelector) -> None:
         """Test that auto_select falls back to buildcache when no local version."""
         versions = [
             VersionInfo(
@@ -411,9 +404,7 @@ class TestAutoSelect:
         assert selected.version == "3.12.5"
         assert selected.source == VersionSource.SPACK_BUILDCACHE
 
-    def test_auto_select_falls_back_to_repository(
-        self, selector: VersionSelector
-    ) -> None:
+    def test_auto_select_falls_back_to_repository(self, selector: VersionSelector) -> None:
         """Test that auto_select falls back to repository when nothing else available."""
         versions = [
             VersionInfo(
@@ -483,9 +474,7 @@ class TestAutoSelect:
         selected = selector.auto_select([], requirement, "python")
         assert selected is None
 
-    def test_auto_select_no_matching_constraint(
-        self, selector: VersionSelector
-    ) -> None:
+    def test_auto_select_no_matching_constraint(self, selector: VersionSelector) -> None:
         """Test that auto_select returns None when no versions match constraint."""
         versions = [
             VersionInfo(
@@ -499,9 +488,7 @@ class TestAutoSelect:
         selected = selector.auto_select(versions, requirement, "python")
         assert selected is None
 
-    def test_auto_select_picks_highest_compatible_local(
-        self, selector: VersionSelector
-    ) -> None:
+    def test_auto_select_picks_highest_compatible_local(self, selector: VersionSelector) -> None:
         """Test that auto_select picks highest compatible version among local versions."""
         versions = [
             VersionInfo(
@@ -597,9 +584,7 @@ class TestSafeRepositoryVersion:
         assert selected is not None
         assert selected.version == "3.4.5"
 
-    def test_safe_repo_version_single_version_returns_it(
-        self, selector: VersionSelector
-    ) -> None:
+    def test_safe_repo_version_single_version_returns_it(self, selector: VersionSelector) -> None:
         """Test that with only one version, returns it."""
         versions = [
             VersionInfo(
@@ -612,16 +597,12 @@ class TestSafeRepositoryVersion:
         assert selected is not None
         assert selected.version == "3.4.7"
 
-    def test_safe_repo_version_empty_returns_none(
-        self, selector: VersionSelector
-    ) -> None:
+    def test_safe_repo_version_empty_returns_none(self, selector: VersionSelector) -> None:
         """Test that empty list returns None."""
         selected = selector._find_safe_repository_version([], "ruby")
         assert selected is None
 
-    def test_safe_repo_version_filters_prerelease(
-        self, selector: VersionSelector
-    ) -> None:
+    def test_safe_repo_version_filters_prerelease(self, selector: VersionSelector) -> None:
         """Test that prerelease versions are filtered out."""
         versions = [
             VersionInfo(
@@ -647,9 +628,7 @@ class TestSafeRepositoryVersion:
         assert selected is not None
         assert selected.version == "24.1.0"
 
-    def test_auto_select_uses_safe_repo_version(
-        self, selector: VersionSelector
-    ) -> None:
+    def test_auto_select_uses_safe_repo_version(self, selector: VersionSelector) -> None:
         """Test that auto_select uses safe repo version when no installed versions."""
         versions = [
             VersionInfo(
@@ -683,9 +662,7 @@ class TestUseSystemFlag:
         """Create a VersionSelector instance."""
         return VersionSelector()
 
-    def test_use_system_true_prefers_system_path(
-        self, selector: VersionSelector
-    ) -> None:
+    def test_use_system_true_prefers_system_path(self, selector: VersionSelector) -> None:
         """Test that use_system=True prefers system_path over spack_installed."""
         versions = [
             VersionInfo(
@@ -712,9 +689,7 @@ class TestUseSystemFlag:
         assert selected.version == "25.2.1"
         assert selected.source == VersionSource.SYSTEM_PATH
 
-    def test_use_system_false_prefers_spack_installed(
-        self, selector: VersionSelector
-    ) -> None:
+    def test_use_system_false_prefers_spack_installed(self, selector: VersionSelector) -> None:
         """Test that use_system=False prefers spack_installed over system_path."""
         versions = [
             VersionInfo(
@@ -746,9 +721,7 @@ class TestUseSystemFlag:
         requirement = ToolRequirement(name="python", version_constraint=">=3.12")
         assert requirement.use_system is False
 
-    def test_use_system_true_falls_back_to_spack_installed(
-        self, selector: VersionSelector
-    ) -> None:
+    def test_use_system_true_falls_back_to_spack_installed(self, selector: VersionSelector) -> None:
         """Test that use_system=True falls back to spack_installed when no system_path."""
         versions = [
             VersionInfo(
@@ -775,9 +748,7 @@ class TestUseSystemFlag:
         assert selected.version == "24.2.0"
         assert selected.source == VersionSource.SPACK_INSTALLED
 
-    def test_use_system_false_falls_back_to_system_path(
-        self, selector: VersionSelector
-    ) -> None:
+    def test_use_system_false_falls_back_to_system_path(self, selector: VersionSelector) -> None:
         """Test that use_system=False falls back to system_path when no spack_installed."""
         versions = [
             VersionInfo(
@@ -866,9 +837,7 @@ class TestUseSystemFlag:
         assert selected.version == "25.2.1"
         assert selected.source == VersionSource.SYSTEM_PATH
 
-    def test_use_system_dependency_tool_scenario(
-        self, selector: VersionSelector
-    ) -> None:
+    def test_use_system_dependency_tool_scenario(self, selector: VersionSelector) -> None:
         """Test realistic scenario for dependency tool (gcc for Spack builds)."""
         # Scenario: User has gcc 14 from system, Spack has gcc 15 installed
         # For dependency tools, we want to use the Spack version for consistency

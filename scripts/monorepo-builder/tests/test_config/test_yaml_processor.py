@@ -3,10 +3,9 @@
 from pathlib import Path
 
 import pytest
-from ruamel.yaml.comments import CommentedMap
-
 from monorepo_builder.config.yaml_processor import YAMLProcessor
 from monorepo_builder.core.exceptions import InvalidConfigurationError
+from ruamel.yaml.comments import CommentedMap
 
 
 class TestYAMLProcessorRead:

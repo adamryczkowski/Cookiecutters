@@ -4,11 +4,10 @@ from pathlib import Path
 from typing import cast
 
 import pytest
-from tomlkit import TOMLDocument
-from tomlkit.items import Table
-
 from monorepo_builder.config.toml_processor import TOMLProcessor
 from monorepo_builder.core.exceptions import InvalidConfigurationError
+from tomlkit import TOMLDocument
+from tomlkit.items import Table
 
 
 class TestTOMLProcessorRead:

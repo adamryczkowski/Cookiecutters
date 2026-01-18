@@ -6,14 +6,13 @@ from pathlib import Path
 from unittest.mock import MagicMock, patch
 
 import pytest
-from rich.console import Console
-
 from monorepo_builder.prompts.version_selection import (
     TemplateVersionSelections,
     VersionSelectionPrompter,
     VersionSelectionResult,
 )
 from monorepo_builder.templates.discovery import TemplateCategory, TemplateInfo
+from rich.console import Console
 
 
 class TestVersionSelectionResult:
@@ -103,10 +102,7 @@ class TestTemplateVersionSelections:
         context = selections.to_template_context()
 
         assert context["_python_version"] == "3.12.12"
-        assert (
-            context["__python_path__"]
-            == "/home/user/.spack/opt/python-3.12.12/bin/python"
-        )
+        assert context["__python_path__"] == "/home/user/.spack/opt/python-3.12.12/bin/python"
         assert context["__python_use_spack__"] == "true"
 
     def test_to_template_context_node(self) -> None:
@@ -410,9 +406,7 @@ class TestVersionSelectionIntegration:
         assert project_config_path.exists()
 
         content = project_config_path.read_text()
-        assert (
-            'PYTHON_PATH="/home/user/.spack/opt/python-3.12.12/bin/python"' in content
-        )
+        assert 'PYTHON_PATH="/home/user/.spack/opt/python-3.12.12/bin/python"' in content
         assert 'USE_SPACK="true"' in content
 
     def test_no_version_selection_skips_project_config(self, tmp_path: Path) -> None:

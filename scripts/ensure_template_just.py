@@ -7,7 +7,6 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import List, Tuple
 
-
 REQUIRED_RECIPES = ("setup", "format", "validate", "update-prek")
 
 # Legacy alias that may still exist during migration
@@ -52,9 +51,7 @@ def choose_main_justfile(template_root: Path) -> Path | None:
 
     # Additional preference: paths containing a cookiecutter variable segment
     def has_cookiecutter_segment(p: Path) -> bool:
-        return any(
-            "{{cookiecutter." in part for part in p.relative_to(template_root).parts
-        )
+        return any("{{cookiecutter." in part for part in p.relative_to(template_root).parts)
 
     candidates.sort(key=lambda p: (not has_cookiecutter_segment(p), depth(p), str(p)))
     return candidates[0]
@@ -108,11 +105,18 @@ def check_template(template_root: Path) -> TemplateCheckResult:
 
 def format_result(res: TemplateCheckResult) -> str:
     if res.justfile is None:
-        return f"[ERROR] Template: {res.template_dir} — missing justfile; required recipes missing: {', '.join(REQUIRED_RECIPES)}"
+        recipes = ", ".join(REQUIRED_RECIPES)
+        return (
+            f"[ERROR] Template: {res.template_dir} — "
+            f"missing justfile; required recipes missing: {recipes}"
+        )
     if not res.missing:
         return f"[OK]    Template: {res.template_dir} — justfile: {res.justfile}"
     missing_str = ", ".join(res.missing)
-    return f"[FAIL]  Template: {res.template_dir} — justfile: {res.justfile} — missing recipes: {missing_str}"
+    return (
+        f"[FAIL]  Template: {res.template_dir} — "
+        f"justfile: {res.justfile} — missing recipes: {missing_str}"
+    )
 
 
 def main(argv: List[str]) -> int:
@@ -124,9 +128,7 @@ def main(argv: List[str]) -> int:
 
     roots = find_template_roots(templates_dir)
     if not roots:
-        print(
-            f"No cookiecutter templates found under: {templates_dir}", file=sys.stderr
-        )
+        print(f"No cookiecutter templates found under: {templates_dir}", file=sys.stderr)
         return 3
 
     results = [check_template(r) for r in roots]

@@ -46,11 +46,7 @@ class RemovalResult:
     @property
     def any_files_deleted(self) -> bool:
         """Check if any environment config files were deleted."""
-        return (
-            self.deleted_spack_yaml
-            or self.deleted_mise_toml
-            or self.deleted_environment_yml
-        )
+        return self.deleted_spack_yaml or self.deleted_mise_toml or self.deleted_environment_yml
 
 
 class EnvironmentRemover:

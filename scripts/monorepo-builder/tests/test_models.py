@@ -3,8 +3,6 @@
 from pathlib import Path
 
 import pytest
-from pydantic import ValidationError
-
 from monorepo_builder.core.models import (
     EnvironmentConfig,
     EnvironmentMetadata,
@@ -15,6 +13,7 @@ from monorepo_builder.core.models import (
     TemplateInfo,
     TemplateSourceConfig,
 )
+from pydantic import ValidationError
 
 
 class TestTemplateInfo:
@@ -65,10 +64,7 @@ class TestTemplateInfo:
                 path=Path("templates/python_template"),
             )
         # Underscores are not allowed in template names
-        assert (
-            "lowercase" in str(exc_info.value).lower()
-            or "letter" in str(exc_info.value).lower()
-        )
+        assert "lowercase" in str(exc_info.value).lower() or "letter" in str(exc_info.value).lower()
 
     def test_template_info_is_frozen(self, sample_template_info: TemplateInfo) -> None:
         """Test that TemplateInfo is immutable."""
@@ -79,9 +75,7 @@ class TestTemplateInfo:
 class TestEnvironmentConfig:
     """Tests for EnvironmentConfig model."""
 
-    def test_valid_environment_config(
-        self, sample_environment_config: EnvironmentConfig
-    ) -> None:
+    def test_valid_environment_config(self, sample_environment_config: EnvironmentConfig) -> None:
         """Test creating a valid EnvironmentConfig."""
         assert sample_environment_config.python_version == "3.12"
         assert sample_environment_config.use_spack is False
@@ -110,17 +104,13 @@ class TestEnvironmentConfig:
 class TestSubprojectConfig:
     """Tests for SubprojectConfig model."""
 
-    def test_valid_subproject_config(
-        self, sample_subproject_config: SubprojectConfig
-    ) -> None:
+    def test_valid_subproject_config(self, sample_subproject_config: SubprojectConfig) -> None:
         """Test creating a valid SubprojectConfig."""
         assert sample_subproject_config.name == "lib-core"
         assert sample_subproject_config.template == "simple-python-1"
         assert sample_subproject_config.path == Path("lib-core")
         assert sample_subproject_config.dependencies == []
-        assert sample_subproject_config.template_context == {
-            "project_description": "Core library"
-        }
+        assert sample_subproject_config.template_context == {"project_description": "Core library"}
 
     def test_subproject_config_minimal(self) -> None:
         """Test creating SubprojectConfig with minimal required fields."""
@@ -192,9 +182,7 @@ class TestSubprojectConfig:
         assert isinstance(config.path, Path)
         assert config.path == Path("mylib")
 
-    def test_subproject_config_is_frozen(
-        self, sample_subproject_config: SubprojectConfig
-    ) -> None:
+    def test_subproject_config_is_frozen(self, sample_subproject_config: SubprojectConfig) -> None:
         """Test that SubprojectConfig is immutable."""
         with pytest.raises(ValidationError):
             sample_subproject_config.name = "new-name"  # type: ignore[misc]
@@ -203,9 +191,7 @@ class TestSubprojectConfig:
 class TestMonorepoConfig:
     """Tests for MonorepoConfig model."""
 
-    def test_valid_monorepo_config(
-        self, sample_monorepo_config: MonorepoConfig
-    ) -> None:
+    def test_valid_monorepo_config(self, sample_monorepo_config: MonorepoConfig) -> None:
         """Test creating a valid MonorepoConfig."""
         assert sample_monorepo_config.name == "my-monorepo"
         assert sample_monorepo_config.path == Path("/tmp/my-monorepo")
@@ -289,9 +275,7 @@ class TestMonorepoConfig:
             )
         assert "nonexistent" in str(exc_info.value).lower()
 
-    def test_monorepo_config_get_subproject(
-        self, sample_monorepo_config: MonorepoConfig
-    ) -> None:
+    def test_monorepo_config_get_subproject(self, sample_monorepo_config: MonorepoConfig) -> None:
         """Test getting a subproject by name."""
         subproject = sample_monorepo_config.get_subproject("lib-core")
         assert subproject is not None
@@ -304,9 +288,7 @@ class TestMonorepoConfig:
         subproject = sample_monorepo_config.get_subproject("nonexistent")
         assert subproject is None
 
-    def test_monorepo_config_is_frozen(
-        self, sample_monorepo_config: MonorepoConfig
-    ) -> None:
+    def test_monorepo_config_is_frozen(self, sample_monorepo_config: MonorepoConfig) -> None:
         """Test that MonorepoConfig is immutable."""
         with pytest.raises(ValidationError):
             sample_monorepo_config.name = "new-name"  # type: ignore[misc]
@@ -376,9 +358,7 @@ class TestMonorepoMetadata:
         assert metadata.created_with == "cookiecutters-monorepo-builder"
         assert "lib-core" in metadata.projects
 
-    def test_monorepo_metadata_from_config(
-        self, sample_monorepo_config: MonorepoConfig
-    ) -> None:
+    def test_monorepo_metadata_from_config(self, sample_monorepo_config: MonorepoConfig) -> None:
         """Test creating MonorepoMetadata from MonorepoConfig."""
         metadata = MonorepoMetadata.from_config(sample_monorepo_config)
 

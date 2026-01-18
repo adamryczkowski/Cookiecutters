@@ -92,9 +92,7 @@ class TemplateMetadata:
 
     is_monorepo_template: bool = False
     dependency_format: DependencyFormat = "none"
-    environment: TemplateEnvironmentInfo = field(
-        default_factory=TemplateEnvironmentInfo
-    )
+    environment: TemplateEnvironmentInfo = field(default_factory=TemplateEnvironmentInfo)
 
 
 @dataclass(frozen=True)
@@ -341,9 +339,7 @@ class TemplateDiscovery:
 
         return self._parse_template(template_path, cookiecutter_json)
 
-    def _parse_template(
-        self, template_path: Path, cookiecutter_json: Path
-    ) -> TemplateInfo | None:
+    def _parse_template(self, template_path: Path, cookiecutter_json: Path) -> TemplateInfo | None:
         """Parse a template directory and extract metadata.
 
         Args:
@@ -366,9 +362,9 @@ class TemplateDiscovery:
 
         # Get metadata from our registry, or use defaults
         if template_name in _TEMPLATE_METADATA:
-            category, description_override, excluded, exclusion_reason = (
-                _TEMPLATE_METADATA[template_name]
-            )
+            category, description_override, excluded, exclusion_reason = _TEMPLATE_METADATA[
+                template_name
+            ]
         else:
             # Unknown template - try to infer category
             category = self._infer_category(template_name, variables)
@@ -521,9 +517,7 @@ class TemplateDiscovery:
 
         return "No description available"
 
-    def _infer_category(
-        self, template_name: str, variables: dict[str, Any]
-    ) -> TemplateCategory:
+    def _infer_category(self, template_name: str, variables: dict[str, Any]) -> TemplateCategory:
         """Infer template category from name and variables.
 
         Args:
@@ -539,11 +533,7 @@ class TemplateDiscovery:
         has_python = "_python_version" in variables or "python" in name_lower
 
         # Check for C++ indicators
-        has_cpp = (
-            "_gcc_version" in variables
-            or "_llvm_version" in variables
-            or "cpp" in name_lower
-        )
+        has_cpp = "_gcc_version" in variables or "_llvm_version" in variables or "cpp" in name_lower
 
         if has_python and has_cpp:
             return TemplateCategory.MIXED
@@ -564,9 +554,7 @@ class TemplateDiscovery:
 
         return TemplateCategory.PYTHON  # Default fallback
 
-    def get_templates_by_category(
-        self, category: TemplateCategory
-    ) -> list[TemplateInfo]:
+    def get_templates_by_category(self, category: TemplateCategory) -> list[TemplateInfo]:
         """Get all templates in a specific category.
 
         Args:

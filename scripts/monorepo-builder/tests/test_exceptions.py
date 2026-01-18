@@ -1,7 +1,6 @@
 """Unit tests for monorepo_builder.core.exceptions."""
 
 import pytest
-
 from monorepo_builder.core.exceptions import (
     CircularDependencyError,
     GenerationError,

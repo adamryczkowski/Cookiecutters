@@ -6,7 +6,6 @@ from datetime import datetime
 from pathlib import Path
 
 import pytest
-
 from monorepo_builder.core.models import (
     EnvironmentMetadata,
     EnvironmentToolInfo,
@@ -17,7 +16,6 @@ from monorepo_builder.environment.remover import (
     EnvironmentRemover,
     RemovalResult,
 )
-
 
 # =============================================================================
 # Fixtures
@@ -178,9 +176,7 @@ class TestOrphanDetection:
         orphaned = remover.check_orphaned_tools(sample_metadata, "nonexistent")
         assert orphaned == set()
 
-    def test_check_orphaned_tools_all_spack_projects(
-        self, remover: EnvironmentRemover
-    ) -> None:
+    def test_check_orphaned_tools_all_spack_projects(self, remover: EnvironmentRemover) -> None:
         """Test when removing the last spack project orphans spack."""
         metadata = MonorepoMetadata(
             version="1.0",
@@ -254,9 +250,7 @@ class TestEnvironmentRemoval:
         sample_metadata: MonorepoMetadata,
     ) -> None:
         """Test removing a nonexistent project."""
-        result = remover.remove_project_environment(
-            temp_monorepo, "nonexistent", sample_metadata
-        )
+        result = remover.remove_project_environment(temp_monorepo, "nonexistent", sample_metadata)
 
         assert result.project_name == "nonexistent"
         assert result.has_errors is True
@@ -315,9 +309,7 @@ class TestEnvironmentRemoval:
             environment=EnvironmentMetadata(),
         )
 
-        result = remover.remove_project_environment(
-            temp_monorepo, "only-spack", metadata
-        )
+        result = remover.remove_project_environment(temp_monorepo, "only-spack", metadata)
 
         assert result.project_name == "only-spack"
         assert result.has_errors is False
@@ -352,9 +344,7 @@ class TestEnvironmentRemoval:
             environment=EnvironmentMetadata(),
         )
 
-        result = remover.remove_project_environment(
-            temp_monorepo, "only-mise", metadata
-        )
+        result = remover.remove_project_environment(temp_monorepo, "only-mise", metadata)
 
         assert result.project_name == "only-mise"
         assert result.has_errors is False
@@ -389,9 +379,7 @@ class TestEnvironmentRemoval:
             environment=EnvironmentMetadata(),
         )
 
-        result = remover.remove_project_environment(
-            temp_monorepo, "only-mise", metadata
-        )
+        result = remover.remove_project_environment(temp_monorepo, "only-mise", metadata)
 
         assert result.deleted_mise_toml is True
         assert not mise_hidden.exists()
@@ -423,9 +411,7 @@ class TestEnvironmentRemoval:
             environment=EnvironmentMetadata(),
         )
 
-        result = remover.remove_project_environment(
-            temp_monorepo, "only-mamba", metadata
-        )
+        result = remover.remove_project_environment(temp_monorepo, "only-mamba", metadata)
 
         assert result.project_name == "only-mamba"
         assert result.has_errors is False
@@ -445,9 +431,7 @@ class TestEnvironmentRemoval:
         spack_yaml.write_text("spack:\n  specs:\n    - python@3.12\n")
 
         # lib-core uses spack, but lib-cpp also uses spack
-        result = remover.remove_project_environment(
-            temp_monorepo, "lib-core", sample_metadata
-        )
+        result = remover.remove_project_environment(temp_monorepo, "lib-core", sample_metadata)
 
         assert result.project_name == "lib-core"
         assert result.has_errors is False
@@ -479,9 +463,7 @@ class TestEnvironmentRemoval:
             environment=EnvironmentMetadata(),
         )
 
-        result = remover.remove_project_environment(
-            temp_monorepo, "only-spack", metadata
-        )
+        result = remover.remove_project_environment(temp_monorepo, "only-spack", metadata)
 
         # Should not error, just report nothing deleted
         assert result.has_errors is False
@@ -523,9 +505,7 @@ class TestMultipleToolsRemoval:
             environment=EnvironmentMetadata(),
         )
 
-        result = remover.remove_project_environment(
-            temp_monorepo, "multi-tool", metadata
-        )
+        result = remover.remove_project_environment(temp_monorepo, "multi-tool", metadata)
 
         assert result.has_errors is False
         assert result.deleted_spack_yaml is True
@@ -568,9 +548,7 @@ class TestMultipleToolsRemoval:
         )
 
         # Remove uses-both: spack still used by uses-spack, but mise is orphaned
-        result = remover.remove_project_environment(
-            temp_monorepo, "uses-both", metadata
-        )
+        result = remover.remove_project_environment(temp_monorepo, "uses-both", metadata)
 
         assert result.has_errors is False
         assert result.deleted_spack_yaml is False  # Still used

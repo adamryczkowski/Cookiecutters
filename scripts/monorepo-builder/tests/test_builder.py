@@ -7,7 +7,6 @@ from typing import Any
 from unittest.mock import MagicMock, patch
 
 import pytest
-
 from monorepo_builder.core.builder import (
     BuildProgress,
     BuildResult,
@@ -26,7 +25,6 @@ from monorepo_builder.core.models import (
 )
 from monorepo_builder.metadata.schema import MONOREPO_METADATA_FILENAME
 from monorepo_builder.templates.generator import GenerationResult
-
 
 # =============================================================================
 # BuildProgress Tests
@@ -154,9 +152,7 @@ class TestMonorepoBuilderValidation:
             builder.discovery = mock_discovery_instance
             return builder
 
-    def test_validate_config_missing_template(
-        self, mock_builder: Any, tmp_path: Path
-    ) -> None:
+    def test_validate_config_missing_template(self, mock_builder: Any, tmp_path: Path) -> None:
         """Test validation fails for missing template."""
         config = MonorepoConfig(
             name="test-monorepo",
@@ -175,9 +171,7 @@ class TestMonorepoBuilderValidation:
 
         assert "nonexistent-template" in str(exc_info.value)
 
-    def test_validate_config_circular_dependencies(
-        self, mock_builder: Any, tmp_path: Path
-    ) -> None:
+    def test_validate_config_circular_dependencies(self, mock_builder: Any, tmp_path: Path) -> None:
         """Test validation fails for circular dependencies."""
         # Mock templates to exist
         mock_builder.discovery.discover_templates.return_value = [
@@ -227,9 +221,7 @@ class TestMonorepoBuilderDirectoryCreation:
         assert new_dir.exists()
         assert new_dir.is_dir()
 
-    def test_create_directory_exists_no_overwrite(
-        self, mock_builder: Any, tmp_path: Path
-    ) -> None:
+    def test_create_directory_exists_no_overwrite(self, mock_builder: Any, tmp_path: Path) -> None:
         """Test error when directory exists and overwrite is False."""
         existing_dir = tmp_path / "existing"
         existing_dir.mkdir()
@@ -440,9 +432,7 @@ class TestMonorepoBuilderCreateMonorepo:
         assert result.monorepo_path == config.path
         assert "lib-core" in result.subproject_results
 
-    def test_create_monorepo_calls_generator(
-        self, mock_builder: Any, tmp_path: Path
-    ) -> None:
+    def test_create_monorepo_calls_generator(self, mock_builder: Any, tmp_path: Path) -> None:
         """Test that create_monorepo calls the generator for each subproject."""
         config = MonorepoConfig(
             name="test-monorepo",
@@ -465,9 +455,7 @@ class TestMonorepoBuilderCreateMonorepo:
 
         assert mock_builder.generator.generate_subproject.call_count == 2
 
-    def test_create_monorepo_calls_adapters(
-        self, mock_builder: Any, tmp_path: Path
-    ) -> None:
+    def test_create_monorepo_calls_adapters(self, mock_builder: Any, tmp_path: Path) -> None:
         """Test that create_monorepo calls adapters for each subproject."""
         config = MonorepoConfig(
             name="test-monorepo",
@@ -485,9 +473,7 @@ class TestMonorepoBuilderCreateMonorepo:
 
         mock_builder.adapter_registry.adapt_subproject.assert_called_once()
 
-    def test_create_monorepo_generates_root_files(
-        self, mock_builder: Any, tmp_path: Path
-    ) -> None:
+    def test_create_monorepo_generates_root_files(self, mock_builder: Any, tmp_path: Path) -> None:
         """Test that create_monorepo generates root files."""
         config = MonorepoConfig(
             name="test-monorepo",
@@ -505,9 +491,7 @@ class TestMonorepoBuilderCreateMonorepo:
 
         mock_builder.root_file_generator.generate_all.assert_called_once()
 
-    def test_create_monorepo_generation_failure(
-        self, mock_builder: Any, tmp_path: Path
-    ) -> None:
+    def test_create_monorepo_generation_failure(self, mock_builder: Any, tmp_path: Path) -> None:
         """Test handling of generation failure."""
         # Make generator return failure
         mock_builder.generator.generate_subproject.return_value = GenerationResult(
@@ -564,9 +548,7 @@ class TestMonorepoBuilderAddSubproject:
 
             return builder
 
-    def test_add_subproject_monorepo_not_found(
-        self, mock_builder: Any, tmp_path: Path
-    ) -> None:
+    def test_add_subproject_monorepo_not_found(self, mock_builder: Any, tmp_path: Path) -> None:
         """Test error when monorepo doesn't exist."""
         subproject = SubprojectConfig(
             name="new-lib",
@@ -577,9 +559,7 @@ class TestMonorepoBuilderAddSubproject:
         with pytest.raises(MonorepoNotFoundError):
             mock_builder.add_subproject(tmp_path / "nonexistent", subproject)
 
-    def test_add_subproject_already_exists(
-        self, mock_builder: Any, tmp_path: Path
-    ) -> None:
+    def test_add_subproject_already_exists(self, mock_builder: Any, tmp_path: Path) -> None:
         """Test error when subproject already exists."""
         # Create monorepo with metadata
         monorepo_path = tmp_path / "my-monorepo"
@@ -650,9 +630,7 @@ class TestMonorepoBuilderAddSubproject:
         assert result.monorepo_path == monorepo_path
         assert "new-lib" in result.subproject_results
 
-    def test_add_subproject_with_dependencies(
-        self, mock_builder: Any, tmp_path: Path
-    ) -> None:
+    def test_add_subproject_with_dependencies(self, mock_builder: Any, tmp_path: Path) -> None:
         """Test adding a subproject with dependencies on existing projects."""
         # Create monorepo with metadata
         monorepo_path = tmp_path / "my-monorepo"
@@ -691,9 +669,7 @@ class TestMonorepoBuilderAddSubproject:
         # Verify that root file generator was called to update root files
         mock_builder.root_file_generator.add_subproject_to_root.assert_called_once()
 
-    def test_add_subproject_calls_adapter(
-        self, mock_builder: Any, tmp_path: Path
-    ) -> None:
+    def test_add_subproject_calls_adapter(self, mock_builder: Any, tmp_path: Path) -> None:
         """Test that add_subproject calls the adapter for the new subproject."""
         # Create monorepo with metadata
         monorepo_path = tmp_path / "my-monorepo"
@@ -722,9 +698,7 @@ class TestMonorepoBuilderAddSubproject:
         # Verify adapter was called
         mock_builder.adapter_registry.adapt_subproject.assert_called_once()
 
-    def test_add_subproject_path_already_exists(
-        self, mock_builder: Any, tmp_path: Path
-    ) -> None:
+    def test_add_subproject_path_already_exists(self, mock_builder: Any, tmp_path: Path) -> None:
         """Test error when subproject path already exists on disk."""
         # Create monorepo with metadata
         monorepo_path = tmp_path / "my-monorepo"
@@ -754,9 +728,7 @@ class TestMonorepoBuilderAddSubproject:
         with pytest.raises(SubprojectExistsError):
             mock_builder.add_subproject(monorepo_path, subproject)
 
-    def test_add_subproject_with_overwrite(
-        self, mock_builder: Any, tmp_path: Path
-    ) -> None:
+    def test_add_subproject_with_overwrite(self, mock_builder: Any, tmp_path: Path) -> None:
         """Test adding a subproject with overwrite=True when path exists."""
         # Create monorepo with metadata
         monorepo_path = tmp_path / "my-monorepo"

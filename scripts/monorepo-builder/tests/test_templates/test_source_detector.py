@@ -5,7 +5,6 @@ from __future__ import annotations
 from pathlib import Path
 
 import pytest
-
 from monorepo_builder.core.models import (
     MonorepoMetadata,
     TemplateSourceConfig,
@@ -180,9 +179,7 @@ class TestTemplateSourceDetector:
         error = exc_info.value
         assert len(error.suggestions) > 0
         # Should suggest cloning/symlinking to fallback location
-        assert any(
-            "symlink" in s.lower() or "clone" in s.lower() for s in error.suggestions
-        )
+        assert any("symlink" in s.lower() or "clone" in s.lower() for s in error.suggestions)
         # Should suggest specifying --templates-dir
         assert any("--templates-dir" in s for s in error.suggestions)
 

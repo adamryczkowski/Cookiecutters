@@ -5,7 +5,6 @@ from __future__ import annotations
 from pathlib import Path
 
 import pytest
-
 from monorepo_builder.core.models import (
     EnvironmentMetadata,
     EnvironmentToolInfo,
@@ -17,7 +16,6 @@ from monorepo_builder.environment.config_generator import (
     EnvironmentConfigGenerator,
     EnvironmentToolConflict,
 )
-
 
 # =============================================================================
 # Fixtures
@@ -201,9 +199,7 @@ class TestEnvironmentCompatibilityChecker:
 
         assert result is not None
         assert "mamba" in result.new_tools
-        assert any(
-            "environment.yml" in action.lower() for action in result.required_actions
-        )
+        assert any("environment.yml" in action.lower() for action in result.required_actions)
 
     def test_check_new_mise_tool(
         self,

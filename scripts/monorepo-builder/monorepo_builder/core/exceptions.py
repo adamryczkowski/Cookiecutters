@@ -28,9 +28,7 @@ class TemplateNotFoundError(MonorepoBuilderError):
     - The template is missing required files (e.g., cookiecutter.json)
     """
 
-    def __init__(
-        self, template_name: str, available_templates: list[str] | None = None
-    ) -> None:
+    def __init__(self, template_name: str, available_templates: list[str] | None = None) -> None:
         """Initialize the exception.
 
         Args:

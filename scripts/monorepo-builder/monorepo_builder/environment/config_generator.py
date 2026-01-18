@@ -103,9 +103,7 @@ class EnvironmentCompatibilityChecker:
             required_actions=required_actions,
         )
 
-    def _build_required_actions(
-        self, monorepo_path: Path, new_tools: set[str]
-    ) -> list[str]:
+    def _build_required_actions(self, monorepo_path: Path, new_tools: set[str]) -> list[str]:
         """Build list of required actions for new tools.
 
         Args:

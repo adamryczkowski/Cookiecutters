@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import pytest
-
 from monorepo_builder.core.exceptions import CircularDependencyError
 from monorepo_builder.graph.dependency import DependencyGraph
 

@@ -4,7 +4,6 @@ from __future__ import annotations
 
 from pathlib import Path
 
-
 from monorepo_builder.prompts.validators import (
     validate_monorepo_name,
     validate_non_empty,

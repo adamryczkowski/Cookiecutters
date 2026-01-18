@@ -130,9 +130,7 @@ class MambaSource(VersionSourceBase):
 
         # Check each environment for the tool
         for env_path in envs:
-            version_info = await self._check_environment_for_tool(
-                cmd_path, env_path, tool_name
-            )
+            version_info = await self._check_environment_for_tool(cmd_path, env_path, tool_name)
             if version_info and version_info.version not in seen_versions:
                 seen_versions.add(version_info.version)
                 versions.append(version_info)
@@ -266,6 +264,8 @@ class MambaSource(VersionSourceBase):
             "golang": "go",
             "rust": "rust",
             "cargo": "rust",
+            "protoc": "protobuf",
+            "protobuf": "protobuf",
         }
         return name_map.get(tool_name)
 
@@ -455,6 +455,8 @@ class MambaRemoteSource(VersionSourceBase):
             "golang": "go",
             "rust": "rust",
             "cargo": "rust",
+            "protoc": "protobuf",
+            "protobuf": "protobuf",
         }
         return name_map.get(tool_name)
 

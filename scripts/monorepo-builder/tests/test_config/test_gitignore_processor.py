@@ -3,7 +3,6 @@
 from pathlib import Path
 
 import pytest
-
 from monorepo_builder.config.gitignore_processor import GitignoreProcessor
 from monorepo_builder.core.exceptions import InvalidConfigurationError
 

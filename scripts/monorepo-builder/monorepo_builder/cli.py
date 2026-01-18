@@ -120,12 +120,10 @@ def create(
         # Use the templates directory's parent as the Cookiecutters root
         cookiecutters_root = discovery.templates_dir.parent
         default_name = name or "my-monorepo"
-        monorepo_name, monorepo_path, environment = (
-            monorepo_prompter.prompt_full_config(
-                default_name=default_name,
-                default_location=output_dir,
-                cookiecutters_root=cookiecutters_root,
-            )
+        monorepo_name, monorepo_path, environment = monorepo_prompter.prompt_full_config(
+            default_name=default_name,
+            default_location=output_dir,
+            cookiecutters_root=cookiecutters_root,
         )
 
         # Prompt for subprojects
@@ -144,9 +142,7 @@ def create(
         subproject_prompter.display_subprojects_summary(subprojects)
 
         # Confirm configuration
-        if not monorepo_prompter.confirm_configuration(
-            monorepo_name, monorepo_path, environment
-        ):
+        if not monorepo_prompter.confirm_configuration(monorepo_name, monorepo_path, environment):
             console.print("[yellow]Monorepo creation cancelled.[/yellow]")
             raise typer.Exit(0)
 
@@ -179,18 +175,14 @@ def create(
 
             if result.success:
                 console.print()
-                console.print(
-                    "[bold green]✓ Monorepo created successfully![/bold green]"
-                )
+                console.print("[bold green]✓ Monorepo created successfully![/bold green]")
                 console.print()
                 console.print(f"Location: [bold]{result.monorepo_path}[/bold]")
                 console.print()
                 console.print("[bold]Generated files:[/bold]")
                 if result.generated_files:
                     console.print(f"  • {result.generated_files.justfile.name}")
-                    console.print(
-                        f"  • {result.generated_files.pre_commit_config.name}"
-                    )
+                    console.print(f"  • {result.generated_files.pre_commit_config.name}")
                     console.print(f"  • {result.generated_files.gitignore.name}")
                     console.print(f"  • {result.generated_files.editorconfig.name}")
                     console.print(f"  • {result.generated_files.monorepo_yaml.name}")
@@ -376,9 +368,7 @@ def list_templates(
             console.print(f"  Category: {template.category.value}")
 
             # Show non-private variables
-            public_vars = {
-                k: v for k, v in template.variables.items() if not k.startswith("_")
-            }
+            public_vars = {k: v for k, v in template.variables.items() if not k.startswith("_")}
             if public_vars:
                 console.print("  Variables:")
                 for var_name, var_default in public_vars.items():
@@ -431,16 +421,10 @@ def add(
         # First, check if it's a valid monorepo by checking for .monorepo.yaml
         monorepo_yaml = monorepo_path / ".monorepo.yaml"
         if not monorepo_yaml.exists():
-            console.print(
-                f"[red]Error:[/red] '{monorepo_path}' is not a valid monorepo."
-            )
-            console.print(
-                "[dim]A valid monorepo must contain a .monorepo.yaml file.[/dim]"
-            )
+            console.print(f"[red]Error:[/red] '{monorepo_path}' is not a valid monorepo.")
+            console.print("[dim]A valid monorepo must contain a .monorepo.yaml file.[/dim]")
             console.print()
-            console.print(
-                "To create a new monorepo, use: [bold]monorepo-builder create[/bold]"
-            )
+            console.print("To create a new monorepo, use: [bold]monorepo-builder create[/bold]")
             raise typer.Exit(1)
 
         # Read existing metadata
@@ -473,9 +457,7 @@ def add(
                 source_resolver = TemplateSourceResolver()
                 resolved_templates_dir = source_resolver.resolve(source_config)
 
-                console.print(
-                    f"[dim]Using templates from: {resolved_templates_dir}[/dim]"
-                )
+                console.print(f"[dim]Using templates from: {resolved_templates_dir}[/dim]")
                 console.print()
             except TemplateSourceError as e:
                 console.print(f"[red]Error:[/red] {e.message}")
@@ -603,13 +585,10 @@ def add(
 
             if result.success:
                 console.print()
-                console.print(
-                    f"[bold green]✓ Subproject '{new_subproject.name}' added successfully![/bold green]"
-                )
+                name = new_subproject.name
+                console.print(f"[bold green]✓ Subproject '{name}' added successfully![/bold green]")
                 console.print()
-                console.print(
-                    f"Location: [bold]{monorepo_path / new_subproject.path}[/bold]"
-                )
+                console.print(f"Location: [bold]{monorepo_path / new_subproject.path}[/bold]")
                 console.print()
                 console.print("[dim]Next steps:[/dim]")
                 console.print(f"  cd {monorepo_path}")
@@ -624,8 +603,7 @@ def add(
         except SubprojectExistsError as e:
             console.print()
             console.print(
-                f"[bold red]Error:[/bold red] Subproject '{e.name}' "
-                f"already exists at '{e.path}'."
+                f"[bold red]Error:[/bold red] Subproject '{e.name}' already exists at '{e.path}'."
             )
             raise typer.Exit(1) from e
 
@@ -766,12 +744,8 @@ def remove(
         try:
             metadata = metadata_reader.read(monorepo_path)
         except MonorepoNotFoundError:
-            console.print(
-                f"[red]Error:[/red] '{monorepo_path}' is not a valid monorepo."
-            )
-            console.print(
-                "[dim]A valid monorepo must contain a .monorepo.yaml file.[/dim]"
-            )
+            console.print(f"[red]Error:[/red] '{monorepo_path}' is not a valid monorepo.")
+            console.print("[dim]A valid monorepo must contain a .monorepo.yaml file.[/dim]")
             raise typer.Exit(1) from None
 
         # Display existing monorepo info
@@ -790,11 +764,7 @@ def remove(
             console.print("[bold]Existing subprojects:[/bold]")
             for proj_name in existing_projects:
                 proj = metadata.projects[proj_name]
-                env_tools = (
-                    ", ".join(proj.environment.tools)
-                    if proj.environment.tools
-                    else "none"
-                )
+                env_tools = ", ".join(proj.environment.tools) if proj.environment.tools else "none"
                 console.print(
                     f"  • [green]{proj_name}[/green] ({proj.template}) - env: {env_tools}"
                 )
@@ -810,9 +780,7 @@ def remove(
 
         # Validate project exists
         if project_name not in existing_projects:
-            console.print(
-                f"[red]Error:[/red] Project '{project_name}' not found in monorepo."
-            )
+            console.print(f"[red]Error:[/red] Project '{project_name}' not found in monorepo.")
             console.print()
             console.print("[bold]Available projects:[/bold]")
             for proj_name in existing_projects:
@@ -825,10 +793,7 @@ def remove(
         # Check for dependents (projects that depend on this one)
         dependents = []
         for other_name, other_project in metadata.projects.items():
-            if (
-                other_name != project_name
-                and project_name in other_project.dependencies
-            ):
+            if other_name != project_name and project_name in other_project.dependencies:
                 dependents.append(other_name)
 
         if dependents:
@@ -838,9 +803,7 @@ def remove(
             for dep in dependents:
                 console.print(f"  • {dep}")
             console.print()
-            console.print(
-                "[yellow]Removing this project may break these dependencies.[/yellow]"
-            )
+            console.print("[yellow]Removing this project may break these dependencies.[/yellow]")
             console.print()
 
         # Show what will be removed
@@ -849,9 +812,7 @@ def remove(
         console.print(f"  Template: {project.template}")
         console.print(f"  Path: {project.path}")
         if project.environment.tools:
-            console.print(
-                f"  Environment tools: {', '.join(project.environment.tools)}"
-            )
+            console.print(f"  Environment tools: {', '.join(project.environment.tools)}")
 
         # Check for orphaned environment tools
         from monorepo_builder.environment.remover import EnvironmentRemover
@@ -871,9 +832,7 @@ def remove(
         if delete_directory:
             console.print()
             if project_path.exists():
-                console.print(
-                    f"[yellow]Directory will be deleted:[/yellow] {project_path}"
-                )
+                console.print(f"[yellow]Directory will be deleted:[/yellow] {project_path}")
             else:
                 console.print(f"[dim]Directory does not exist:[/dim] {project_path}")
 

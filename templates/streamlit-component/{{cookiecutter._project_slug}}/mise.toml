@@ -1,5 +1,6 @@
 [tools]
 node = "{{ cookiecutter._node_version }}"
+protoc = "{{ cookiecutter._protoc_version }}"
 
 [env]
 NODE_ENV = "development"

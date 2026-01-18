@@ -3,7 +3,6 @@
 from pathlib import Path
 
 import pytest
-
 from monorepo_builder.config.justfile_processor import JustfileProcessor
 from monorepo_builder.core.exceptions import InvalidConfigurationError
 from monorepo_builder.core.models import (

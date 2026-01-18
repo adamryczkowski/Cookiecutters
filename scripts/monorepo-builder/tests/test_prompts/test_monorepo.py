@@ -6,10 +6,9 @@ from pathlib import Path
 from unittest.mock import MagicMock, patch
 
 import pytest
-from rich.console import Console
-
 from monorepo_builder.core.models import EnvironmentConfig
 from monorepo_builder.prompts.monorepo import MonorepoPrompter
+from rich.console import Console
 
 
 class TestMonorepoPrompterInit:
@@ -177,9 +176,7 @@ class TestConfirmConfiguration:
     """Tests for confirm_configuration method."""
 
     @patch("monorepo_builder.prompts.monorepo.questionary.confirm")
-    def test_returns_true_on_confirm(
-        self, mock_confirm: MagicMock, tmp_path: Path
-    ) -> None:
+    def test_returns_true_on_confirm(self, mock_confirm: MagicMock, tmp_path: Path) -> None:
         """Returns True when user confirms."""
         mock_confirm.return_value.ask.return_value = True
 
@@ -190,9 +187,7 @@ class TestConfirmConfiguration:
         assert result is True
 
     @patch("monorepo_builder.prompts.monorepo.questionary.confirm")
-    def test_returns_false_on_decline(
-        self, mock_confirm: MagicMock, tmp_path: Path
-    ) -> None:
+    def test_returns_false_on_decline(self, mock_confirm: MagicMock, tmp_path: Path) -> None:
         """Returns False when user declines."""
         mock_confirm.return_value.ask.return_value = False
 

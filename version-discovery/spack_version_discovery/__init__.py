@@ -1,12 +1,12 @@
 """Spack Version Discovery - A tool for discovering Spack-managed tool versions."""
 
-__version__ = "0.5.0"
+__version__ = "0.7.2"
 
 from spack_version_discovery.models import (
+    TemplateMetafile,
     ToolRequirement,
     VersionInfo,
     VersionSource,
-    TemplateMetafile,
 )
 from spack_version_discovery.service import VersionDiscoveryService
 

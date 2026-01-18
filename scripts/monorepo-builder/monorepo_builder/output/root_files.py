@@ -92,9 +92,7 @@ class RootFileGenerator:
         self._yaml_processor = yaml_processor or YAMLProcessor()
         self._gitignore_processor = gitignore_processor or GitignoreProcessor()
         self._metadata_writer = metadata_writer or MetadataWriter()
-        self._shared_recipes_generator = (
-            shared_recipes_generator or SharedRecipesGenerator()
-        )
+        self._shared_recipes_generator = shared_recipes_generator or SharedRecipesGenerator()
         self._readme_generator = readme_generator or ReadmeGenerator()
 
     def generate_all(self, config: MonorepoConfig, output_dir: Path) -> GeneratedFiles:
@@ -119,9 +117,7 @@ class RootFileGenerator:
         gitignore_path = self._generate_gitignore(config, output_dir)
         editorconfig_path = self._generate_editorconfig(config, output_dir)
         monorepo_yaml_path = self._metadata_writer.write_from_config(config)
-        common_just_path = self._shared_recipes_generator.generate_to_file(
-            config, output_dir
-        )
+        common_just_path = self._shared_recipes_generator.generate_to_file(config, output_dir)
         readme_path = self._readme_generator.generate_to_file(config, output_dir)
 
         return GeneratedFiles(
@@ -158,9 +154,7 @@ class RootFileGenerator:
 
         return justfile_path
 
-    def _generate_pre_commit_config(
-        self, config: MonorepoConfig, output_dir: Path
-    ) -> Path:
+    def _generate_pre_commit_config(self, config: MonorepoConfig, output_dir: Path) -> Path:
         """Generate the root .pre-commit-config.yaml.
 
         Args:
@@ -384,9 +378,7 @@ indent_size = 4
 indent_size = 4
 """
 
-    def update_justfile_modules(
-        self, config: MonorepoConfig, justfile_path: Path
-    ) -> None:
+    def update_justfile_modules(self, config: MonorepoConfig, justfile_path: Path) -> None:
         """Update the module declarations in an existing justfile.
 
         This method adds or removes module declarations to match
@@ -409,9 +401,7 @@ indent_size = 4
 
         # Remove extra modules
         for module in existing_modules - desired_modules:
-            content = self._justfile_processor.remove_module_from_content(
-                content, module
-            )
+            content = self._justfile_processor.remove_module_from_content(content, module)
 
         self._justfile_processor.write(justfile_path, content)
 

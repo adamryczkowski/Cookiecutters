@@ -25,7 +25,7 @@ categories = ["python", "nodejs"]
 # mise-specific configuration
 [environment.mise]
 # Categories of tools managed by mise
-categories = ["node"]
+categories = ["node", "protoc"]
 
 # mamba-specific configuration
 [environment.mamba]
@@ -46,3 +46,7 @@ version_constraint = ">=20"
 [tools.streamlit]
 # Streamlit version constraint - requires V2 component API
 version_constraint = ">=1.40"
+
+[tools.protoc]
+# Protocol Buffers compiler version constraint for custom component build
+version_constraint = ">=25"

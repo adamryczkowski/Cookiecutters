@@ -44,9 +44,7 @@ class JustfileProcessor:
     MODULE_PATTERN = re.compile(r"^mod\s+([a-zA-Z][a-zA-Z0-9_-]*)", re.MULTILINE)
     IMPORT_PATTERN = re.compile(r"^import\s+['\"](.+)['\"]", re.MULTILINE)
     SET_PATTERN = re.compile(r"^set\s+(\S+)\s*:=\s*(.+)", re.MULTILINE)
-    RECIPE_PATTERN = re.compile(
-        r"^([a-zA-Z_][a-zA-Z0-9_-]*)(?:\s+.*)?\s*:", re.MULTILINE
-    )
+    RECIPE_PATTERN = re.compile(r"^([a-zA-Z_][a-zA-Z0-9_-]*)(?:\s+.*)?\s*:", re.MULTILINE)
 
     def read(self, path: Path) -> str:
         """Read a justfile.
@@ -419,7 +417,8 @@ class JustfileProcessor:
                 "    #!/usr/bin/env bash",
                 "    set -euo pipefail",
                 '    echo "==> Running formatting hooks"',
-                "    prek run --all-files end-of-file-fixer trailing-whitespace ruff ruff-format shfmt yamlfix taplo-format || true",
+                "    prek run --all-files end-of-file-fixer trailing-whitespace \\",
+                "        ruff ruff-format shfmt yamlfix taplo-format || true",
                 '    echo "==> Formatting complete"',
                 "",
                 "# Validate all projects",

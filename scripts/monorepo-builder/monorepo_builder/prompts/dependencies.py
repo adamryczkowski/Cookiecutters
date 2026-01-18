@@ -146,14 +146,10 @@ class DependencyPrompter:
             KeyboardInterrupt: If the user cancels the prompt.
         """
         self.console.print()
-        self.console.print(
-            f"[bold]Dependencies for [green]{project_name}[/green]:[/bold]"
-        )
+        self.console.print(f"[bold]Dependencies for [green]{project_name}[/green]:[/bold]")
 
         # Filter out projects that would create a cycle
-        valid_projects = self._filter_valid_dependencies(
-            project_name, available_projects, graph
-        )
+        valid_projects = self._filter_valid_dependencies(project_name, available_projects, graph)
 
         if not valid_projects:
             self.console.print(
@@ -182,9 +178,7 @@ class DependencyPrompter:
         for dep in result:
             try:
                 # Temporarily add to check for cycles
-                graph.add_project(
-                    project_name, list(graph.get_dependencies(project_name)) + [dep]
-                )
+                graph.add_project(project_name, list(graph.get_dependencies(project_name)) + [dep])
             except CircularDependencyError:
                 self.console.print(
                     f"[yellow]Warning: Skipping {dep} - would create circular dependency[/yellow]"
@@ -269,9 +263,7 @@ class DependencyPrompter:
                 deps_str = ", ".join(sorted(deps))
                 self.console.print(f"  [green]{name}[/green] depends on: {deps_str}")
             else:
-                self.console.print(
-                    f"  [green]{name}[/green] [dim](no dependencies)[/dim]"
-                )
+                self.console.print(f"  [green]{name}[/green] [dim](no dependencies)[/dim]")
 
         # Display build order
         try:

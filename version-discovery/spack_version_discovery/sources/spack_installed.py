@@ -3,8 +3,8 @@
 import asyncio
 import json
 import os
-from pathlib import Path
 import shutil
+from pathlib import Path
 
 from spack_version_discovery.models import ToolRequirement, VersionInfo, VersionSource
 from spack_version_discovery.sources.base import VersionSourceBase
@@ -102,6 +102,22 @@ class SpackInstalledSource(VersionSourceBase):
         except (asyncio.TimeoutError, OSError):
             return None
 
+    def _get_spack_package_name(self, tool_name: str) -> str:
+        """Map tool name to Spack package name.
+
+        Args:
+            tool_name: The tool name from the requirement
+
+        Returns:
+            Spack package name
+        """
+        # Map common tool names to Spack package names
+        name_map = {
+            "protoc": "protobuf",
+            "protobuf": "protobuf",
+        }
+        return name_map.get(tool_name, tool_name)
+
     async def discover(self, requirement: ToolRequirement) -> list[VersionInfo]:
         """Discover installed Spack packages.
 
@@ -114,7 +130,12 @@ class SpackInstalledSource(VersionSourceBase):
         if not await self.is_available():
             return []
 
-        package_name = requirement.effective_spack_package
+        # Use explicit spack_package if provided, otherwise map tool name
+        package_name = (
+            requirement.spack_package
+            if requirement.spack_package
+            else self._get_spack_package_name(requirement.name)
+        )
 
         try:
             # Run spack find --json to get installed packages
@@ -157,9 +178,7 @@ class SpackInstalledSource(VersionSourceBase):
                 # Extract variants
                 variants = {}
                 for variant_name, variant_value in spec.get("parameters", {}).items():
-                    if not isinstance(
-                        variant_value, list
-                    ):  # Skip list params like cflags
+                    if not isinstance(variant_value, list):  # Skip list params like cflags
                         variants[variant_name] = variant_value
 
                 # Get the installation prefix using spack location
@@ -186,9 +205,7 @@ class SpackInstalledSource(VersionSourceBase):
                             f"{tool_name}-{version}",
                         ]:
                             variant_exec = bin_dir / variant
-                            if variant_exec.exists() and os.access(
-                                variant_exec, os.X_OK
-                            ):
+                            if variant_exec.exists() and os.access(variant_exec, os.X_OK):
                                 executable_path = str(variant_exec)
                                 break
                         # If no executable found on disk, construct the expected path

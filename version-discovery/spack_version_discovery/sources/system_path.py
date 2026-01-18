@@ -8,7 +8,6 @@ from pathlib import Path
 from spack_version_discovery.models import ToolRequirement, VersionInfo, VersionSource
 from spack_version_discovery.sources.base import VersionSourceBase
 
-
 # Mapping of tool names to their version extraction commands and patterns
 TOOL_VERSION_COMMANDS: dict[str, tuple[list[str], str]] = {
     "python": (["--version"], r"Python\s+(\d+\.\d+\.\d+)"),
@@ -163,9 +162,7 @@ class SystemPathSource(VersionSourceBase):
         except (asyncio.TimeoutError, OSError, ValueError):
             return False
 
-    def _find_versioned_executables(
-        self, base_name: str, path_dirs: list[str]
-    ) -> list[str]:
+    def _find_versioned_executables(self, base_name: str, path_dirs: list[str]) -> list[str]:
         """Find all versioned variants of a tool in PATH directories.
 
         Scans PATH directories for executables matching patterns like:
@@ -208,9 +205,7 @@ class SystemPathSource(VersionSourceBase):
                             suffix = entry[len(base_name) :]
                             if suffix and re.match(f"^{suffix_pattern}$", suffix):
                                 full_path = os.path.join(path_dir, entry)
-                                if os.path.isfile(full_path) and os.access(
-                                    full_path, os.X_OK
-                                ):
+                                if os.path.isfile(full_path) and os.access(full_path, os.X_OK):
                                     real_path = os.path.realpath(full_path)
                                     if real_path not in seen_paths:
                                         seen_paths.add(real_path)

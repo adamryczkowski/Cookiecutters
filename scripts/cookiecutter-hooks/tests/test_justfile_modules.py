@@ -5,7 +5,6 @@ from __future__ import annotations
 from pathlib import Path
 
 import pytest
-
 from cookiecutter_hooks.justfile_modules import (
     JustfileModuleManager,
     get_modules_for_template,
@@ -25,9 +24,7 @@ def temp_modules(tmp_path: Path) -> Path:
     modules_dir.mkdir()
 
     # Create sample modules
-    (modules_dir / "common.just").write_text(
-        "# Common module\ninstall-pipx:\n    echo 'test'\n"
-    )
+    (modules_dir / "common.just").write_text("# Common module\ninstall-pipx:\n    echo 'test'\n")
     (modules_dir / "prek-hooks.just").write_text(
         "# Prek hooks module\ninstall-prek:\n    echo 'test'\n"
     )
@@ -65,9 +62,7 @@ class TestJustfileModuleManager:
         path = manager.get_module_path("common")
         assert path == temp_modules / "common.just"
 
-    def test_copy_modules_creates_directory(
-        self, temp_project: Path, temp_modules: Path
-    ) -> None:
+    def test_copy_modules_creates_directory(self, temp_project: Path, temp_modules: Path) -> None:
         """Test that copy_modules creates the target directory."""
         temp_project.mkdir(parents=True)
         manager = JustfileModuleManager(temp_project, temp_modules)
@@ -77,9 +72,7 @@ class TestJustfileModuleManager:
         assert manager.modules_dir.exists()
         assert any("Created directory" in msg for msg in messages)
 
-    def test_copy_modules_copies_files(
-        self, temp_project: Path, temp_modules: Path
-    ) -> None:
+    def test_copy_modules_copies_files(self, temp_project: Path, temp_modules: Path) -> None:
         """Test that copy_modules copies module files."""
         temp_project.mkdir(parents=True)
         manager = JustfileModuleManager(temp_project, temp_modules)
@@ -104,9 +97,7 @@ class TestJustfileModuleManager:
         assert len(manager.errors) == 1
         assert "Module not found" in manager.errors[0]
 
-    def test_generate_imports_required(
-        self, temp_project: Path, temp_modules: Path
-    ) -> None:
+    def test_generate_imports_required(self, temp_project: Path, temp_modules: Path) -> None:
         """Test generate_imports with required modules."""
         manager = JustfileModuleManager(temp_project, temp_modules)
 
@@ -116,9 +107,7 @@ class TestJustfileModuleManager:
         assert "import '.justfile-modules/prek-hooks.just'" in imports
         assert "import?" not in imports
 
-    def test_generate_imports_optional(
-        self, temp_project: Path, temp_modules: Path
-    ) -> None:
+    def test_generate_imports_optional(self, temp_project: Path, temp_modules: Path) -> None:
         """Test generate_imports with optional modules."""
         manager = JustfileModuleManager(temp_project, temp_modules)
 
@@ -130,9 +119,7 @@ class TestJustfileModuleManager:
         assert "import '.justfile-modules/common.just'" in imports
         assert "import? '.justfile-modules/spack-env.just'" in imports
 
-    def test_generate_imports_mixed(
-        self, temp_project: Path, temp_modules: Path
-    ) -> None:
+    def test_generate_imports_mixed(self, temp_project: Path, temp_modules: Path) -> None:
         """Test generate_imports with mixed required and optional."""
         manager = JustfileModuleManager(temp_project, temp_modules)
 
@@ -153,9 +140,7 @@ class TestJustfileModuleManager:
         assert content is not None
         assert "# Common module" in content
 
-    def test_inline_module_missing(
-        self, temp_project: Path, temp_modules: Path
-    ) -> None:
+    def test_inline_module_missing(self, temp_project: Path, temp_modules: Path) -> None:
         """Test inline_module returns None for missing module."""
         manager = JustfileModuleManager(temp_project, temp_modules)
 
@@ -171,9 +156,7 @@ class TestJustfileModuleManager:
 
         assert summary == []
 
-    def test_get_summary_with_operations(
-        self, temp_project: Path, temp_modules: Path
-    ) -> None:
+    def test_get_summary_with_operations(self, temp_project: Path, temp_modules: Path) -> None:
         """Test get_summary after operations."""
         temp_project.mkdir(parents=True)
         manager = JustfileModuleManager(temp_project, temp_modules)

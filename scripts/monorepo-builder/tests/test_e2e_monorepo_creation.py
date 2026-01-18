@@ -24,7 +24,6 @@ from typing import TYPE_CHECKING, Any
 from unittest.mock import MagicMock
 
 import pytest
-
 from monorepo_builder.config.justfile_processor import JustfileProcessor
 from monorepo_builder.core.builder import MonorepoBuilder
 from monorepo_builder.core.models import (
@@ -111,9 +110,7 @@ class TestE2EMonorepoCreation:
         "Could not find source file for module `lib`"
         """
         processor = JustfileProcessor()
-        justfile_content = processor.generate_root_justfile(
-            sample_config_with_nested_path
-        )
+        justfile_content = processor.generate_root_justfile(sample_config_with_nested_path)
 
         # The justfile should contain module declarations
         # For 'lib' at path 'lib/simple', it should be: mod lib 'lib/simple'
@@ -124,12 +121,8 @@ class TestE2EMonorepoCreation:
         # Check that the path is specified for the nested subproject
         # The module declaration should include the path when it differs from the name
         lines = justfile_content.split("\n")
-        lib_mod_line = next(
-            (line for line in lines if line.strip().startswith("mod lib")), None
-        )
-        cli_mod_line = next(
-            (line for line in lines if line.strip().startswith("mod cli")), None
-        )
+        lib_mod_line = next((line for line in lines if line.strip().startswith("mod lib")), None)
+        cli_mod_line = next((line for line in lines if line.strip().startswith("mod cli")), None)
 
         assert lib_mod_line is not None, "mod lib declaration not found"
         assert cli_mod_line is not None, "mod cli declaration not found"
@@ -141,7 +134,8 @@ class TestE2EMonorepoCreation:
         if "lib/simple" not in lib_mod_line:
             pytest.fail(
                 f"Expected 'mod lib' to include path 'lib/simple' but got: {lib_mod_line!r}\n"
-                "This causes 'Could not find source file for module `lib`' error when running 'just setup'"
+                "This causes 'Could not find source file for module `lib`' error "
+                "when running 'just setup'"
             )
 
     def test_justfile_syntax_validity(
@@ -154,9 +148,7 @@ class TestE2EMonorepoCreation:
         syntax in isolation.
         """
         processor = JustfileProcessor()
-        justfile_content = processor.generate_root_justfile(
-            sample_config_with_nested_path
-        )
+        justfile_content = processor.generate_root_justfile(sample_config_with_nested_path)
 
         # Write the justfile to a temporary location
         justfile_path = temp_monorepo_dir / "justfile"
@@ -165,9 +157,7 @@ class TestE2EMonorepoCreation:
         # Create stub files for imports and modules so just can parse the file
         scripts_dir = temp_monorepo_dir / "scripts"
         scripts_dir.mkdir(exist_ok=True)
-        (scripts_dir / "common.just").write_text(
-            "# Stub common.just\n", encoding="utf-8"
-        )
+        (scripts_dir / "common.just").write_text("# Stub common.just\n", encoding="utf-8")
 
         # Create stub justfiles for each subproject module
         for subproject in sample_config_with_nested_path.subprojects:
@@ -253,9 +243,7 @@ test:
 clean:
     @echo "Cleaning {config.name}"
 """
-            (subproject_path / "justfile").write_text(
-                justfile_content, encoding="utf-8"
-            )
+            (subproject_path / "justfile").write_text(justfile_content, encoding="utf-8")
 
             return GenerationResult(
                 success=True,
@@ -337,9 +325,7 @@ clean:
         # - mod cli 'cli'
         assert "mod cli" in justfile_content
 
-    def test_module_path_with_deeply_nested_subproject(
-        self, temp_monorepo_dir: Path
-    ) -> None:
+    def test_module_path_with_deeply_nested_subproject(self, temp_monorepo_dir: Path) -> None:
         """Test module declarations for deeply nested subproject paths.
 
         When a subproject has a deeply nested path (e.g., 'core' at 'libs/core/python'),
@@ -365,7 +351,8 @@ clean:
         # Expected: mod core 'libs/core/python'
         if "libs/core/python" not in justfile_content:
             pytest.fail(
-                f"Expected 'mod core' to include path 'libs/core/python' but got:\n{justfile_content}"
+                f"Expected 'mod core' to include path 'libs/core/python' "
+                f"but got:\n{justfile_content}"
             )
 
 
@@ -600,9 +587,7 @@ class TestE2EVersionSelection:
             registry.adapt_subproject(subproject_path, subproject, monorepo_path)
 
         # Read and verify .project-config contents
-        simple_content = (
-            monorepo_path / "lib" / "simple" / ".project-config"
-        ).read_text()
+        simple_content = (monorepo_path / "lib" / "simple" / ".project-config").read_text()
         cli_content = (monorepo_path / "cli" / ".project-config").read_text()
 
         # Verify different Python paths
@@ -651,9 +636,7 @@ class TestE2EVersionSelection:
 
         # Verify .project-config
         content = (subproject_path / ".project-config").read_text()
-        assert (
-            'PYTHON_PATH="/home/user/.spack/opt/python-3.12.12/bin/python"' in content
-        )
+        assert 'PYTHON_PATH="/home/user/.spack/opt/python-3.12.12/bin/python"' in content
         assert 'USE_SPACK="true"' in content
 
     def test_full_monorepo_with_version_selections(
@@ -802,14 +785,10 @@ class TestE2EAddSubproject:
         # Create existing subproject
         lib_core = monorepo_path / "lib-core"
         lib_core.mkdir()
-        (lib_core / "justfile").write_text(
-            "# lib-core justfile\nsetup:\n    @echo setup"
-        )
+        (lib_core / "justfile").write_text("# lib-core justfile\nsetup:\n    @echo setup")
 
         # Create root justfile
-        (monorepo_path / "justfile").write_text(
-            "# Root justfile\nmod lib-core 'lib-core'\n"
-        )
+        (monorepo_path / "justfile").write_text("# Root justfile\nmod lib-core 'lib-core'\n")
 
         # Create scripts directory
         scripts_dir = monorepo_path / "scripts"
@@ -848,9 +827,7 @@ class TestE2EAddSubproject:
 
         return templates_dir
 
-    def test_template_source_detection_from_metadata(
-        self, existing_monorepo: Path
-    ) -> None:
+    def test_template_source_detection_from_metadata(self, existing_monorepo: Path) -> None:
         """Test that template source is detected from .monorepo.yaml."""
         from monorepo_builder.metadata.reader import MetadataReader
         from monorepo_builder.templates.source_detector import TemplateSourceDetector
@@ -903,7 +880,6 @@ class TestE2EAddSubproject:
     ) -> None:
         """Test that adding a subproject updates .monorepo.yaml."""
         import yaml
-
         from monorepo_builder.core.builder import MonorepoBuilder
         from monorepo_builder.core.models import SubprojectConfig
         from monorepo_builder.templates.generator import GenerationResult
@@ -922,9 +898,7 @@ class TestE2EAddSubproject:
         ) -> GenerationResult:
             subproject_path = monorepo_path / config.path
             subproject_path.mkdir(parents=True, exist_ok=True)
-            (subproject_path / "justfile").write_text(
-                "# New subproject\nsetup:\n    @echo setup"
-            )
+            (subproject_path / "justfile").write_text("# New subproject\nsetup:\n    @echo setup")
             return GenerationResult(
                 success=True,
                 output_path=subproject_path,
@@ -984,9 +958,7 @@ class TestE2EAddSubproject:
         ) -> GenerationResult:
             subproject_path = monorepo_path / config.path
             subproject_path.mkdir(parents=True, exist_ok=True)
-            (subproject_path / "justfile").write_text(
-                "# New subproject\nsetup:\n    @echo setup"
-            )
+            (subproject_path / "justfile").write_text("# New subproject\nsetup:\n    @echo setup")
             return GenerationResult(
                 success=True,
                 output_path=subproject_path,
@@ -1088,7 +1060,6 @@ class TestE2EAddSubproject:
         a new subproject should raise a CircularDependencyError.
         """
         import yaml
-
         from monorepo_builder.core.builder import MonorepoBuilder
         from monorepo_builder.core.exceptions import CircularDependencyError
         from monorepo_builder.core.models import SubprojectConfig
@@ -1110,9 +1081,7 @@ class TestE2EAddSubproject:
         ) -> GenerationResult:
             subproject_path = monorepo_path / config.path
             subproject_path.mkdir(parents=True, exist_ok=True)
-            (subproject_path / "justfile").write_text(
-                "# Subproject\nsetup:\n    @echo setup"
-            )
+            (subproject_path / "justfile").write_text("# Subproject\nsetup:\n    @echo setup")
             return GenerationResult(
                 success=True,
                 output_path=subproject_path,

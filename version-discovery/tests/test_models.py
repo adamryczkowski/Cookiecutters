@@ -4,7 +4,6 @@ from pathlib import Path
 
 import pytest
 from pydantic import ValidationError
-
 from spack_version_discovery.models import (
     DiscoveryReport,
     DiscoveryResult,
@@ -98,9 +97,7 @@ class TestVersionInfo:
         """Test VersionInfo comparison operators."""
         v1 = VersionInfo(version="3.10.0", source=VersionSource.SYSTEM_PATH, priority=5)
         v2 = VersionInfo(version="3.11.0", source=VersionSource.SYSTEM_PATH, priority=5)
-        v3 = VersionInfo(
-            version="3.10.0", source=VersionSource.SYSTEM_PATH, priority=10
-        )
+        v3 = VersionInfo(version="3.10.0", source=VersionSource.SYSTEM_PATH, priority=10)
 
         # Higher priority comes first
         assert v1 < v3

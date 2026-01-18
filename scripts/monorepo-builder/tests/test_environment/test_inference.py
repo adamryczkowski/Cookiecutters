@@ -6,12 +6,10 @@ from pathlib import Path
 from textwrap import dedent
 
 import pytest
-
 from monorepo_builder.environment.inference import (
     MonorepoEnvironmentInference,
     MonorepoEnvironmentState,
 )
-
 
 # =============================================================================
 # Fixtures
@@ -379,9 +377,7 @@ class TestCombinedInference:
 class TestHasEnvironmentConfig:
     """Tests for has_environment_config method."""
 
-    def test_has_spack(
-        self, inference: MonorepoEnvironmentInference, temp_monorepo: Path
-    ) -> None:
+    def test_has_spack(self, inference: MonorepoEnvironmentInference, temp_monorepo: Path) -> None:
         """Test detecting spack.yaml."""
         (temp_monorepo / "spack.yaml").write_text("spack: {}")
         assert inference.has_environment_config(temp_monorepo) is True
@@ -400,15 +396,11 @@ class TestHasEnvironmentConfig:
         (temp_monorepo / ".mise.toml").write_text("[tools]")
         assert inference.has_environment_config(temp_monorepo) is True
 
-    def test_has_mamba(
-        self, inference: MonorepoEnvironmentInference, temp_monorepo: Path
-    ) -> None:
+    def test_has_mamba(self, inference: MonorepoEnvironmentInference, temp_monorepo: Path) -> None:
         """Test detecting environment.yml."""
         (temp_monorepo / "environment.yml").write_text("name: test")
         assert inference.has_environment_config(temp_monorepo) is True
 
-    def test_has_none(
-        self, inference: MonorepoEnvironmentInference, temp_monorepo: Path
-    ) -> None:
+    def test_has_none(self, inference: MonorepoEnvironmentInference, temp_monorepo: Path) -> None:
         """Test when no environment config exists."""
         assert inference.has_environment_config(temp_monorepo) is False

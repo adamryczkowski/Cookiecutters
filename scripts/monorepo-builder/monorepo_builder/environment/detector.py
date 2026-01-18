@@ -217,9 +217,7 @@ class EnvironmentDetector:
                     # mise supports multiple versions as a list; take the first
                     result[key] = str(value[0])
                 else:
-                    logger.debug(
-                        "Skipping non-string tool value for %s in %s", key, path
-                    )
+                    logger.debug("Skipping non-string tool value for %s in %s", key, path)
 
             return result
 

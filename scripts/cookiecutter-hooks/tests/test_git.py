@@ -6,7 +6,6 @@ import stat
 from pathlib import Path
 
 import pytest
-
 from cookiecutter_hooks.git import ensure_executable_scripts, git_init
 
 
@@ -20,18 +19,14 @@ class TestGitInit:
         assert "SKIPPED (monorepo context)" in message
         assert not (tmp_path / ".git").exists()
 
-    def test_skips_if_git_exists(
-        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-    ) -> None:
+    def test_skips_if_git_exists(self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
         monkeypatch.delenv("MONOREPO_BUILDER", raising=False)
         (tmp_path / ".git").mkdir()
         success, message = git_init(tmp_path)
         assert success is True
         assert "SKIPPED (already exists)" in message
 
-    def test_initializes_git_repo(
-        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-    ) -> None:
+    def test_initializes_git_repo(self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
         monkeypatch.delenv("MONOREPO_BUILDER", raising=False)
         monkeypatch.chdir(tmp_path)
         success, message = git_init(tmp_path)
@@ -98,8 +93,6 @@ class TestEnsureExecutableScripts:
         script2.write_text("#!/bin/bash")
         script2.chmod(0o644)
 
-        messages = ensure_executable_scripts(
-            tmp_path, patterns=["scripts/*.sh", "bin/*.sh"]
-        )
+        messages = ensure_executable_scripts(tmp_path, patterns=["scripts/*.sh", "bin/*.sh"])
 
         assert len(messages) == 2

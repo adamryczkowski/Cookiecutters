@@ -17,9 +17,7 @@ from monorepo_builder.core.exceptions import TemplateSourceError
 from monorepo_builder.core.models import MonorepoMetadata, TemplateSourceConfig
 
 # Standard fallback location following XDG Base Directory specification
-FALLBACK_TEMPLATES_PATH = (
-    Path.home() / ".local" / "share" / "Cookiecutters" / "templates"
-)
+FALLBACK_TEMPLATES_PATH = Path.home() / ".local" / "share" / "Cookiecutters" / "templates"
 
 # Re-export TemplateSourceError for convenience
 __all__ = ["FALLBACK_TEMPLATES_PATH", "TemplateSourceDetector", "TemplateSourceError"]
@@ -76,9 +74,7 @@ class TemplateSourceDetector:
             f"  3. Update .monorepo.yaml with template_source information"
         )
 
-    def detect_from_metadata(
-        self, metadata: MonorepoMetadata
-    ) -> TemplateSourceConfig | None:
+    def detect_from_metadata(self, metadata: MonorepoMetadata) -> TemplateSourceConfig | None:
         """Detect template source from .monorepo.yaml metadata.
 
         Args:

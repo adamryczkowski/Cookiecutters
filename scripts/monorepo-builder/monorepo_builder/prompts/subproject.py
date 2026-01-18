@@ -234,9 +234,7 @@ class SubprojectPrompter:
         context: dict[str, Any] = {}
 
         # Get public variables (those not starting with _)
-        public_vars = {
-            k: v for k, v in template.variables.items() if not k.startswith("_")
-        }
+        public_vars = {k: v for k, v in template.variables.items() if not k.startswith("_")}
 
         if not public_vars:
             return context
@@ -245,9 +243,7 @@ class SubprojectPrompter:
         git_defaults = get_git_user_defaults()
 
         self.console.print()
-        self.console.print(
-            f"[dim]Configure template variables for {template.name}:[/dim]"
-        )
+        self.console.print(f"[dim]Configure template variables for {template.name}:[/dim]")
 
         for var_name, default_value in public_vars.items():
             # Skip certain common variables that will be set automatically

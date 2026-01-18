@@ -5,7 +5,6 @@ from __future__ import annotations
 from pathlib import Path
 
 import pytest
-
 from monorepo_builder.core.models import (
     EnvironmentConfig,
     MonorepoConfig,
@@ -179,9 +178,7 @@ class TestReadmeGenerator:
         assert "mise" in content
         assert "mise install" in content
 
-    def test_generate_excludes_mise_when_disabled(
-        self, generator: ReadmeGenerator
-    ) -> None:
+    def test_generate_excludes_mise_when_disabled(self, generator: ReadmeGenerator) -> None:
         """Test that mise is not mentioned when use_mise is False."""
         config = MonorepoConfig(
             name="test-monorepo",

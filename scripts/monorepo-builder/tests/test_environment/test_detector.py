@@ -6,13 +6,11 @@ from pathlib import Path
 from textwrap import dedent
 
 import pytest
-
 from monorepo_builder.environment.detector import (
     EnvironmentDetector,
     EnvironmentRequirements,
     EnvironmentTool,
 )
-
 
 # =============================================================================
 # Fixtures
@@ -425,44 +423,32 @@ class TestEnvironmentYmlParsing:
 class TestPythonVersionExtraction:
     """Tests for Python version extraction from various sources."""
 
-    def test_extract_python_from_spack_simple(
-        self, detector: EnvironmentDetector
-    ) -> None:
+    def test_extract_python_from_spack_simple(self, detector: EnvironmentDetector) -> None:
         """Test extracting Python version from simple Spack spec."""
         version = detector._extract_python_version_from_spack(["python@3.12"])
         assert version == "3.12"
 
-    def test_extract_python_from_spack_exact(
-        self, detector: EnvironmentDetector
-    ) -> None:
+    def test_extract_python_from_spack_exact(self, detector: EnvironmentDetector) -> None:
         """Test extracting Python version from exact Spack spec."""
         version = detector._extract_python_version_from_spack(["python@=3.12.1"])
         assert version == "3.12"
 
-    def test_extract_python_from_spack_major_only(
-        self, detector: EnvironmentDetector
-    ) -> None:
+    def test_extract_python_from_spack_major_only(self, detector: EnvironmentDetector) -> None:
         """Test extracting Python version with major only."""
         version = detector._extract_python_version_from_spack(["python@3"])
         assert version == "3"
 
-    def test_extract_python_from_spack_not_found(
-        self, detector: EnvironmentDetector
-    ) -> None:
+    def test_extract_python_from_spack_not_found(self, detector: EnvironmentDetector) -> None:
         """Test when Python is not in Spack specs."""
         version = detector._extract_python_version_from_spack(["gcc@15", "cmake@3.31"])
         assert version is None
 
-    def test_extract_python_from_mamba_equals(
-        self, detector: EnvironmentDetector
-    ) -> None:
+    def test_extract_python_from_mamba_equals(self, detector: EnvironmentDetector) -> None:
         """Test extracting Python version from mamba with = separator."""
         version = detector._extract_python_version_from_mamba(["python=3.12"])
         assert version == "3.12"
 
-    def test_extract_python_from_mamba_double_equals(
-        self, detector: EnvironmentDetector
-    ) -> None:
+    def test_extract_python_from_mamba_double_equals(self, detector: EnvironmentDetector) -> None:
         """Test extracting Python version from mamba with == separator."""
         version = detector._extract_python_version_from_mamba(["python==3.12.1"])
         assert version == "3.12"
@@ -472,9 +458,7 @@ class TestPythonVersionExtraction:
         version = detector._extract_python_version_from_mamba(["python>=3.11"])
         assert version == "3.11"
 
-    def test_extract_python_from_mamba_not_found(
-        self, detector: EnvironmentDetector
-    ) -> None:
+    def test_extract_python_from_mamba_not_found(self, detector: EnvironmentDetector) -> None:
         """Test when Python is not in mamba packages."""
         version = detector._extract_python_version_from_mamba(["numpy", "pandas"])
         assert version is None
@@ -488,9 +472,7 @@ class TestPythonVersionExtraction:
 class TestEnvironmentDetection:
     """Tests for full environment detection from subprojects."""
 
-    def test_detect_spack_only(
-        self, detector: EnvironmentDetector, temp_project: Path
-    ) -> None:
+    def test_detect_spack_only(self, detector: EnvironmentDetector, temp_project: Path) -> None:
         """Test detecting a project with only Spack."""
         spack_yaml = temp_project / "spack.yaml"
         spack_yaml.write_text(
@@ -510,9 +492,7 @@ class TestEnvironmentDetection:
         assert req.spack_specs == ("python@3.12", "numpy")
         assert req.python_version == "3.12"
 
-    def test_detect_mise_only(
-        self, detector: EnvironmentDetector, temp_project: Path
-    ) -> None:
+    def test_detect_mise_only(self, detector: EnvironmentDetector, temp_project: Path) -> None:
         """Test detecting a project with only mise."""
         mise_toml = temp_project / "mise.toml"
         mise_toml.write_text(
@@ -548,9 +528,7 @@ class TestEnvironmentDetection:
         assert req.has_mise is True
         assert req.mise_tools_dict == {"node": "20"}
 
-    def test_detect_mamba_only(
-        self, detector: EnvironmentDetector, temp_project: Path
-    ) -> None:
+    def test_detect_mamba_only(self, detector: EnvironmentDetector, temp_project: Path) -> None:
         """Test detecting a project with only mamba/conda."""
         env_yml = temp_project / "environment.yml"
         env_yml.write_text(
@@ -570,9 +548,7 @@ class TestEnvironmentDetection:
         assert req.mamba_packages == ("python=3.11", "numpy")
         assert req.python_version == "3.11"
 
-    def test_detect_spack_and_mise(
-        self, detector: EnvironmentDetector, temp_project: Path
-    ) -> None:
+    def test_detect_spack_and_mise(self, detector: EnvironmentDetector, temp_project: Path) -> None:
         """Test detecting a project with both Spack and mise."""
         spack_yaml = temp_project / "spack.yaml"
         spack_yaml.write_text(

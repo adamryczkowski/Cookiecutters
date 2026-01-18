@@ -32,6 +32,22 @@ _DOWNLOAD_SOURCES = frozenset(
     }
 )
 
+# Source families for deduplication - only deduplicate within the same family
+_SOURCE_FAMILIES: dict[VersionSource, str] = {
+    VersionSource.SYSTEM_PATH: "system",
+    VersionSource.SPACK_INSTALLED: "spack",
+    VersionSource.SPACK_BUILDCACHE: "spack",
+    VersionSource.SPACK_REPOSITORY: "spack",
+    VersionSource.MISE: "mise",
+    VersionSource.MISE_REMOTE: "mise",
+    VersionSource.MAMBA: "mamba",
+    VersionSource.MAMBA_REMOTE: "mamba",
+    VersionSource.PYENV: "pyenv",
+    VersionSource.PYENV_REMOTE: "pyenv",
+    VersionSource.VCPKG: "vcpkg",
+    VersionSource.VCPKG_REMOTE: "vcpkg",
+}
+
 
 class VersionSorter:
     """Sorts and filters versions according to user preferences."""
@@ -47,13 +63,17 @@ class VersionSorter:
         """Filter and sort versions according to configuration.
 
         Filtering:
-        1. Remove blacklisted sources
-        2. Keep only latest minor per major version (if only_major_versions=True)
+        1. Remove blacklisted sources (USER_BLACKLIST)
+        2. Keep only latest minor per major version across ALL sources
+           (if only_major_versions=True). For each major version, only
+           versions matching the highest available version are kept.
 
-        Sorting (ascending):
-        1. Source preference tier (1-4)
-        2. Time tier (1-3)
-        3. Version (descending)
+        Sorting (ascending key, lower values first):
+        1. Source preference tier (1-4):
+           1=system-provided, 2=preferred source, 3=other installed, 4=not installed
+        2. Time tier (1-3):
+           1=already installed, 2=ready to download, 3=ready to build
+        3. Version (descending - negated for ascending sort)
         """
         filtered = self._apply_blacklist(versions)
         if self.config.only_major_versions:
@@ -70,25 +90,70 @@ class VersionSorter:
         versions: list[VersionInfo],
         tool_name: str,
     ) -> list[VersionInfo]:
-        """Keep only latest minor version per major version per source."""
-        # Group by (source, major_version)
-        groups: dict[tuple[VersionSource, tuple[int, ...]], list[VersionInfo]] = {}
+        """Keep only latest minor version per major version PER SOURCE.
 
-        for v in versions:
+        For each (source, major_version) combination, find the highest version
+        available from that source, then keep only that version.
+
+        IMPORTANT: Installed versions are ALWAYS preserved, regardless of whether
+        a higher version is available from a remote source. This ensures users
+        can always see and select their already-installed versions.
+
+        DEDUPLICATION: If a version is already installed from a source family,
+        do not show it again from remote sources in the SAME family. For example:
+        - spack_installed 3.12.12 filters out spack_repository 3.12.12 (same family)
+        - mise 4.2.0 does NOT filter out spack_repository 4.2.0 (different families)
+
+        Example with CMake:
+        - Input: mise_remote 4.2.1, spack_repository 4.2.0, mise_remote 4.1.4, spack 4.1.2
+        - For major 4.2 from mise_remote: keep 4.2.1
+        - For major 4.2 from spack_repository: keep 4.2.0
+        - For major 4.1 from mise_remote: keep 4.1.4
+        - For major 4.1 from spack_repository: keep 4.1.2
+        - Output: all four versions (highest per source per major)
+        """
+        # Step 1: Separate installed and non-installed versions
+        installed_versions = [v for v in versions if v.is_installed]
+        non_installed_versions = [v for v in versions if not v.is_installed]
+
+        # Step 2: Collect installed version strings PER SOURCE FAMILY for deduplication
+        # Key: (family, version_string), Value: True if installed
+        installed_per_family: dict[tuple[str, str], bool] = {}
+        for v in installed_versions:
+            family = _SOURCE_FAMILIES.get(v.source, v.source.value)
+            installed_per_family[(family, v.version)] = True
+
+        # Step 3: Filter out non-installed versions that match an installed version
+        # in the SAME source family
+        non_installed_versions = [
+            v
+            for v in non_installed_versions
+            if (_SOURCE_FAMILIES.get(v.source, v.source.value), v.version)
+            not in installed_per_family
+        ]
+
+        # Step 4: Find the highest version for each (source, major) combination
+        # Key: (source, major_version), Value: highest version tuple
+        highest_per_source_major: dict[tuple[VersionSource, tuple[int, ...]], tuple[int, ...]] = {}
+
+        for v in non_installed_versions:
             v_tuple = _version_tuple(v.version)
             major = get_major_version(tool_name, v_tuple)
             key = (v.source, major)
-            if key not in groups:
-                groups[key] = []
-            groups[key].append(v)
+            if key not in highest_per_source_major or v_tuple > highest_per_source_major[key]:
+                highest_per_source_major[key] = v_tuple
 
-        # Keep only the highest version in each group
-        result = []
-        for group_versions in groups.values():
-            best = max(group_versions, key=lambda v: _version_tuple(v.version))
-            result.append(best)
+        # Step 5: Keep only non-installed versions that match the highest for their (source, major)
+        filtered_non_installed = []
+        for v in non_installed_versions:
+            v_tuple = _version_tuple(v.version)
+            major = get_major_version(tool_name, v_tuple)
+            key = (v.source, major)
+            if v_tuple == highest_per_source_major.get(key):
+                filtered_non_installed.append(v)
 
-        return result
+        # Step 6: Combine installed versions (always kept) with filtered non-installed
+        return installed_versions + filtered_non_installed
 
     def _sort_versions(
         self,

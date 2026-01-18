@@ -6,7 +6,6 @@ from pathlib import Path
 from unittest.mock import patch
 
 import pytest
-
 from cookiecutter_hooks.env_managers import (
     EnvManager,
     MambaManager,

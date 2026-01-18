@@ -112,9 +112,7 @@ class MiseSource(VersionSourceBase):
                 tool_path = None
                 if install_path:
                     # Construct path to the executable
-                    tool_path = self._find_executable_in_install_path(
-                        install_path, tool_name
-                    )
+                    tool_path = self._find_executable_in_install_path(install_path, tool_name)
 
                 versions.append(
                     VersionInfo(
@@ -151,12 +149,12 @@ class MiseSource(VersionSourceBase):
             "rust": "rust",
             "java": "java",
             "openjdk": "java",
+            "protobuf": "protoc",
+            "llvm": "clang",  # mise uses "clang" plugin for LLVM/Clang
         }
         return name_map.get(tool_name, tool_name)
 
-    def _find_executable_in_install_path(
-        self, install_path: str, tool_name: str
-    ) -> Path | None:
+    def _find_executable_in_install_path(self, install_path: str, tool_name: str) -> Path | None:
         """Find the executable for a tool in the mise install path.
 
         Args:
@@ -256,6 +254,8 @@ class MiseRemoteSource(VersionSourceBase):
             "rust": "rust",
             "java": "java",
             "openjdk": "java",
+            "protobuf": "protoc",
+            "llvm": "clang",  # mise uses "clang" plugin for LLVM/Clang
         }
         return name_map.get(tool_name, tool_name)
 

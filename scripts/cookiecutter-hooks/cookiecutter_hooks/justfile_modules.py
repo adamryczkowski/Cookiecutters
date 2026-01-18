@@ -116,9 +116,7 @@ class JustfileModuleManager:
         # Create target directory if it doesn't exist
         if not target.exists():
             target.mkdir(parents=True)
-            messages.append(
-                f"Created directory: {target.relative_to(self._project_root)}"
-            )
+            messages.append(f"Created directory: {target.relative_to(self._project_root)}")
 
         for module_name in modules:
             source_path = self.get_module_path(module_name)

@@ -145,9 +145,7 @@ class MetadataReader:
             # Parse template_source if present
             template_source: TemplateSourceConfig | None = None
             template_source_data = data.get("template_source")
-            if template_source_data is not None and isinstance(
-                template_source_data, dict
-            ):
+            if template_source_data is not None and isinstance(template_source_data, dict):
                 template_source = TemplateSourceConfig(
                     type=template_source_data.get("type", "local"),
                     path=template_source_data.get("path"),

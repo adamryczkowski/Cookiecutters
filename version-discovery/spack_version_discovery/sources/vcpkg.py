@@ -19,6 +19,18 @@ from pathlib import Path
 from spack_version_discovery.models import ToolRequirement, VersionInfo, VersionSource
 from spack_version_discovery.sources.base import VersionSourceBase
 
+# vcpkg uses date-based versions for some packages. This mapping normalizes
+# them to semantic versions for consistency with other sources.
+# Format: {package_name: {date_version: semantic_version}}
+# References:
+#   - ninja: https://github.com/ninja-build/ninja/releases
+#     - 2022-03-31 corresponds to v1.10.2 (last stable before v1.11.0 on May 15, 2022)
+VCPKG_VERSION_NORMALIZATION: dict[str, dict[str, str]] = {
+    "vcpkg-tool-ninja": {
+        "2022-03-31": "1.10.2",
+    },
+}
+
 
 class VcpkgSource(VersionSourceBase):
     """Discover versions from vcpkg installed packages.
@@ -128,6 +140,8 @@ class VcpkgSource(VersionSourceBase):
             "nodejs": "vcpkg-tool-nodejs",
             "python2": "vcpkg-tool-python2",
             "castxml": "vcpkg-tool-castxml",
+            "protoc": "protobuf",
+            "protobuf": "protobuf",
         }
         return name_map.get(tool_name)
 
@@ -225,9 +239,28 @@ class VcpkgSource(VersionSourceBase):
 
         return versions
 
-    def _parse_list_line(
-        self, line: str, package_name: str, tool_name: str
-    ) -> VersionInfo | None:
+    def _normalize_version(self, package_name: str, version: str) -> str:
+        """Normalize vcpkg version to semantic version.
+
+        vcpkg uses date-based versions for some packages (e.g., ninja 2022-03-31).
+        This method maps them to their corresponding semantic versions for
+        consistency with other sources.
+
+        Args:
+            package_name: The vcpkg package name
+            version: The version string from vcpkg
+
+        Returns:
+            Normalized semantic version, or original version if no mapping exists
+        """
+        package_map = VCPKG_VERSION_NORMALIZATION.get(package_name)
+        if package_map:
+            normalized = package_map.get(version)
+            if normalized:
+                return normalized
+        return version
+
+    def _parse_list_line(self, line: str, package_name: str, tool_name: str) -> VersionInfo | None:
         """Parse a line from vcpkg list output.
 
         Args:
@@ -261,6 +294,9 @@ class VcpkgSource(VersionSourceBase):
         # Clean up version string (remove port version like #2)
         version_clean = re.sub(r"#\d+$", "", version_str)
 
+        # Normalize date-based versions to semantic versions
+        version_normalized = self._normalize_version(package_name, version_clean)
+
         # Find the executable path
         vcpkg_path = self._find_vcpkg()
         exe_path = None
@@ -270,16 +306,14 @@ class VcpkgSource(VersionSourceBase):
                 exe_path = self._find_executable(vcpkg_root, triplet, tool_name)
 
         return VersionInfo(
-            version=version_clean,
+            version=version_normalized,
             source=self.source_type,
             path=exe_path,
             is_installed=True,
             priority=self.priority,
         )
 
-    def _find_executable(
-        self, vcpkg_root: Path, triplet: str, tool_name: str
-    ) -> Path | None:
+    def _find_executable(self, vcpkg_root: Path, triplet: str, tool_name: str) -> Path | None:
         """Find the executable for a tool in vcpkg installed packages.
 
         Args:
@@ -404,6 +438,8 @@ class VcpkgRemoteSource(VersionSourceBase):
             "nodejs": "vcpkg-tool-nodejs",
             "python2": "vcpkg-tool-python2",
             "castxml": "vcpkg-tool-castxml",
+            "protoc": "protobuf",
+            "protobuf": "protobuf",
         }
         return name_map.get(tool_name)
 
@@ -475,6 +511,27 @@ class VcpkgRemoteSource(VersionSourceBase):
 
         return versions
 
+    def _normalize_version(self, package_name: str, version: str) -> str:
+        """Normalize vcpkg version to semantic version.
+
+        vcpkg uses date-based versions for some packages (e.g., ninja 2022-03-31).
+        This method maps them to their corresponding semantic versions for
+        consistency with other sources.
+
+        Args:
+            package_name: The vcpkg package name
+            version: The version string from vcpkg
+
+        Returns:
+            Normalized semantic version, or original version if no mapping exists
+        """
+        package_map = VCPKG_VERSION_NORMALIZATION.get(package_name)
+        if package_map:
+            normalized = package_map.get(version)
+            if normalized:
+                return normalized
+        return version
+
     def _parse_search_line(self, line: str, package_name: str) -> VersionInfo | None:
         """Parse a line from vcpkg search output.
 
@@ -501,8 +558,11 @@ class VcpkgRemoteSource(VersionSourceBase):
         # Clean up version string (remove port version like #2)
         version_clean = re.sub(r"#\d+$", "", version_str)
 
+        # Normalize date-based versions to semantic versions
+        version_normalized = self._normalize_version(package_name, version_clean)
+
         return VersionInfo(
-            version=version_clean,
+            version=version_normalized,
             source=self.source_type,
             path=None,  # Not installed yet
             is_installed=False,

@@ -8,6 +8,7 @@
   "github_username": "yourusername",
   "_python_version": "3.12",
   "_node_version": "22",
+  "_protoc_version": "29",
   "_streamlit_version": "1.53.0",
   "_use_spack": "n",
   "_use_mamba": "n",

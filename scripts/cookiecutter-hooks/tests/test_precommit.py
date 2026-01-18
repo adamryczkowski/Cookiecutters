@@ -5,7 +5,6 @@ from __future__ import annotations
 from pathlib import Path
 from typing import TYPE_CHECKING
 
-
 from cookiecutter_hooks.precommit import (
     FRAGMENTS_DIR,
     PrecommitConfigManager,
@@ -341,6 +340,4 @@ class TestFragmentsDirectory:
             "toml",
             "local-common",
         }
-        assert (
-            set(PrecommitConfigManager.AVAILABLE_FRAGMENTS.keys()) == expected_fragments
-        )
+        assert set(PrecommitConfigManager.AVAILABLE_FRAGMENTS.keys()) == expected_fragments

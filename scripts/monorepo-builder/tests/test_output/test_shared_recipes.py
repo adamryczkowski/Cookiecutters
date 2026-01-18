@@ -5,7 +5,6 @@ from __future__ import annotations
 from pathlib import Path
 
 import pytest
-
 from monorepo_builder.core.models import (
     EnvironmentConfig,
     MonorepoConfig,

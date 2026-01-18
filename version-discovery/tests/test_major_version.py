@@ -1,7 +1,6 @@
 """Tests for major version extraction logic."""
 
 import pytest
-
 from spack_version_discovery.major_version import get_major_version
 
 
@@ -47,9 +46,7 @@ class TestGetMajorVersion:
             ("unknown_tool", (1, 2, 3), (1, 2)),
         ],
     )
-    def test_major_version_extraction(
-        self, tool_name: str, version_tuple: tuple, expected: tuple
-    ):
+    def test_major_version_extraction(self, tool_name: str, version_tuple: tuple, expected: tuple):
         result = get_major_version(tool_name, version_tuple)
         assert result == expected
 

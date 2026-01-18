@@ -153,9 +153,7 @@ class TemplateGenerator:
             )
 
         except OutputDirExistsException:
-            error_msg = (
-                "Output directory already exists. Use overwrite=True to replace it."
-            )
+            error_msg = "Output directory already exists. Use overwrite=True to replace it."
             logger.error(error_msg)
             return GenerationResult(
                 success=False,
@@ -179,9 +177,7 @@ class TemplateGenerator:
             logger.error(error_msg)
             raise TemplateNotFoundError(
                 template_name=template_info.name,
-                available_templates=[
-                    t.name for t in self.discovery.discover_templates()
-                ],
+                available_templates=[t.name for t in self.discovery.discover_templates()],
             ) from e
 
         except CookiecutterException as e:
@@ -403,11 +399,7 @@ class TemplateGenerator:
                 continue
 
             # Check if default references other variables
-            if (
-                isinstance(default, str)
-                and "{{" in default
-                and "cookiecutter." in default
-            ):
+            if isinstance(default, str) and "{{" in default and "cookiecutter." in default:
                 # This is a computed variable, skip it
                 continue
 

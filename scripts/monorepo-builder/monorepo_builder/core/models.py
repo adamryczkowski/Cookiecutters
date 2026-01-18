@@ -294,9 +294,7 @@ class EnvironmentToolInfo(BaseModel):
     )
 
     @classmethod
-    def from_requirements(
-        cls, requirements: "EnvironmentRequirements"
-    ) -> EnvironmentToolInfo:
+    def from_requirements(cls, requirements: "EnvironmentRequirements") -> EnvironmentToolInfo:
         """Create EnvironmentToolInfo from detected requirements.
 
         Args:
@@ -313,11 +311,7 @@ class EnvironmentToolInfo(BaseModel):
             raise TypeError(msg)
 
         return cls(
-            tools=[
-                tool.value
-                for tool in requirements.tools
-                if tool != EnvironmentTool.NONE
-            ],
+            tools=[tool.value for tool in requirements.tools if tool != EnvironmentTool.NONE],
             spack_specs=list(requirements.spack_specs),
             mise_tools=requirements.mise_tools_dict,
             mamba_packages=list(requirements.mamba_packages),

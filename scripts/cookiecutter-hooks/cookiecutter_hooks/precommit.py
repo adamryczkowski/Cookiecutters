@@ -159,9 +159,7 @@ class PrecommitConfigManager:
                 repos = data.get("repos", [])
                 self._merged_repos.extend(repos)
                 self._loaded_fragments.append(fragment_name)
-                messages.append(
-                    f"Loaded fragment: {fragment_name} ({len(repos)} repos)"
-                )
+                messages.append(f"Loaded fragment: {fragment_name} ({len(repos)} repos)")
 
             except Exception as e:  # noqa: BLE001
                 error_msg = f"Failed to load {fragment_name}: {e}"

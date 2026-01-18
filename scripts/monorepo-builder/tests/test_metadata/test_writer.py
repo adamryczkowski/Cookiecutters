@@ -4,7 +4,6 @@ from datetime import datetime
 from pathlib import Path
 
 import pytest
-
 from monorepo_builder.core.exceptions import InvalidConfigurationError
 from monorepo_builder.core.models import (
     EnvironmentConfig,
@@ -408,9 +407,7 @@ class TestMetadataWriter:
         read_metadata = reader.read(tmp_path)
         assert read_metadata.template_source is not None
         assert read_metadata.template_source.type == "local"
-        assert (
-            read_metadata.template_source.path == "/home/user/Cookiecutters/templates"
-        )
+        assert read_metadata.template_source.path == "/home/user/Cookiecutters/templates"
 
     def test_write_metadata_with_git_template_source(
         self,
@@ -444,10 +441,7 @@ class TestMetadataWriter:
         read_metadata = reader.read(tmp_path)
         assert read_metadata.template_source is not None
         assert read_metadata.template_source.type == "git"
-        assert (
-            read_metadata.template_source.url
-            == "https://github.com/user/Cookiecutters.git"
-        )
+        assert read_metadata.template_source.url == "https://github.com/user/Cookiecutters.git"
         assert read_metadata.template_source.checkout == "main"
 
     def test_write_metadata_without_template_source(
@@ -508,6 +502,4 @@ class TestMetadataWriter:
         read_metadata = reader.read(tmp_path)
         assert read_metadata.template_source is not None
         assert read_metadata.template_source.type == "local"
-        assert (
-            read_metadata.template_source.path == "/home/user/Cookiecutters/templates"
-        )
+        assert read_metadata.template_source.path == "/home/user/Cookiecutters/templates"

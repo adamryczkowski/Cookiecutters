@@ -5,32 +5,23 @@ from __future__ import annotations
 from pathlib import Path
 
 import pytest
-
 from cookiecutter_hooks.core import ensure_trailing_newlines, is_monorepo_context, run
 
 
 class TestIsMonorepoContext:
-    def test_returns_false_when_env_not_set(
-        self, monkeypatch: pytest.MonkeyPatch
-    ) -> None:
+    def test_returns_false_when_env_not_set(self, monkeypatch: pytest.MonkeyPatch) -> None:
         monkeypatch.delenv("MONOREPO_BUILDER", raising=False)
         assert is_monorepo_context() is False
 
-    def test_returns_false_when_env_is_zero(
-        self, monkeypatch: pytest.MonkeyPatch
-    ) -> None:
+    def test_returns_false_when_env_is_zero(self, monkeypatch: pytest.MonkeyPatch) -> None:
         monkeypatch.setenv("MONOREPO_BUILDER", "0")
         assert is_monorepo_context() is False
 
-    def test_returns_true_when_env_is_one(
-        self, monkeypatch: pytest.MonkeyPatch
-    ) -> None:
+    def test_returns_true_when_env_is_one(self, monkeypatch: pytest.MonkeyPatch) -> None:
         monkeypatch.setenv("MONOREPO_BUILDER", "1")
         assert is_monorepo_context() is True
 
-    def test_returns_false_for_other_values(
-        self, monkeypatch: pytest.MonkeyPatch
-    ) -> None:
+    def test_returns_false_for_other_values(self, monkeypatch: pytest.MonkeyPatch) -> None:
         monkeypatch.setenv("MONOREPO_BUILDER", "true")
         assert is_monorepo_context() is False
 

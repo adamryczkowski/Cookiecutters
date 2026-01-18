@@ -6,7 +6,6 @@ from pathlib import Path
 from unittest.mock import MagicMock, patch
 
 import pytest
-
 from monorepo_builder.core.exceptions import TemplateSourceError
 from monorepo_builder.core.models import TemplateSourceConfig
 from monorepo_builder.templates.source_resolver import TemplateSourceResolver
@@ -253,7 +252,4 @@ class TestTemplateSourceResolverGitIntegration:
             with pytest.raises(TemplateSourceError) as exc_info:
                 resolver.resolve(source)
 
-            assert (
-                "Network error" in str(exc_info.value)
-                or "failed" in str(exc_info.value).lower()
-            )
+            assert "Network error" in str(exc_info.value) or "failed" in str(exc_info.value).lower()

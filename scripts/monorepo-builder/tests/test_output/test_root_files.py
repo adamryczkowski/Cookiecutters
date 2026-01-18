@@ -5,7 +5,6 @@ from __future__ import annotations
 from pathlib import Path
 
 import pytest
-
 from monorepo_builder.core.models import (
     EnvironmentConfig,
     MonorepoConfig,
@@ -361,9 +360,7 @@ class TestUpdateJustfileModules:
         """Test that update_justfile_modules removes extra modules."""
         # Create a justfile with an extra module
         justfile_path = tmp_path / "justfile"
-        justfile_path.write_text(
-            "mod lib-core\nmod app-main\nmod extra-module\n", encoding="utf-8"
-        )
+        justfile_path.write_text("mod lib-core\nmod app-main\nmod extra-module\n", encoding="utf-8")
 
         generator.update_justfile_modules(sample_config, justfile_path)
 

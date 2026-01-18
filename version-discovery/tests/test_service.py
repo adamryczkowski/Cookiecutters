@@ -4,7 +4,6 @@ from pathlib import Path
 from unittest.mock import AsyncMock
 
 import pytest
-
 from spack_version_discovery.models import (
     TemplateMetadata,
     TemplateMetafile,
@@ -218,9 +217,7 @@ class TestVersionDiscoveryService:
         assert report.all_satisfied is True
 
     @pytest.mark.asyncio
-    async def test_process_metafile_multiple_tools(
-        self, service: VersionDiscoveryService
-    ) -> None:
+    async def test_process_metafile_multiple_tools(self, service: VersionDiscoveryService) -> None:
         """Test processing metafile with multiple tools."""
         service.sources = [
             MockSource(
@@ -314,9 +311,7 @@ class TestVersionDiscoveryService:
         assert report.all_satisfied is True  # Still succeeds
 
     @pytest.mark.asyncio
-    async def test_get_available_sources(
-        self, service: VersionDiscoveryService
-    ) -> None:
+    async def test_get_available_sources(self, service: VersionDiscoveryService) -> None:
         """Test getting available sources."""
         service.sources = [
             MockSource(VersionSource.SYSTEM_PATH, 100, [], available=True),
@@ -340,14 +335,12 @@ class TestVersionDiscoveryServiceIntegration:
         return VersionDiscoveryService()
 
     @pytest.mark.asyncio
-    async def test_default_sources_registered(
-        self, service: VersionDiscoveryService
-    ) -> None:
+    async def test_default_sources_registered(self, service: VersionDiscoveryService) -> None:
         """Test that default sources are registered."""
-        # Service should have all ten source types by default:
+        # Service should have all twelve source types by default:
         # - 1 system source (SYSTEM_PATH)
-        # - 3 installed sources (MISE, PYENV, MAMBA)
-        # - 3 remote sources (MISE_REMOTE, PYENV_REMOTE, MAMBA_REMOTE)
+        # - 4 installed sources (MISE, PYENV, MAMBA, VCPKG)
+        # - 4 remote sources (MISE_REMOTE, PYENV_REMOTE, MAMBA_REMOTE, VCPKG_REMOTE)
         # - 3 spack sources (SPACK_INSTALLED, SPACK_BUILDCACHE, SPACK_REPOSITORY)
         source_types = {s.source_type for s in service.sources}
 
@@ -358,11 +351,13 @@ class TestVersionDiscoveryServiceIntegration:
         assert VersionSource.MISE in source_types
         assert VersionSource.PYENV in source_types
         assert VersionSource.MAMBA in source_types
+        assert VersionSource.VCPKG in source_types
 
         # Remote sources
         assert VersionSource.MISE_REMOTE in source_types
         assert VersionSource.PYENV_REMOTE in source_types
         assert VersionSource.MAMBA_REMOTE in source_types
+        assert VersionSource.VCPKG_REMOTE in source_types
 
         # Spack sources
         assert VersionSource.SPACK_INSTALLED in source_types
@@ -370,7 +365,7 @@ class TestVersionDiscoveryServiceIntegration:
         assert VersionSource.SPACK_REPOSITORY in source_types
 
         # Verify total count
-        assert len(service.sources) == 10
+        assert len(service.sources) == 12
 
     @pytest.mark.asyncio
     async def test_process_metafile_from_file(
@@ -563,9 +558,7 @@ class TestVersionDeduplication:
         assert "3.20.0" in version_strings
 
     @pytest.mark.asyncio
-    async def test_deduplicate_multiple_duplicates(
-        self, service: VersionDiscoveryService
-    ) -> None:
+    async def test_deduplicate_multiple_duplicates(self, service: VersionDiscoveryService) -> None:
         """Test deduplication with multiple duplicate versions."""
         service.sources = [
             MockSource(

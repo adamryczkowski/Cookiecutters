@@ -33,9 +33,7 @@ def run(cmd: list[str], env: dict[str, str] | None = None) -> tuple[int, str]:
             run_env = os.environ.copy()
             run_env.update(env)
 
-        p = subprocess.run(
-            cmd, check=False, capture_output=True, text=True, env=run_env
-        )
+        p = subprocess.run(cmd, check=False, capture_output=True, text=True, env=run_env)
         out = (p.stdout or "").strip()
         err = (p.stderr or "").strip()
         return p.returncode, "\n".join(x for x in [out, err] if x)
