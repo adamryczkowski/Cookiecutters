@@ -4,7 +4,7 @@ build-backend = "poetry.core.masonry.api"
 
 [project]
 name = "monorepo-builder"
-version = "1.20.0"
+version = "1.21.0"
 description = "Tool for combining multiple cookiecutter templates into a single monorepo"
 readme = "README.md"
 requires-python = ">= 3.12"

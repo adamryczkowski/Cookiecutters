@@ -1382,5 +1382,201 @@ def init(
         raise typer.Exit(130) from None
 
 
+@app.command(name="add-project")
+def add_project(
+    monorepo_dir: Annotated[
+        Path,
+        typer.Argument(
+            help="Path to the existing monorepo directory.",
+        ),
+    ],
+    template: Annotated[
+        Optional[str],
+        typer.Option(
+            "--template",
+            "-T",
+            help="Template name (required unless --config is provided).",
+        ),
+    ] = None,
+    name: Annotated[
+        Optional[str],
+        typer.Option(
+            "--name",
+            "-n",
+            help="Subproject name (required unless --config is provided).",
+        ),
+    ] = None,
+    path: Annotated[
+        Optional[str],
+        typer.Option(
+            "--path",
+            "-p",
+            help="Subproject path within the monorepo (defaults to name).",
+        ),
+    ] = None,
+    arg: Annotated[
+        Optional[list[str]],
+        typer.Option(
+            "--arg",
+            help="Template argument in KEY=VALUE format (repeatable).",
+        ),
+    ] = None,
+    tool_version: Annotated[
+        Optional[list[str]],
+        typer.Option(
+            "--tool-version",
+            help="Tool version in TOOL=VERSION format (repeatable).",
+        ),
+    ] = None,
+    tool_source: Annotated[
+        Optional[list[str]],
+        typer.Option(
+            "--tool-source",
+            help="Tool source preference in TOOL=SOURCE format (repeatable).",
+        ),
+    ] = None,
+    config: Annotated[
+        Optional[Path],
+        typer.Option(
+            "--config",
+            "-c",
+            help="TOML configuration file for this subproject.",
+        ),
+    ] = None,
+    run_update_prek: Annotated[
+        bool,
+        typer.Option(
+            "--run-update-prek",
+            help="Run 'just update-prek' after generation.",
+        ),
+    ] = False,
+    run_validate: Annotated[
+        bool,
+        typer.Option(
+            "--run-validate",
+            help="Run 'just validate' after generation.",
+        ),
+    ] = False,
+    no_hooks: Annotated[
+        bool,
+        typer.Option(
+            "--no-hooks",
+            help="Skip cookiecutter hooks.",
+        ),
+    ] = False,
+    depends_on: Annotated[
+        Optional[list[str]],
+        typer.Option(
+            "--depends-on",
+            help="Dependency on another subproject (repeatable).",
+        ),
+    ] = None,
+    templates_dir: Annotated[
+        Optional[Path],
+        typer.Option(
+            "--templates-dir",
+            "-t",
+            help="Path to templates directory.",
+        ),
+    ] = None,
+) -> None:
+    """Add a subproject to an existing monorepo non-interactively.
+
+    This command adds a new subproject using command-line arguments or a
+    configuration file, without interactive prompts.
+
+    Examples:
+        # Add using CLI arguments
+        monorepo-builder add-project ./my-monorepo \\
+            --template simple-python-1 \\
+            --name my-lib \\
+            --arg project_description="My library"
+
+        # Add using a config file
+        monorepo-builder add-project ./my-monorepo --config subproject.toml
+
+        # Add with dependencies
+        monorepo-builder add-project ./my-monorepo \\
+            --template simple-python-1 \\
+            --name my-app \\
+            --depends-on my-lib
+    """
+    from monorepo_builder.noninteractive import NonInteractiveCommands
+
+    console.print("[bold blue]Monorepo Builder - Add Project (Non-Interactive)[/bold blue]")
+    console.print()
+
+    try:
+        # Parse KEY=VALUE arguments
+        parsed_args = _parse_key_value_list(arg or [])
+        parsed_tool_versions = _parse_key_value_list(tool_version or [])
+        parsed_tool_sources = _parse_key_value_list(tool_source or [])
+
+        commands = NonInteractiveCommands(console=console)
+        subproject_path = commands.add_project(
+            monorepo_dir=monorepo_dir,
+            template=template,
+            name=name,
+            path=path,
+            args=parsed_args,
+            tool_versions=parsed_tool_versions,
+            tool_sources=parsed_tool_sources,
+            run_update_prek=run_update_prek,
+            run_validate=run_validate,
+            no_hooks=no_hooks,
+            dependencies=depends_on or [],
+            templates_dir=templates_dir,
+            config_file=config,
+        )
+
+        console.print()
+        console.print("[bold green]✓ Subproject added successfully![/bold green]")
+        console.print()
+        console.print(f"Location: [bold]{subproject_path}[/bold]")
+        console.print()
+        console.print("[dim]Next steps:[/dim]")
+        console.print(f"  cd {monorepo_dir}")
+        if name:
+            console.print(f"  just {name}::setup")
+
+    except InvalidConfigurationError as e:
+        console.print()
+        console.print(f"[bold red]Error:[/bold red] {e.message}")
+        raise typer.Exit(1) from e
+
+    except MonorepoNotFoundError as e:
+        console.print()
+        console.print(f"[bold red]Error:[/bold red] '{e.path}' is not a valid monorepo.")
+        console.print("[dim]A valid monorepo must contain a .monorepo.yaml file.[/dim]")
+        console.print()
+        console.print("To create a new monorepo, use: [bold]monorepo-builder init[/bold]")
+        raise typer.Exit(1) from e
+
+    except MonorepoBuilderError as e:
+        console.print()
+        console.print(f"[bold red]Error:[/bold red] {e.message}")
+        raise typer.Exit(1) from e
+
+    except KeyboardInterrupt:
+        console.print()
+        console.print("[yellow]Operation cancelled by user.[/yellow]")
+        raise typer.Exit(130) from None
+
+
+def _parse_key_value_list(items: list[str]) -> dict[str, str]:
+    """Parse a list of KEY=VALUE strings into a dictionary."""
+    result: dict[str, str] = {}
+    for item in items:
+        if "=" not in item:
+            raise InvalidConfigurationError(
+                f"Invalid format: '{item}'. Expected KEY=VALUE.",
+                field="argument",
+                value=item,
+            )
+        key, value = item.split("=", 1)
+        result[key.strip()] = value.strip()
+    return result
+
+
 if __name__ == "__main__":
     app()
