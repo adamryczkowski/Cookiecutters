@@ -903,5 +903,368 @@ def remove(
         raise typer.Exit(130) from None
 
 
+@app.command(name="list-tools")
+def list_tools(
+    template: Annotated[
+        str,
+        typer.Argument(
+            help="Template name to list tools for.",
+        ),
+    ],
+    templates_dir: Annotated[
+        Optional[Path],
+        typer.Option(
+            "--templates-dir",
+            "-t",
+            help="Path to templates directory (auto-detected if not specified).",
+        ),
+    ] = None,
+    output_format: Annotated[
+        str,
+        typer.Option(
+            "--format",
+            "-f",
+            help="Output format: table, json.",
+        ),
+    ] = "table",
+) -> None:
+    """List required tools for a template.
+
+    Shows all tools (with version requirements) that a template needs,
+    extracted from cookiecutter.json version variables and template-meta.toml.
+    """
+    import json
+
+    from monorepo_builder.tools import ToolDiscovery
+
+    try:
+        discovery = TemplateDiscovery(templates_dir)
+    except FileNotFoundError as e:
+        console.print(f"[red]Error:[/red] {e}")
+        raise typer.Exit(1) from e
+
+    # Check if template exists
+    template_info = discovery.get_template_info(template)
+    if template_info is None:
+        console.print(f"[red]Error:[/red] Template '{template}' not found.")
+        console.print()
+        console.print("[bold]Available templates:[/bold]")
+        for t in discovery.discover_templates():
+            console.print(f"  • {t.name}")
+        raise typer.Exit(1)
+
+    # Get tool requirements
+    tool_discovery = ToolDiscovery()
+    tools = tool_discovery.get_template_tools(template, discovery.templates_dir)
+
+    if output_format == "json":
+        output = [
+            {
+                "name": t.name,
+                "version_constraint": t.version_constraint,
+                "description": t.description,
+            }
+            for t in tools
+        ]
+        console.print(json.dumps(output, indent=2))
+    else:
+        if not tools:
+            console.print(f"[yellow]No tool requirements found for template '{template}'.[/yellow]")
+            raise typer.Exit(0)
+
+        console.print(f"[bold blue]Tools Required by '{template}'[/bold blue]")
+        console.print()
+
+        table = Table(show_header=True, header_style="bold")
+        table.add_column("Tool", style="cyan")
+        table.add_column("Constraint", style="yellow")
+        table.add_column("Description", style="dim")
+
+        for tool in tools:
+            table.add_row(
+                tool.name,
+                tool.version_constraint or "any",
+                tool.description,
+            )
+
+        console.print(table)
+        console.print()
+        console.print(f"[dim]Total: {len(tools)} tools[/dim]")
+
+
+@app.command(name="list-versions")
+def list_versions(
+    tool: Annotated[
+        str,
+        typer.Argument(
+            help="Tool name (e.g., python, gcc, node-js).",
+        ),
+    ],
+    template: Annotated[
+        Optional[str],
+        typer.Option(
+            "--template",
+            help="Filter by template requirements.",
+        ),
+    ] = None,
+    constraint: Annotated[
+        Optional[str],
+        typer.Option(
+            "--constraint",
+            "-c",
+            help="Version constraint (e.g., '>=3.12').",
+        ),
+    ] = None,
+    source: Annotated[
+        Optional[str],
+        typer.Option(
+            "--source",
+            help="Filter by source (e.g., system_path, spack_installed, mise).",
+        ),
+    ] = None,
+    installed_only: Annotated[
+        bool,
+        typer.Option(
+            "--installed-only",
+            help="Show only installed versions.",
+        ),
+    ] = False,
+    output_format: Annotated[
+        str,
+        typer.Option(
+            "--format",
+            "-f",
+            help="Output format: table, json.",
+        ),
+    ] = "table",
+    limit: Annotated[
+        int,
+        typer.Option(
+            "--limit",
+            "-n",
+            help="Maximum versions to show.",
+        ),
+    ] = 20,
+    templates_dir: Annotated[
+        Optional[Path],
+        typer.Option(
+            "--templates-dir",
+            "-t",
+            help="Path to templates directory (for --template filter).",
+        ),
+    ] = None,
+) -> None:
+    """List compatible versions for a tool.
+
+    Shows available versions from various sources (system PATH, Spack, mise, etc.).
+    Use --constraint to filter by version requirements.
+    """
+    import json
+
+    from monorepo_builder.tools import ToolDiscovery
+
+    tool_discovery = ToolDiscovery()
+
+    # If template is specified, get constraint from template
+    effective_constraint = constraint
+    if template and not constraint:
+        try:
+            discovery = TemplateDiscovery(templates_dir)
+            tools = tool_discovery.get_template_tools(template, discovery.templates_dir)
+            for t in tools:
+                if t.name == tool:
+                    effective_constraint = t.version_constraint
+                    break
+        except FileNotFoundError:
+            pass  # Ignore, use no constraint
+
+    versions = tool_discovery.get_available_versions(
+        tool_name=tool,
+        constraint=effective_constraint,
+        source_filter=source,
+        installed_only=installed_only,
+        limit=limit,
+    )
+
+    if output_format == "json":
+        output = [
+            {
+                "version": v.version,
+                "source": v.source,
+                "path": v.path,
+                "is_installed": v.is_installed,
+            }
+            for v in versions
+        ]
+        console.print(json.dumps(output, indent=2))
+    else:
+        if not versions:
+            msg = f"[yellow]No versions found for '{tool}'"
+            if effective_constraint:
+                msg += f" matching constraint '{effective_constraint}'"
+            msg += ".[/yellow]"
+            console.print(msg)
+            console.print()
+            console.print("[dim]Tip: Make sure spack-version-discovery is available.[/dim]")
+            raise typer.Exit(0)
+
+        title = f"Available Versions: {tool}"
+        if effective_constraint:
+            title += f" ({effective_constraint})"
+        console.print(f"[bold blue]{title}[/bold blue]")
+        console.print()
+
+        table = Table(show_header=True, header_style="bold")
+        table.add_column("Version", style="cyan")
+        table.add_column("Source", style="blue")
+        table.add_column("Installed", style="green")
+        table.add_column("Path", style="dim")
+
+        for v in versions:
+            table.add_row(
+                v.version,
+                v.source,
+                "✓" if v.is_installed else "",
+                v.path or "",
+            )
+
+        console.print(table)
+        console.print()
+        console.print(f"[dim]Total: {len(versions)} versions[/dim]")
+
+
+@app.command(name="list-args")
+def list_args(
+    template: Annotated[
+        str,
+        typer.Argument(
+            help="Template name to list arguments for.",
+        ),
+    ],
+    templates_dir: Annotated[
+        Optional[Path],
+        typer.Option(
+            "--templates-dir",
+            "-t",
+            help="Path to templates directory (auto-detected if not specified).",
+        ),
+    ] = None,
+    include_private: Annotated[
+        bool,
+        typer.Option(
+            "--include-private",
+            help="Include private variables (prefixed with _).",
+        ),
+    ] = False,
+    output_format: Annotated[
+        str,
+        typer.Option(
+            "--format",
+            "-f",
+            help="Output format: table, json.",
+        ),
+    ] = "table",
+) -> None:
+    """List cookiecutter arguments for a template.
+
+    Shows all configurable arguments that can be passed to the template,
+    along with their default values and descriptions.
+    """
+    import json
+
+    from monorepo_builder.tools import TemplateRequirements
+
+    try:
+        discovery = TemplateDiscovery(templates_dir)
+    except FileNotFoundError as e:
+        console.print(f"[red]Error:[/red] {e}")
+        raise typer.Exit(1) from e
+
+    # Check if template exists
+    template_info = discovery.get_template_info(template)
+    if template_info is None:
+        console.print(f"[red]Error:[/red] Template '{template}' not found.")
+        console.print()
+        console.print("[bold]Available templates:[/bold]")
+        for t in discovery.discover_templates():
+            console.print(f"  • {t.name}")
+        raise typer.Exit(1)
+
+    requirements = TemplateRequirements(discovery.templates_dir)
+    arguments = requirements.get_arguments(template, include_private=include_private)
+
+    if output_format == "json":
+        output = [
+            {
+                "name": arg.name,
+                "default_value": arg.default_value,
+                "description": arg.description,
+                "is_private": arg.is_private,
+            }
+            for arg in arguments
+        ]
+        console.print(json.dumps(output, indent=2))
+    else:
+        if not arguments:
+            msg = f"[yellow]No arguments found for template '{template}'"
+            if not include_private:
+                msg += " (use --include-private to see private variables)"
+            msg += ".[/yellow]"
+            console.print(msg)
+            raise typer.Exit(0)
+
+        title = f"Arguments for '{template}'"
+        if include_private:
+            title += " (including private)"
+        console.print(f"[bold blue]{title}[/bold blue]")
+        console.print()
+
+        table = Table(show_header=True, header_style="bold")
+        table.add_column("Argument", style="cyan")
+        table.add_column("Default", style="yellow")
+        table.add_column("Description", style="dim")
+        if include_private:
+            table.add_column("Private", style="magenta")
+
+        for arg in arguments:
+            # Format default value
+            if isinstance(arg.default_value, list):
+                default_display = f"[{', '.join(str(v) for v in arg.default_value)}]"
+            elif isinstance(arg.default_value, bool):
+                default_display = "true" if arg.default_value else "false"
+            else:
+                default_display = str(arg.default_value)
+
+            # Truncate long defaults
+            if len(default_display) > 40:
+                default_display = default_display[:37] + "..."
+
+            if include_private:
+                table.add_row(
+                    arg.name,
+                    default_display,
+                    arg.description,
+                    "✓" if arg.is_private else "",
+                )
+            else:
+                table.add_row(
+                    arg.name,
+                    default_display,
+                    arg.description,
+                )
+
+        console.print(table)
+        console.print()
+        public_count = len([a for a in arguments if not a.is_private])
+        private_count = len([a for a in arguments if a.is_private])
+        if include_private:
+            console.print(
+                f"[dim]Total: {len(arguments)} arguments "
+                f"({public_count} public, {private_count} private)[/dim]"
+            )
+        else:
+            console.print(f"[dim]Total: {len(arguments)} public arguments[/dim]")
+
+
 if __name__ == "__main__":
     app()
