@@ -1,0 +1,68 @@
+# Example monorepo configuration file for use with 'monorepo-builder build'
+#
+# This file defines a complete monorepo with multiple subprojects.
+# Run with: monorepo-builder build monorepo.toml
+#
+# For more information, see the README.md or run:
+#   monorepo-builder build --help
+
+[monorepo]
+name = "my-awesome-project"
+output_directory = "./my-awesome-project"
+# templates_directory = "~/.local/share/Cookiecutters/templates"  # Optional
+
+[environment]
+python_version = "3.12"
+use_spack = false
+use_mise = true
+
+# First subproject: a core library
+[[subproject]]
+template = "simple-python-1"
+name = "core-lib"
+path = "libs/core"
+
+[subproject.cookiecutter]
+project_description = "Core library with shared utilities"
+author_name = "Your Name"
+author_email = "you@example.com"
+
+[subproject.tools]
+python = "3.12"
+
+[subproject.post_generation]
+run_update_prek = true
+run_validate = false
+
+# Second subproject: an API service that depends on core-lib
+[[subproject]]
+template = "simple-python-1"
+name = "api-service"
+path = "services/api"
+dependencies = ["core-lib"]
+
+[subproject.cookiecutter]
+project_description = "REST API service"
+author_name = "Your Name"
+author_email = "you@example.com"
+
+[subproject.tools]
+python = "3.12"
+
+[subproject.post_generation]
+run_update_prek = true
+run_validate = false
+
+# Third subproject: documentation
+[[subproject]]
+template = "asciidoc-framework"
+name = "docs"
+path = "docs"
+
+[subproject.cookiecutter]
+project_description = "Project documentation"
+author_name = "Your Name"
+
+[subproject.post_generation]
+run_update_prek = false
+run_validate = false

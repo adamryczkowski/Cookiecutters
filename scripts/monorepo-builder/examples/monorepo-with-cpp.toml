@@ -1,0 +1,76 @@
+# Example monorepo configuration with C++ and Python projects
+#
+# This example shows a mixed-language monorepo with:
+# - A C++ native library
+# - Python bindings for the C++ library
+# - A Python application using the bindings
+#
+# Run with: monorepo-builder build monorepo-with-cpp.toml
+
+[monorepo]
+name = "mixed-language-project"
+output_directory = "./mixed-language-project"
+
+[environment]
+python_version = "3.12"
+use_spack = true        # Enable Spack for C++ toolchain
+use_mise = true
+
+# C++ native library
+[[subproject]]
+template = "simple-cpp23"
+name = "native-core"
+path = "libs/native-core"
+
+[subproject.cookiecutter]
+project_description = "High-performance native library"
+author_name = "Your Name"
+
+[subproject.tools]
+gcc = { version = "14", source = "spack_installed" }
+cmake = "3.28"
+ninja = "1.11"
+
+[subproject.post_generation]
+run_update_prek = true
+run_validate = true
+
+# Python bindings for the C++ library
+[[subproject]]
+template = "nanobind-cpp23-poetry"
+name = "python-bindings"
+path = "libs/python-bindings"
+dependencies = ["native-core"]
+
+[subproject.cookiecutter]
+project_description = "Python bindings for native-core"
+author_name = "Your Name"
+author_email = "you@example.com"
+
+[subproject.tools]
+python = "3.12"
+gcc = { version = "14", source = "spack_installed" }
+cmake = "3.28"
+
+[subproject.post_generation]
+run_update_prek = true
+run_validate = true
+
+# Python application using the bindings
+[[subproject]]
+template = "simple-python-1"
+name = "app"
+path = "apps/main"
+dependencies = ["python-bindings"]
+
+[subproject.cookiecutter]
+project_description = "Main application"
+author_name = "Your Name"
+author_email = "you@example.com"
+
+[subproject.tools]
+python = "3.12"
+
+[subproject.post_generation]
+run_update_prek = true
+run_validate = false

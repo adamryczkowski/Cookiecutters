@@ -1,0 +1,37 @@
+# Example subproject configuration file for use with 'monorepo-builder add-project'
+#
+# This file defines a single subproject to add to an existing monorepo.
+# Run with: monorepo-builder add-project ./my-monorepo --config subproject.toml
+#
+# For more information, see the README.md or run:
+#   monorepo-builder add-project --help
+
+[subproject]
+template = "simple-python-1"
+name = "my-library"
+path = "libs/my-library"     # Optional, defaults to name
+dependencies = []            # Optional, list of subproject names this depends on
+
+[cookiecutter]
+# Non-private cookiecutter arguments
+# Use 'monorepo-builder list-args <template>' to see available arguments
+project_description = "A utility library for the monorepo"
+author_name = "Your Name"
+author_email = "you@example.com"
+
+[tools]
+# Tool version specifications
+# Simple version string:
+python = "3.12"
+
+# Or with source preference:
+# python = { version = "3.12", source = "system_path" }
+#
+# Available sources:
+#   - system_path: Use version found in PATH
+#   - spack_installed: Use version installed via Spack
+#   - mise: Use version managed by mise
+
+[post_generation]
+run_update_prek = true
+run_validate = false

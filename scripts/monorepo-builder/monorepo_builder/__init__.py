@@ -1,3 +1,3 @@
 """Monorepo Builder - Tool for combining cookiecutter templates into monorepos."""
 
-__version__ = "1.22.0"
+__version__ = "1.25.0"

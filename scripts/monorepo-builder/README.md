@@ -49,10 +49,12 @@ poetry install
 
 ## Usage
 
-### Creating a Monorepo
+### Interactive Mode
+
+#### Creating a Monorepo
 
 ```bash
-# Interactive mode (recommended)
+# Interactive mode (recommended for first-time users)
 just create-monorepo
 
 # Specify output directory
@@ -69,7 +71,7 @@ The interactive wizard will guide you through:
 3. **Subproject configuration**: Configure each subproject's settings
 4. **Dependencies**: Specify dependencies between subprojects
 
-### Adding Subprojects to an Existing Monorepo
+#### Adding Subprojects to an Existing Monorepo
 
 After creating a monorepo, you can add new subprojects at any time:
 
@@ -85,118 +87,271 @@ monorepo-builder add .
 monorepo-builder add . --templates-dir /path/to/templates
 ```
 
-The add command will:
+### Non-Interactive Mode
 
-1. **Detect template source**: Automatically finds templates from:
-   - The `template_source` stored in `.monorepo.yaml` (if available)
-   - Fallback to `~/.local/share/Cookiecutters/templates`
-2. **Show available templates**: Lists templates compatible with the monorepo
-3. **Configure the new subproject**: Name, path, and template settings
-4. **Handle dependencies**: Specify dependencies on existing subprojects
-5. **Update root files**: Automatically updates justfile, pre-commit config, etc.
+For automation, CI/CD pipelines, or scripted monorepo creation, use the
+non-interactive commands.
 
-#### Template Source Configuration
+#### Initialize an Empty Monorepo
 
-When a monorepo is created, the template source is stored in `.monorepo.yaml`:
-
-```yaml
-# .monorepo.yaml
-version: "1.1"
-name: my-monorepo
-template_source:
-  type: "local"
-  path: "/home/user/Cookiecutters/templates"
-  # OR for remote:
-  # type: "git"
-  # url: "https://github.com/user/Cookiecutters.git"
-  # checkout: "main"
-```
-
-If the template source is not available, you can:
-
-1. **Clone to the standard location**:
-
-   ```bash
-   git clone https://github.com/user/Cookiecutters.git ~/.local/share/Cookiecutters
-   ```
-
-2. **Symlink an existing checkout**:
-
-   ```bash
-   ln -s /path/to/existing/Cookiecutters ~/.local/share/Cookiecutters
-   ```
-
-3. **Specify explicitly** with `--templates-dir`:
-
-   ```bash
-   monorepo-builder add . --templates-dir /path/to/templates
-   ```
-
-#### Handling New Environment Tools
-
-When adding a subproject that requires new environment tools (e.g., adding a C++
-project to a Python-only monorepo), the tool will:
-
-1. **Detect new requirements**: Identify tools like Spack, mise, or mamba
-2. **Warn about required actions**: List configuration files that need to be created
-3. **Offer automatic configuration**: Optionally create minimal config files
-
-Example output:
-
-```text
-⚠ New Environment Tools Required
-
-The new subproject requires environment tools not currently configured:
-  • spack
-
-Required actions:
-  1. Create root spack.yaml with Spack environment configuration
-  2. Update justfile with Spack setup recipes
-
-How would you like to proceed?
-  ❯ Proceed and create configuration files automatically
-    Proceed but I will configure manually
-    Cancel and choose a different template
-```
-
-### Listing Templates
+Create an empty monorepo structure without any subprojects:
 
 ```bash
-# List all available templates
-just list-monorepo-templates
+# Basic initialization
+monorepo-builder init ./my-monorepo
+
+# With custom options
+monorepo-builder init ./my-monorepo \
+    --name "My Project" \
+    --python-version 3.12 \
+    --use-spack \
+    --use-mise
+```
+
+**Options:**
+
+| Option             | Description                       | Default     |
+| ------------------ | --------------------------------- | ----------- |
+| `--name, -n`       | Monorepo name                     | Dir name    |
+| `--python-version` | Python version to use             | 3.12        |
+| `--use-spack`      | Enable Spack for env management   | false       |
+| `--use-mise`       | Enable mise for env management    | true        |
+| `--templates-dir`  | Path to templates directory       | Auto-detect |
+| `--force, -f`      | Overwrite if directory exists     | false       |
+
+#### Add a Subproject Non-Interactively
+
+Add a subproject using command-line arguments:
+
+```bash
+# Basic usage
+monorepo-builder add-project ./my-monorepo \
+    --template simple-python-1 \
+    --name my-lib
+
+# With custom path and arguments
+monorepo-builder add-project ./my-monorepo \
+    --template simple-python-1 \
+    --name my-lib \
+    --path libs/my-lib \
+    --arg project_description="My library" \
+    --arg author_name="Your Name"
+
+# With dependencies
+monorepo-builder add-project ./my-monorepo \
+    --template simple-python-1 \
+    --name my-app \
+    --depends-on my-lib \
+    --depends-on core-lib
+
+# Using a configuration file
+monorepo-builder add-project ./my-monorepo --config subproject.toml
+```
+
+**Options:**
+
+| Option              | Description                                    |
+| ------------------- | ---------------------------------------------- |
+| `--template, -T`    | Template name (required unless --config)       |
+| `--name, -n`        | Subproject name (required unless --config)     |
+| `--path, -p`        | Subproject path (defaults to name)             |
+| `--arg`             | Template argument in KEY=VALUE format          |
+| `--tool-version`    | Tool version in TOOL=VERSION format            |
+| `--tool-source`     | Tool source in TOOL=SOURCE format              |
+| `--config, -c`      | TOML configuration file                        |
+| `--run-update-prek` | Run 'just update-prek' after generation        |
+| `--run-validate`    | Run 'just validate' after generation           |
+| `--no-hooks`        | Skip cookiecutter hooks                        |
+| `--depends-on`      | Dependency on another subproject (repeatable)  |
+| `--templates-dir`   | Path to templates directory                    |
+
+#### Build a Complete Monorepo from Configuration
+
+Create an entire monorepo with all subprojects from a TOML configuration file:
+
+```bash
+# Build from configuration file
+monorepo-builder build monorepo.toml
+
+# With custom output directory
+monorepo-builder build monorepo.toml --output /tmp/my-monorepo
+
+# Preview what would be created (dry run)
+monorepo-builder build monorepo.toml --dry-run
+
+# Force overwrite existing directory
+monorepo-builder build monorepo.toml --force
+```
+
+**Options:**
+
+| Option              | Description                              | Default     |
+| ------------------- | ---------------------------------------- | ----------- |
+| `--output, -o`      | Output directory (overrides config)      | From config |
+| `--templates-dir`   | Templates directory (overrides config)   | From config |
+| `--force, -f`       | Overwrite existing directory             | false       |
+| `--dry-run`         | Show what would be created               | false       |
+
+### Template and Tool Discovery
+
+#### List Available Templates
+
+```bash
+# List all templates
+monorepo-builder list-templates
 
 # Show excluded templates too
-just list-monorepo-templates --show-excluded
+monorepo-builder list-templates --show-excluded
 
 # Filter by category
-just list-monorepo-templates --category python
+monorepo-builder list-templates --category python
 
 # Verbose output with variable details
-just list-monorepo-templates --verbose
+monorepo-builder list-templates --verbose
 ```
 
-### Direct CLI Usage
-
-If you prefer to run the CLI directly:
+#### List Required Tools for a Template
 
 ```bash
-cd scripts/monorepo-builder
+# Show tools required by a template
+monorepo-builder list-tools simple-python-1
 
-# Show help
-poetry run monorepo-builder --help
-
-# Create a new monorepo
-poetry run monorepo-builder create
-
-# Add a subproject to an existing monorepo
-poetry run monorepo-builder add /path/to/monorepo
-
-# Add with explicit templates directory
-poetry run monorepo-builder add /path/to/monorepo --templates-dir /path/to/templates
-
-# List templates
-poetry run monorepo-builder list-templates
+# JSON output for scripting
+monorepo-builder list-tools simple-python-1 --format json
 ```
+
+#### List Available Versions for a Tool
+
+```bash
+# Show available Python versions
+monorepo-builder list-versions python
+
+# Filter by constraint
+monorepo-builder list-versions python --constraint ">=3.12"
+
+# Show only installed versions
+monorepo-builder list-versions gcc --installed-only
+
+# Filter by source
+monorepo-builder list-versions python --source spack_installed
+
+# JSON output
+monorepo-builder list-versions python --format json
+```
+
+#### List Template Arguments
+
+```bash
+# Show configurable arguments for a template
+monorepo-builder list-args simple-python-1
+
+# Include private variables
+monorepo-builder list-args simple-python-1 --include-private
+
+# JSON output
+monorepo-builder list-args simple-python-1 --format json
+```
+
+## Configuration Files
+
+### Monorepo Configuration (`monorepo.toml`)
+
+For use with `monorepo-builder build`:
+
+```toml
+[monorepo]
+name = "my-awesome-project"
+output_directory = "./my-awesome-project"
+# templates_directory = "~/.local/share/Cookiecutters/templates"  # Optional
+
+[environment]
+python_version = "3.12"
+use_spack = false
+use_mise = true
+
+[[subproject]]
+template = "simple-python-1"
+name = "core-lib"
+path = "libs/core"
+
+[subproject.cookiecutter]
+project_description = "Core library with shared utilities"
+author_name = "Your Name"
+author_email = "you@example.com"
+
+[subproject.tools]
+python = "3.12"
+
+[subproject.post_generation]
+run_update_prek = true
+run_validate = false
+
+[[subproject]]
+template = "simple-python-1"
+name = "api-service"
+path = "services/api"
+dependencies = ["core-lib"]
+
+[subproject.cookiecutter]
+project_description = "REST API service"
+author_name = "Your Name"
+author_email = "you@example.com"
+```
+
+### Subproject Configuration (`subproject.toml`)
+
+For use with `monorepo-builder add-project --config`:
+
+```toml
+[subproject]
+template = "simple-python-1"
+name = "my-library"
+path = "libs/my-library"  # Optional, defaults to name
+dependencies = []  # Optional
+
+[cookiecutter]
+project_description = "A utility library"
+author_name = "Your Name"
+author_email = "you@example.com"
+
+[tools]
+# Simple version string:
+python = "3.12"
+
+# Or with source preference:
+# gcc = { version = "14", source = "spack_installed" }
+
+[post_generation]
+run_update_prek = true
+run_validate = false
+```
+
+### Tool Version Specification
+
+Tools can be specified in two ways:
+
+```toml
+[subproject.tools]
+# Simple version string
+python = "3.12"
+
+# With source preference
+gcc = { version = "14", source = "spack_installed" }
+```
+
+Available sources:
+
+- `system_path`: Use version found in PATH
+- `spack_installed`: Use version installed via Spack
+- `mise`: Use version managed by mise
+
+### Example Configuration Files
+
+See the `examples/` directory for complete configuration examples:
+
+- `examples/monorepo.toml` - Basic Python monorepo
+- `examples/monorepo-with-cpp.toml` - Mixed Python/C++ monorepo
+- `examples/subproject.toml` - Single subproject configuration
 
 ## Generated Monorepo Structure
 
@@ -250,35 +405,42 @@ The following templates can be combined into a monorepo:
 
 Note: `complex-python-1` is excluded as it generates its own monorepo structure.
 
-## Development
+## Template Source Configuration
 
-### Running Tests
+When a monorepo is created, the template source is stored in `.monorepo.yaml`:
 
-```bash
-cd scripts/monorepo-builder
-
-# Run tests with coverage
-poetry run pytest --cov=monorepo_builder --cov-report=term-missing
-
-# Run specific test
-poetry run pytest -v -k "test_name"
+```yaml
+# .monorepo.yaml
+version: "1.1"
+name: my-monorepo
+template_source:
+  type: "local"
+  path: "/home/user/Cookiecutters/templates"
+  # OR for remote:
+  # type: "git"
+  # url: "https://github.com/user/Cookiecutters.git"
+  # checkout: "main"
 ```
 
-### Type Checking
+If the template source is not available, you can:
 
-```bash
-poetry run pyright
-```
+1. **Clone to the standard location**:
 
-### Validation
+   ```bash
+   git clone https://github.com/user/Cookiecutters.git ~/.local/share/Cookiecutters
+   ```
 
-```bash
-# Run all checks
-just validate
+2. **Symlink an existing checkout**:
 
-# Format code
-just format
-```
+   ```bash
+   ln -s /path/to/existing/Cookiecutters ~/.local/share/Cookiecutters
+   ```
+
+3. **Specify explicitly** with `--templates-dir`:
+
+   ```bash
+   monorepo-builder add . --templates-dir /path/to/templates
+   ```
 
 ## Environment Management
 
@@ -310,20 +472,60 @@ just setup-env
 just check-env
 ```
 
-### Configuration
+### Handling New Environment Tools
 
-Environment tools are configured during monorepo creation:
+When adding a subproject that requires new environment tools (e.g., adding a C++
+project to a Python-only monorepo), the tool will:
 
-```python
-environment=EnvironmentConfig(
-    python_version="3.12",
-    use_spack=True,   # Enable Spack
-    use_mise=True,    # Enable mise (default)
-)
+1. **Detect new requirements**: Identify tools like Spack, mise, or mamba
+2. **Warn about required actions**: List configuration files that need to be created
+3. **Offer automatic configuration**: Optionally create minimal config files
+
+## Development
+
+### Running Tests
+
+```bash
+cd scripts/monorepo-builder
+
+# Run tests with coverage
+poetry run pytest --cov=monorepo_builder --cov-report=term-missing
+
+# Run specific test
+poetry run pytest -v -k "test_name"
 ```
 
-For detailed documentation, see
-[docs/monorepo-environment-management.md](../../docs/monorepo-environment-management.md).
+### Type Checking
+
+```bash
+poetry run pyright
+```
+
+### Validation
+
+```bash
+# Run all checks
+just validate
+
+# Format code
+just format
+```
+
+## Command Reference
+
+| Command          | Description                         | Mode        |
+| ---------------- | ----------------------------------- | ----------- |
+| `create`         | Create a new monorepo               | Interactive |
+| `add`            | Add subproject to monorepo          | Interactive |
+| `init`           | Initialize empty monorepo           | Non-inter.  |
+| `add-project`    | Add subproject non-interactively    | Non-inter.  |
+| `build`          | Build monorepo from config          | Non-inter.  |
+| `list-templates` | List available templates            | Query       |
+| `list-tools`     | List tools for a template           | Query       |
+| `list-versions`  | List versions for a tool            | Query       |
+| `list-args`      | List template arguments             | Query       |
+| `info`           | Display monorepo information        | Query       |
+| `remove`         | Remove a subproject                 | Interactive |
 
 ## Architecture
 
@@ -347,6 +549,13 @@ The monorepo builder is organized into the following modules:
 - **`environment/`**: Environment tool detection and management
   - `detector.py`: Detects environment tools from subprojects
   - `config_generator.py`: Generates environment config files (spack.yaml, etc.)
+- **`noninteractive/`**: Non-interactive mode support
+  - `commands.py`: Command implementations for init, add-project, build
+  - `config_parser.py`: TOML configuration parsing
+  - `config_models.py`: Pydantic models for configuration files
+- **`tools/`**: Tool discovery integration
+  - `discovery.py`: Integration with spack-version-discovery
+  - `requirements.py`: Template requirements extraction
 
 For detailed architecture documentation, see
 [docs/monorepo-builder-plan.md](../../docs/monorepo-builder-plan.md).
