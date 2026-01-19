@@ -24,7 +24,7 @@ fi
 
 # Fallback: Ruby webrick if available
 if command -v ruby >/dev/null 2>&1; then
-  cat > _serve.rb <<'RUBY'
+  cat >_serve.rb <<'RUBY'
 require 'webrick'
 port = (ENV['PORT'] || '8000').to_i
 root = Dir.pwd

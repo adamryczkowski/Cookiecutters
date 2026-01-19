@@ -85,8 +85,12 @@ install-deps: install-poetry
       fi
     fi
     # Deactivate any foreign venv to avoid confusion with Poetry's .venv
+    # Note: We unset VIRTUAL_ENV instead of calling 'deactivate' because
+    # 'deactivate' is a shell function only available in interactive shells
+    # where the venv was activated via 'source'. In subshells (like just recipes),
+    # the function is not available.
     if [ -n "${VIRTUAL_ENV-}" ]; then
-      deactivate || true
+      unset VIRTUAL_ENV
     fi
     # Tell Poetry which Python to use for the virtualenv
     # Priority: PYTHON_PATH from config/mamba > Spack view Python > auto-detect
@@ -103,12 +107,33 @@ install-deps: install-poetry
 install-hooks: install-deps
     #!/usr/bin/env bash
     set -euo pipefail
-    # Source Spack environment if available (needed for Poetry to find the right Python)
-    if [ -f ".spack-activate.sh" ]; then
-      # shellcheck disable=SC1091
+    if [ -f ".mamba-activate.sh" ]; then
+      source ./.mamba-activate.sh
+      poetry run prek install --install-hooks
+    elif [ -f ".spack-activate.sh" ]; then
       source ./.spack-activate.sh
+      # prek is a Rust binary installed in the venv's bin directory, not a Python module.
+      # We run it directly from the venv to avoid Poetry 2.x version check issues
+      # when Poetry is installed with a different Python than the project uses.
+      prek_bin=""
+      if [ -x ".venv/bin/prek" ]; then
+        prek_bin=".venv/bin/prek"
+      else
+        # Poetry may have created the venv elsewhere; find it
+        venv_path=$(poetry env info --path 2>/dev/null || echo "")
+        if [ -n "$venv_path" ] && [ -x "$venv_path/bin/prek" ]; then
+          prek_bin="$venv_path/bin/prek"
+        fi
+      fi
+      if [ -n "$prek_bin" ]; then
+        "$prek_bin" install --install-hooks
+      else
+        echo "Error: Could not find prek binary in venv" >&2
+        exit 1
+      fi
+    else
+      poetry run prek install --install-hooks
     fi
-    poetry run prek install --install-hooks
 
 # Setup development environment: poetry deps + prek hooks
 setup: install-deps install-hooks

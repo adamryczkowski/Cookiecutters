@@ -62,10 +62,10 @@ install-deps: install-poetry
         fi
       fi
     fi
-    # Deactivate any foreign venv to avoid confusion with Poetry's .venv
-    if [ -n "${VIRTUAL_ENV-}" ]; then
-      deactivate || true
-    fi
+    # Clear any foreign venv to avoid confusion with Poetry's .venv
+    # Note: We use 'unset VIRTUAL_ENV' instead of 'deactivate' because
+    # deactivate is a shell function only available in interactive shells
+    unset VIRTUAL_ENV
     # Tell Poetry which Python to use for the virtualenv
     # Priority: PYTHON_PATH from config > Spack view Python > auto-detect
     if [ -n "$PYTHON_PATH" ] && [ -x "$PYTHON_PATH" ]; then
@@ -95,6 +95,21 @@ test: install-code
     if [[ -z "${ENV:-}" ]] && [ -f .env ]; then
         source .env
     fi
+    # Activate Spack environment if available (needed for correct Python in PATH)
+    if [ -f "../.spack-activate.sh" ]; then
+        # shellcheck disable=SC1091
+        source ../.spack-activate.sh
+    fi
 
-    poetry run coverage run --source . --omit 'tests/*' -m pytest -W error::RuntimeWarning
-    poetry run coverage report -m
+    # Use the venv's Python directly to avoid Poetry's version check
+    # Poetry 2.x checks its own Python version against pyproject.toml requirements,
+    # which fails when Poetry is installed with a different Python than the project uses.
+    # By using the venv's Python directly, we bypass this check entirely.
+    if [ -x ".venv/bin/python" ]; then
+        .venv/bin/python -m coverage run --source . --omit 'tests/*' -m pytest -W error::RuntimeWarning
+        .venv/bin/python -m coverage report -m
+    else
+        # Fallback to poetry run if no local venv exists
+        poetry run coverage run --source . --omit 'tests/*' -m pytest -W error::RuntimeWarning
+        poetry run coverage report -m
+    fi

@@ -1,6 +1,5 @@
 ---
 fail_fast: false
-
 repos:
   # =============================================================================
   # General Hooks
@@ -15,7 +14,6 @@ repos:
       - id: check-merge-conflict
       - id: check-added-large-files
       - id: mixed-line-ending
-
   - repo: meta
     hooks:
       - id: check-hooks-apply
@@ -55,7 +53,8 @@ repos:
       # Justfile formatting
       - id: format-justfiles
         name: Format justfiles
-        entry: bash -c 'just --justfile "$1" --dump > "$1.formatted" && mv "$1.formatted" "$1"' --
+        entry: bash -c 'just --justfile "$1" --dump > "$1.formatted" && mv "$1.formatted"
+          "$1"' --
         files: ((^|/)justfile$)|(.*\.justfile$)
         language: system
         pass_filenames: true
@@ -68,7 +67,6 @@ repos:
         pass_filenames: false
         stages: [manual]
         entry: mise exec -- pnpm exec prettier --write . --ignore-path .prettierignore
-
       - id: prettier-check
         name: Prettier Check
         language: system

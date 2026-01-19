@@ -8,20 +8,20 @@ version = "0.1.0"
 description = "{{ cookiecutter.project_description }}"
 readme = "README.md"
 requires-python = ">={{ cookiecutter._python_version.split('.')[:2] | join('.') }}"
-authors = [{ name = "{{ cookiecutter.author_name }}", email = "{{ cookiecutter.author_email }}" }]
+authors = [
+  { name = "{{ cookiecutter.author_name }}", email = "{{ cookiecutter.author_email }}" },
+]
 keywords = ["streamlit", "component", "custom-component"]
 classifiers = [
-    "Development Status :: 3 - Alpha",
-    "Intended Audience :: Developers",
-    "License :: OSI Approved :: MIT License",
-    "Programming Language :: Python :: 3",
-    "Programming Language :: Python :: 3.12",
-    "Programming Language :: Python :: 3.13",
-    "Topic :: Software Development :: Libraries :: Python Modules",
+  "Development Status :: 3 - Alpha",
+  "Intended Audience :: Developers",
+  "License :: OSI Approved :: MIT License",
+  "Programming Language :: Python :: 3",
+  "Programming Language :: Python :: 3.12",
+  "Programming Language :: Python :: 3.13",
+  "Topic :: Software Development :: Libraries :: Python Modules",
 ]
-dependencies = [
-    "streamlit>={{ cookiecutter._streamlit_version }}",
-]
+dependencies = ["streamlit>={{ cookiecutter._streamlit_version }}"]
 
 [project.urls]
 Homepage = "https://github.com/{{ cookiecutter.github_username }}/{{ cookiecutter._project_slug }}"
@@ -30,7 +30,10 @@ Repository = "https://github.com/{{ cookiecutter.github_username }}/{{ cookiecut
 [tool.poetry]
 packages = [{ include = "{{ cookiecutter.package_name }}" }]
 include = [
-    { path = "{{ cookiecutter.package_name }}/frontend/**/*", format = ["sdist", "wheel"] },
+  { path = "{{ cookiecutter.package_name }}/frontend/**/*", format = [
+    "sdist",
+    "wheel",
+  ] },
 ]
 
 # Streamlit V2 component configuration
@@ -66,11 +69,11 @@ venvPath = "."
 venv = ".venv"
 typeCheckingMode = "standard"
 include = [
-    "{{ cookiecutter.package_name }}",
-    "tests",
-    "e2e_playwright",
-    "visual_tests",
-    "animation_tests",
+  "{{ cookiecutter.package_name }}",
+  "tests",
+  "e2e_playwright",
+  "visual_tests",
+  "animation_tests",
 ]
 exclude = ["**/node_modules", "**/__pycache__", ".venv", ".spack-env"]
 reportUnknownMemberType = false
@@ -95,31 +98,25 @@ fail_under = 0
 [tool.ruff]
 line-length = 100
 target-version = "py{{ cookiecutter._python_version.split('.')[:2] | join('') }}"
-exclude = [
-    ".venv",
-    ".spack-env",
-    "node_modules",
-    "__pycache__",
-    "frontend",
-]
+exclude = [".venv", ".spack-env", "node_modules", "__pycache__", "frontend"]
 
 [tool.ruff.lint]
 select = [
-    "E",      # pycodestyle errors
-    "W",      # pycodestyle warnings
-    "F",      # Pyflakes
-    "I",      # isort
-    "B",      # flake8-bugbear
-    "C4",     # flake8-comprehensions
-    "UP",     # pyupgrade
-    "ARG",    # flake8-unused-arguments
-    "SIM",    # flake8-simplify
-    "TCH",    # flake8-type-checking
-    "PTH",    # flake8-use-pathlib
-    "RUF",    # Ruff-specific rules
+  "E",   # pycodestyle errors
+  "W",   # pycodestyle warnings
+  "F",   # Pyflakes
+  "I",   # isort
+  "B",   # flake8-bugbear
+  "C4",  # flake8-comprehensions
+  "UP",  # pyupgrade
+  "ARG", # flake8-unused-arguments
+  "SIM", # flake8-simplify
+  "TCH", # flake8-type-checking
+  "PTH", # flake8-use-pathlib
+  "RUF", # Ruff-specific rules
 ]
 ignore = [
-    "E501",   # line too long (handled by formatter)
+  "E501", # line too long (handled by formatter)
 ]
 
 [tool.ruff.lint.isort]

@@ -101,10 +101,11 @@ function install_micromamba() {{
 	mkdir -p "$install_dir"
 
 	# Download and install micromamba
+	local url="https://micro.mamba.pm/api/micromamba/linux-64/latest"
 	if command -v curl >/dev/null 2>&1; then
-		curl -Ls https://micro.mamba.pm/api/micromamba/linux-64/latest | tar -xvj -C "$install_dir" --strip-components=1 bin/micromamba
+		curl -Ls "$url" | tar -xvj -C "$install_dir" --strip-components=1 bin/micromamba
 	elif command -v wget >/dev/null 2>&1; then
-		wget -qO- https://micro.mamba.pm/api/micromamba/linux-64/latest | tar -xvj -C "$install_dir" --strip-components=1 bin/micromamba
+		wget -qO- "$url" | tar -xvj -C "$install_dir" --strip-components=1 bin/micromamba
 	else
 		log_error "Neither curl nor wget found. Please install micromamba manually:"
 		log_error "  https://mamba.readthedocs.io/en/latest/installation/micromamba-installation.html"

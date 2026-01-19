@@ -321,7 +321,7 @@ function generate_activation_script() {
 	local project_dir="$1"
 	local activate_script="$project_dir/.spack-activate.sh"
 
-	cat > "$activate_script" << 'EOF'
+	cat >"$activate_script" <<'EOF'
 # Auto-generated Spack activation script
 # Source this file to activate the Spack environment
 
@@ -353,9 +353,9 @@ function is_environment_ready() {
 	project_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 
 	# All these files/directories must exist
-	if [[ ! -d "$project_dir/.spack-env" ]] || \
-	   [[ ! -f "$project_dir/spack.lock" ]] || \
-	   [[ ! -f "$project_dir/.spack-activate.sh" ]]; then
+	if [[ ! -d "$project_dir/.spack-env" ]] ||
+		[[ ! -f "$project_dir/spack.lock" ]] ||
+		[[ ! -f "$project_dir/.spack-activate.sh" ]]; then
 		return 1
 	fi
 

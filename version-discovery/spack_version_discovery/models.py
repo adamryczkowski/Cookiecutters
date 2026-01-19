@@ -85,10 +85,12 @@ class ToolRequirement(BaseModel):
     use_system: bool = Field(
         False,
         description=(
-            "Prefer system PATH versions over Spack-managed versions. "
-            "Use for 'endpoint' tools (node-js, ruby) that are not dependencies "
-            "of other Spack packages. When True, system PATH versions are preferred "
-            "and can be symlinked to deps/bin instead of installing via Spack."
+            "INTERACTIVE MODE ONLY: Allow system PATH versions to be shown and selected. "
+            "This flag is IGNORED in auto_select (non-interactive mode) because system "
+            "versions are not reproducible - they vary between machines and can change "
+            "unexpectedly. In non-interactive mode, only package-manager versions "
+            "(Spack, Mamba, vcpkg, mise, pyenv) are considered, as they provide "
+            "reproducible, version-locked installations."
         ),
     )
 

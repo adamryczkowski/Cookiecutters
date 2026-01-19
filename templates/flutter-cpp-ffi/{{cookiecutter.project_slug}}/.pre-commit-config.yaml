@@ -1,8 +1,7 @@
+---
 # Pre-commit configuration for {{ cookiecutter.project_name }}
 # See https://pre-commit.com for more information
-
 fail_fast: false
-
 repos:
   # =============================================================================
   # General Hooks
@@ -74,7 +73,6 @@ repos:
     rev: 1.17.0
     hooks:
       - id: yamlfix
-
   - repo: https://github.com/adrienverge/yamllint
     rev: v1.37.1
     hooks:
@@ -133,7 +131,8 @@ repos:
       # Justfile formatting
       - id: format-justfiles
         name: Format justfiles
-        entry: bash -c 'just --justfile "$1" --dump > "$1.formatted" && mv "$1.formatted" "$1"' --
+        entry: bash -c 'just --justfile "$1" --dump > "$1.formatted" && mv "$1.formatted"
+          "$1"' --
         files: justfile$
         language: system
         pass_filenames: true
@@ -161,7 +160,6 @@ repos:
         language: system
         files: \.dart$
         args: [--set-exit-if-changed]
-
       - id: dart-analyze
         name: dart analyze
         entry: mise exec -- dart analyze
@@ -169,7 +167,6 @@ repos:
         files: \.dart$
         args: [--fatal-infos]
         pass_filenames: false
-
       - id: flutter-test
         name: flutter test
         entry: mise exec -- flutter test

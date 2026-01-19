@@ -1,8 +1,5 @@
 [build-system]
-requires = [
-  "scikit-build-core>=0.10",
-  "nanobind>=1.4"
-]
+requires = ["scikit-build-core>=0.10", "nanobind>=1.4"]
 build-backend = "scikit_build_core.build"
 
 # PEP 621 metadata consumed by scikit-build-core when building wheels
@@ -13,7 +10,9 @@ description = "{{ cookiecutter.project_description }}"
 readme = "README.md"
 requires-python = ">={{ cookiecutter._python_version.split('.')[:2] | join('.') }}"
 license = { text = "BSD-3-Clause" }
-authors = [{ name = "{{ cookiecutter.author_name }}", email = "{{ cookiecutter.author_email }}" }]
+authors = [
+  { name = "{{ cookiecutter.author_name }}", email = "{{ cookiecutter.author_email }}" },
+]
 classifiers = [
   "Programming Language :: Python :: 3",
   "Programming Language :: Python :: 3 :: Only",

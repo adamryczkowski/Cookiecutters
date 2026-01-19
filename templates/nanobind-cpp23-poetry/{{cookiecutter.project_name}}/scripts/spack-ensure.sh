@@ -378,26 +378,38 @@ function generate_activation_script() {
 	local project_dir="$1"
 	local activate_script="$project_dir/.spack-activate.sh"
 
-	cat > "$activate_script" << 'EOF'
+	cat >"$activate_script" <<'EOF'
 # Auto-generated Spack activation script
-# Source this file to activate the Spack environment
+# Source this file to set up Spack environment variables
+#
+# NOTE: We intentionally do NOT add Spack Python to PATH because:
+# 1. Adding Spack Python to PATH breaks pipx-installed tools like Poetry
+# 2. Poetry's `poetry env use` is the correct way to configure which Python to use
+# 3. Adding Spack Python to PATH causes Poetry to create new venvs unexpectedly
+#
+# However, we DO add the Spack view's bin directory to PATH for build tools
+# (cmake, ninja, gcc, clang, etc.) and the project's venv bin directory for
+# Python tools (coverage, pytest, playwright, etc.).
 
-_SPACK_ENSURE_DIR="${SPACK_USER_DIR:-$HOME/.local/share/spack}"
+_SPACK_SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 
-# Find and source Spack
-if command -v spack >/dev/null 2>&1; then
-    : # Spack already available
-elif [[ -f "$_SPACK_ENSURE_DIR/share/spack/setup-env.sh" ]]; then
-    # shellcheck disable=SC1091
-    source "$_SPACK_ENSURE_DIR/share/spack/setup-env.sh"
+# Export the Spack view path for use by other scripts
+export SPACK_VIEW_BIN="$_SPACK_SCRIPT_DIR/.spack-env/view/bin"
+
+# Add Spack view bin to PATH for build tools (cmake, ninja, compilers)
+# This is needed for scikit-build-core to find cmake when building nanobind extensions
+if [ -d "$SPACK_VIEW_BIN" ]; then
+	   export PATH="$SPACK_VIEW_BIN:$PATH"
 fi
 
-# Activate the project environment if spack.yaml exists
-if command -v spack >/dev/null 2>&1 && [[ -f "spack.yaml" ]]; then
-    spack env activate . 2>/dev/null || true
+# Add the project's venv bin to PATH (if it exists) so that installed tools
+# like coverage, pytest, playwright, prek etc. can be found directly.
+# This avoids the need for `poetry run` which fails with Poetry 2.x.
+if [ -d "$_SPACK_SCRIPT_DIR/.venv/bin" ]; then
+	   export PATH="$_SPACK_SCRIPT_DIR/.venv/bin:$PATH"
 fi
 
-unset _SPACK_ENSURE_DIR
+unset _SPACK_SCRIPT_DIR
 EOF
 
 	chmod +x "$activate_script"
@@ -411,9 +423,9 @@ function is_environment_ready() {
 	project_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 
 	# All these files/directories must exist
-	if [[ ! -d "$project_dir/.spack-env" ]] || \
-	   [[ ! -f "$project_dir/spack.lock" ]] || \
-	   [[ ! -f "$project_dir/.spack-activate.sh" ]]; then
+	if [[ ! -d "$project_dir/.spack-env" ]] ||
+		[[ ! -f "$project_dir/spack.lock" ]] ||
+		[[ ! -f "$project_dir/.spack-activate.sh" ]]; then
 		return 1
 	fi
 

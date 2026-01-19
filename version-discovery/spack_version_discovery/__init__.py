@@ -1,6 +1,6 @@
 """Spack Version Discovery - A tool for discovering Spack-managed tool versions."""
 
-__version__ = "0.7.2"
+__version__ = "0.7.4"
 
 from spack_version_discovery.models import (
     TemplateMetafile,

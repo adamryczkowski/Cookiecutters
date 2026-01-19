@@ -173,7 +173,7 @@ function generate_activation_script() {
 	local project_dir="$1"
 	local activate_script="$project_dir/.spack-activate.sh"
 
-	cat > "$activate_script" << 'EOF'
+	cat >"$activate_script" <<'EOF'
 # Auto-generated Spack activation script
 # Source this file to activate the Spack environment
 

@@ -122,7 +122,8 @@ function install_spack() {
 	mkdir -p "$$(dirname "$$SPACK_USER_DIR")"
 
 	# Clone with shallow depth for faster download, using stable release branch
-	if ! git clone --depth=2 --branch "$$SPACK_RELEASE_BRANCH" "$$SPACK_REPO_URL" "$$SPACK_USER_DIR"; then
+	local clone_args="--depth=2 --branch $$SPACK_RELEASE_BRANCH"
+	if ! git clone $$clone_args "$$SPACK_REPO_URL" "$$SPACK_USER_DIR"; then
 		log_error "Failed to clone Spack repository"
 		return 1
 	fi
@@ -242,9 +243,9 @@ function is_environment_ready() {
 	project_dir="$$(cd "$$(dirname "$${BASH_SOURCE[0]}")/.." && pwd)"
 
 	# All these files/directories must exist
-	if [[ ! -d "$$project_dir/.spack-env" ]] || \\
-	   [[ ! -f "$$project_dir/spack.lock" ]] || \\
-	   [[ ! -f "$$project_dir/.spack-activate.sh" ]]; then
+	if [[ ! -d "$$project_dir/.spack-env" ]] || \
+		[[ ! -f "$$project_dir/spack.lock" ]] || \
+		[[ ! -f "$$project_dir/.spack-activate.sh" ]]; then
 		return 1
 	fi
 

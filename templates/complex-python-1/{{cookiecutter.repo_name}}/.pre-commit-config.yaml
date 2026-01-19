@@ -123,10 +123,12 @@ repos:
         types: [ini]
 
       # Pyright type checking for library subproject
+      # Uses venv's Python directly to avoid Poetry 2.x version check issues
+      # when Poetry is installed with a different Python than the project uses
       - id: pyright-lib
         name: Pyright ({{cookiecutter.project_lib_name}})
-        entry: bash -c 'cd {{cookiecutter.project_lib_name}} && poetry run pyright
-          .'
+        entry: bash -c 'cd {{cookiecutter.project_lib_name}} && .venv/bin/python -m
+          pyright .'
         language: system
         files: ^{{cookiecutter.project_lib_name}}/
         types: [python]
@@ -135,8 +137,8 @@ repos:
       # Pyright type checking for app subproject
       - id: pyright-app
         name: Pyright ({{cookiecutter.project_app_name}})
-        entry: bash -c 'cd {{cookiecutter.project_app_name}} && poetry run pyright
-          .'
+        entry: bash -c 'cd {{cookiecutter.project_app_name}} && .venv/bin/python -m
+          pyright .'
         language: system
         files: ^{{cookiecutter.project_app_name}}/
         types: [python]

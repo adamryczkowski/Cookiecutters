@@ -227,21 +227,26 @@ class VersionSelector:
         requirement: ToolRequirement,
         tool_name: str,
     ) -> VersionInfo | None:
-        """Auto-select the best version for testing/CI purposes.
+        """Auto-select the best version for non-interactive/CI purposes.
 
-        Algorithm (depends on use_system flag):
+        DESIGN DECISION (2026-01-19):
+        =============================
+        Non-interactive mode NEVER uses system PATH versions because they are not
+        dependable or reproducible. System versions vary between machines and can
+        change unexpectedly (e.g., OS updates, user modifications).
 
-        When use_system=True (endpoint tools like node-js, ruby):
-        1. Prefer system_path versions (can be symlinked to deps/bin)
-        2. Then spack_installed versions
-        3. Then buildcache versions
-        4. Last resort: repository versions (safe, older versions)
+        Package-manager versions (Spack, Mamba, vcpkg, mise, pyenv) are all equally
+        preferred because they provide reproducible, version-locked installations.
 
-        When use_system=False (dependency tools like gcc, python):
-        1. Prefer spack_installed versions (for Spack environment consistency)
-        2. Then system_path versions (may not be usable by Spack)
-        3. Then buildcache versions
-        4. Last resort: repository versions (safe, older versions)
+        Algorithm:
+        1. EXCLUDE system_path versions entirely (not reproducible)
+        2. Prefer already-installed package-manager versions (any source)
+        3. Fall back to remote/buildcache versions
+        4. Last resort: repository versions (prefer older stable versions)
+
+        The `use_system` flag is ONLY for interactive mode where the user explicitly
+        chooses to use a system version. In auto_select, we ignore this flag and
+        always exclude system versions.
 
         Compatibility rules are tool-specific:
         - gcc/llvm/clang: major version match is enough
@@ -249,9 +254,6 @@ class VersionSelector:
         - node/openjdk: major version match
         - cmake/ninja/ruby: major.minor match
         - others: major.minor match (default)
-
-        This algorithm is different from the interactive selection algorithm which
-        shows all versions sorted by preference for user choice.
 
         Args:
             versions: List of discovered versions
@@ -274,44 +276,55 @@ class VersionSelector:
         if not stable_matching:
             stable_matching = matching  # Fall back to all if no stable versions
 
-        # Categorize versions by source
-        spack_installed_versions = [
-            v for v in stable_matching if v.source == VersionSource.SPACK_INSTALLED
-        ]
-        system_path_versions = [v for v in stable_matching if v.source == VersionSource.SYSTEM_PATH]
+        # CRITICAL: Exclude system PATH versions - they are not reproducible
+        # This is intentional and should NOT be changed. System versions vary
+        # between machines and can change unexpectedly.
+        non_system_versions = [v for v in stable_matching if v.source != VersionSource.SYSTEM_PATH]
+
+        # If no non-system versions available, we have a problem
+        # Log a warning but don't fall back to system versions
+        if not non_system_versions:
+            # Return None - caller should handle this case
+            # (e.g., by prompting user to install via package manager)
+            return None
+
+        # Categorize by installed vs remote
+        # All package managers are equally preferred: Spack, Mamba, vcpkg, mise, pyenv
+        installed_sources = {
+            VersionSource.SPACK_INSTALLED,
+            VersionSource.MISE,
+            VersionSource.MAMBA,
+            VersionSource.PYENV,
+            VersionSource.VCPKG,
+        }
+        remote_sources = {
+            VersionSource.SPACK_BUILDCACHE,
+            VersionSource.SPACK_REPOSITORY,
+            VersionSource.MISE_REMOTE,
+            VersionSource.MAMBA_REMOTE,
+            VersionSource.PYENV_REMOTE,
+            VersionSource.VCPKG_REMOTE,
+        }
+
+        installed_versions = [v for v in non_system_versions if v.source in installed_sources]
         buildcache_versions = [
-            v for v in stable_matching if v.source == VersionSource.SPACK_BUILDCACHE
+            v for v in non_system_versions if v.source == VersionSource.SPACK_BUILDCACHE
         ]
-        repository_versions = [
-            v for v in stable_matching if v.source == VersionSource.SPACK_REPOSITORY
-        ]
+        repository_versions = [v for v in non_system_versions if v.source in remote_sources]
 
-        # Selection order depends on use_system flag
-        if requirement.use_system:
-            # Endpoint tools: prefer system PATH versions
-            # These can be symlinked to deps/bin without Spack installation
-            ordered_sources = [
-                system_path_versions,
-                spack_installed_versions,
-                buildcache_versions,
-            ]
-        else:
-            # Dependency tools: prefer Spack-managed versions
-            # System PATH versions may not be usable by Spack environment
-            ordered_sources = [
-                spack_installed_versions,
-                system_path_versions,
-                buildcache_versions,
-            ]
+        # 1. Prefer already-installed package-manager versions
+        if installed_versions:
+            target_version = self._find_target_stable_version(installed_versions, tool_name)
+            if target_version:
+                return target_version
 
-        # Try each source in order
-        for source_versions in ordered_sources:
-            if source_versions:
-                target_version = self._find_target_stable_version(source_versions, tool_name)
-                if target_version:
-                    return target_version
+        # 2. Fall back to buildcache versions (pre-built, fast to install)
+        if buildcache_versions:
+            target_version = self._find_target_stable_version(buildcache_versions, tool_name)
+            if target_version:
+                return target_version
 
-        # Fall back to repository versions
+        # 3. Fall back to repository/remote versions
         # IMPORTANT: Prefer older stable versions to avoid checksum issues
         # The newest versions often don't have checksums yet
         if repository_versions:
@@ -319,10 +332,10 @@ class VersionSelector:
             if safe_repo_version:
                 return safe_repo_version
 
-        # Last resort - return any matching version
+        # Last resort - return any non-system matching version
         # Sort by priority and version, prefer installed
         sorted_versions = sorted(
-            stable_matching,
+            non_system_versions,
             key=lambda v: (v.is_installed, v.priority, self._version_tuple(v.version)),
             reverse=True,
         )

@@ -86,8 +86,12 @@ install-deps: install-poetry ensure-spack
       source ./.spack-activate.sh
     fi
     # Deactivate any foreign venv to avoid confusion with Poetry's .venv
+    # Note: We unset VIRTUAL_ENV instead of calling 'deactivate' because
+    # 'deactivate' is a shell function only available in interactive shells
+    # where the venv was activated via 'source'. In subshells (like just recipes),
+    # the function is not available.
     if [ -n "${VIRTUAL_ENV-}" ]; then
-      deactivate || true
+      unset VIRTUAL_ENV
     fi
     # Tell Poetry which Python to use for the virtualenv
     # Priority: PYTHON_PATH from config > Spack view Python > auto-detect
@@ -105,16 +109,17 @@ install-deps: install-poetry ensure-spack
 install-hooks: install-deps
     #!/usr/bin/env bash
     set -euo pipefail
-    # Source Spack environment if available (needed for Poetry to find the right Python)
+    if [ ! -d .git ]; then
+      echo "Not a git repository; skipping prek hook install" >&2
+      exit 0
+    fi
+    # prek is installed via pipx (see ensure-tools recipe), so it's in ~/.local/bin
+    # We add that to PATH and use prek directly.
+    export PATH="${HOME}/.local/bin:${PATH}"
     if [ -f ".spack-activate.sh" ]; then
-      # shellcheck disable=SC1091
       source ./.spack-activate.sh
     fi
-    if [ -d .git ]; then
-      poetry run prek install --install-hooks
-    else
-      echo "Not a git repository; skipping prek hook install" >&2
-    fi
+    prek install --install-hooks
 
 # Setup development environment: Spack + Poetry deps + prek hooks
 setup: ensure-tools install-deps install-hooks
@@ -352,9 +357,18 @@ coverage-report: coverage-all
 build-bindings:
     #!/usr/bin/env bash
     set -euo pipefail
+    # Source Spack activation to get cmake, ninja, compilers in PATH
     if [ -f ".spack-activate.sh" ]; then source ./.spack-activate.sh; fi
-    poetry run pip install --disable-pip-version-check --no-input "scikit-build-core>=0.10" "nanobind>=1.4"
-    poetry run pip install --no-build-isolation -Ceditable.rebuild=true -e .
+    # Get the Poetry venv path and use pip directly to ensure PATH is inherited
+    # (poetry run spawns a subprocess that may not inherit PATH correctly)
+    venv_path=$(poetry env info --path 2>/dev/null || echo "")
+    if [ -n "$venv_path" ] && [ -x "$venv_path/bin/pip" ]; then
+      "$venv_path/bin/pip" install --disable-pip-version-check --no-input "scikit-build-core>=0.10" "nanobind>=1.4"
+      "$venv_path/bin/pip" install --no-build-isolation -Ceditable.rebuild=true -e .
+    else
+      poetry run pip install --disable-pip-version-check --no-input "scikit-build-core>=0.10" "nanobind>=1.4"
+      poetry run pip install --no-build-isolation -Ceditable.rebuild=true -e .
+    fi
 
 # Run Python tests
 test-py: build-bindings

@@ -52,8 +52,12 @@ install-deps: install-poetry
     # Disable keyring to avoid hangs on systems with misconfigured keyring
     export POETRY_KEYRING_ENABLED=false
     # Deactivate any foreign venv to avoid confusion with Poetry's .venv
+    # Note: We unset VIRTUAL_ENV instead of calling 'deactivate' because
+    # 'deactivate' is a shell function only available in interactive shells
+    # where the venv was activated via 'source'. In subshells (like just recipes),
+    # the function is not available.
     if [ -n "${VIRTUAL_ENV-}" ]; then
-      deactivate || true
+      unset VIRTUAL_ENV
     fi
     poetry install --with dev,test
 

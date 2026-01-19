@@ -142,11 +142,11 @@ function is_sdk_ready() {
 	local ndk="ndk;${ANDROID_NDK_VERSION}"
 	local platform_tools="platform-tools"
 
-	if is_component_installed "$platform" && \
-	   is_component_installed "$build_tools" && \
-	   is_component_installed "$flutter_build_tools" && \
-	   is_component_installed "$ndk" && \
-	   is_component_installed "$platform_tools"; then
+	if is_component_installed "$platform" &&
+		is_component_installed "$build_tools" &&
+		is_component_installed "$flutter_build_tools" &&
+		is_component_installed "$ndk" &&
+		is_component_installed "$platform_tools"; then
 		return 0
 	fi
 	return 1
@@ -158,7 +158,7 @@ function generate_activation_script() {
 	project_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 	local activate_script="$project_dir/.android-sdk-activate.sh"
 
-	cat > "$activate_script" << EOF
+	cat >"$activate_script" <<EOF
 # Auto-generated Android SDK activation script
 # Source this file to set up Android SDK environment variables
 

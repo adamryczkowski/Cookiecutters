@@ -1,3 +1,4 @@
+---
 # Pre-commit hooks configuration
 # See https://pre-commit.com for more information
 # Run `just setup` to install hooks, `just validate` to run all hooks
@@ -5,11 +6,7 @@
 # Mark as orphan so prek doesn't try to install hooks from this template
 # (cookiecutter variables in additional_dependencies would fail pip parsing)
 orphan: true
-
-default_install_hook_types:
-  - pre-commit
-  - commit-msg
-
+default_install_hook_types: [pre-commit, commit-msg]
 repos:
   # =============================================================================
   # General file hygiene
@@ -107,7 +104,6 @@ repos:
       - id: yamlfix
         name: YAML fix
         exclude: ^\.pre-commit-config\.yaml$
-
   - repo: https://github.com/adrienverge/yamllint
     rev: v1.37.1
     hooks:
@@ -130,7 +126,8 @@ repos:
         args: [--severity=warning]
       - id: format-justfile
         name: Format justfile
-        entry: bash -c 'just --justfile "$1" --dump > "$1.formatted" && mv "$1.formatted" "$1"' --
+        entry: bash -c 'just --justfile "$1" --dump > "$1.formatted" && mv "$1.formatted"
+          "$1"' --
         files: ((^|/)justfile$)|(.*\.justfile$)
         language: system
         pass_filenames: true

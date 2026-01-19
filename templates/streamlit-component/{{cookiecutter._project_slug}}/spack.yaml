@@ -1,6 +1,6 @@
+---
 spack:
-  specs:
-    - python@{{ cookiecutter._python_version }}
+  specs: ['python@{{ cookiecutter._python_version }}']
   view: true
   concretizer:
     unify: true

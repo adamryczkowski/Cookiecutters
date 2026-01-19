@@ -17,20 +17,31 @@ from spack_version_discovery.service import VersionDiscoveryService
 from spack_version_discovery.sorter import SortingConfig
 
 
-def format_version_for_output(version_str: str, tool_name: str) -> str:
+def format_version_for_output(version_str: str, tool_name: str, source: str = "") -> str:
     """Format version string based on tool's major version rules.
 
     For tools where only the major version matters (like protoc, gcc, node),
     truncate the version to just the major version. For tools where major.minor
     matters (like python, cmake), keep both components.
 
+    IMPORTANT: For Spack sources (spack_installed, spack_repository, spack_buildcache),
+    always preserve the full version string because Spack requires exact version
+    matches for installation (e.g., cmake@=4.2.0 not cmake@=4.2).
+
     Args:
         version_str: Full version string (e.g., "33.1", "3.12.5")
         tool_name: Tool name for determining format rules
+        source: Version source (e.g., "spack_installed", "system_path")
 
     Returns:
         Formatted version string
     """
+    # For Spack sources, always preserve the full version
+    # Spack requires exact version matches for installation
+    spack_sources = {"spack_installed", "spack_repository", "spack_buildcache"}
+    if source in spack_sources:
+        return version_str
+
     # Get the major version tuple for this tool
     # Parse version into tuple of integers
     parts = re.findall(r"\d+", version_str)
@@ -749,6 +760,178 @@ def auto_select(
     print(f"{path}:{source}:{selected.version}")
 
 
+def _get_spack_safe_versions(tool_name: str) -> set[str]:
+    """Get the set of versions that have checksums in Spack.
+
+    Uses `spack versions --safe <package>` to get versions with checksums.
+    This is critical for security - we should never install unsigned packages.
+
+    Args:
+        tool_name: The tool name (will be mapped to Spack package name)
+
+    Returns:
+        Set of version strings that have Spack checksums
+    """
+    import subprocess
+
+    from spack_version_discovery.sources.spack_installed import find_spack_command
+
+    spack_cmd = find_spack_command()
+    if not spack_cmd:
+        return set()
+
+    # Map tool names to Spack package names
+    name_map = {
+        "protoc": "protobuf",
+        "protobuf": "protobuf",
+        "node": "node-js",
+        "nodejs": "node-js",
+    }
+    package_name = name_map.get(tool_name, tool_name)
+
+    try:
+        result = subprocess.run(
+            [spack_cmd, "versions", "--safe", package_name],
+            capture_output=True,
+            text=True,
+            timeout=30,
+        )
+        if result.returncode != 0:
+            return set()
+
+        versions = set()
+        for line in result.stdout.strip().split("\n"):
+            line = line.strip()
+            if not line or line.startswith("=") or line.startswith("Safe"):
+                continue
+            # Extract version (first word on line)
+            parts = line.split()
+            if parts and parts[0][0].isdigit():
+                versions.add(parts[0])
+        return versions
+    except (subprocess.TimeoutExpired, OSError):
+        return set()
+
+
+def _is_version_in_spack_safe(version: str, safe_versions: set[str], tool_name: str) -> bool:
+    """Check if a version is compatible with any Spack safe version.
+
+    For tools where only major version matters (gcc, llvm, node, openjdk),
+    we check if there's a safe version with the same major version.
+
+    For tools where major.minor matters (python, ruby, cmake),
+    we check if there's a safe version with the same major.minor.
+
+    Args:
+        version: The version to check (may be truncated like "3.4" or "21")
+        safe_versions: Set of Spack safe versions
+        tool_name: Tool name for compatibility rules
+
+    Returns:
+        True if the version is compatible with a Spack safe version
+    """
+    # Parse the version into tuple
+    parts = re.findall(r"\d+", version)
+    if not parts:
+        return False
+    version_tuple = tuple(int(p) for p in parts)
+
+    # Tools where only major version matters
+    major_only_tools = (
+        "gcc",
+        "llvm",
+        "clang",
+        "node",
+        "node-js",
+        "nodejs",
+        "openjdk",
+        "java",
+        "jdk",
+    )
+
+    for safe_ver in safe_versions:
+        safe_parts = re.findall(r"\d+", safe_ver)
+        if not safe_parts:
+            continue
+        safe_tuple = tuple(int(p) for p in safe_parts)
+
+        if tool_name in major_only_tools:
+            # Major version match is enough
+            if version_tuple[0] == safe_tuple[0]:
+                return True
+        else:
+            # Major.minor must match
+            if len(version_tuple) >= 2 and len(safe_tuple) >= 2:
+                if version_tuple[:2] == safe_tuple[:2]:
+                    return True
+            elif version_tuple[0] == safe_tuple[0]:
+                return True
+
+    return False
+
+
+def _find_best_spack_safe_version(
+    version: str, safe_versions: set[str], tool_name: str
+) -> str | None:
+    """Find the best Spack safe version compatible with the requested version.
+
+    Returns the highest patch version that matches the major.minor (or major)
+    of the requested version.
+
+    Args:
+        version: The requested version (may be truncated)
+        safe_versions: Set of Spack safe versions
+        tool_name: Tool name for compatibility rules
+
+    Returns:
+        The best matching safe version, or None if no match
+    """
+    # Parse the version into tuple
+    parts = re.findall(r"\d+", version)
+    if not parts:
+        return None
+    version_tuple = tuple(int(p) for p in parts)
+
+    # Tools where only major version matters
+    major_only_tools = (
+        "gcc",
+        "llvm",
+        "clang",
+        "node",
+        "node-js",
+        "nodejs",
+        "openjdk",
+        "java",
+        "jdk",
+    )
+
+    compatible = []
+    for safe_ver in safe_versions:
+        safe_parts = re.findall(r"\d+", safe_ver)
+        if not safe_parts:
+            continue
+        safe_tuple = tuple(int(p) for p in safe_parts)
+
+        if tool_name in major_only_tools:
+            # Major version match is enough
+            if version_tuple[0] == safe_tuple[0]:
+                compatible.append((safe_tuple, safe_ver))
+        else:
+            # Major.minor must match
+            if len(version_tuple) >= 2 and len(safe_tuple) >= 2:
+                if version_tuple[:2] == safe_tuple[:2]:
+                    compatible.append((safe_tuple, safe_ver))
+            elif version_tuple[0] == safe_tuple[0]:
+                compatible.append((safe_tuple, safe_ver))
+
+    if not compatible:
+        return None
+
+    # Return the highest compatible version
+    compatible.sort(reverse=True)
+    return compatible[0][1]
+
+
 @app.command(name="template-versions")
 def template_versions(
     template_path: Annotated[
@@ -787,6 +970,11 @@ def template_versions(
     prefer system PATH versions (for endpoint tools like node-js, ruby) or
     Spack-managed versions (for dependency tools like gcc, python).
 
+    SECURITY: When a template uses Spack for environment management (as indicated
+    in template-meta.toml), this command validates that selected versions have
+    Spack checksums. This prevents installing unsigned packages which could be
+    a security risk.
+
     Additionally outputs:
     - _*_source: The source of each selected version (system_path, spack_installed, etc.)
     - _use_spack: Boolean indicating whether Spack is needed for any tool
@@ -822,7 +1010,7 @@ def template_versions(
     with open(cookiecutter_json) as f:
         config = json_module.load(f)
 
-    # Read template-meta.toml if it exists (for version constraints)
+    # Read template-meta.toml if it exists (for version constraints and environment info)
     template_meta: dict = {}
     template_meta_path = template_path / "template-meta.toml"
     if template_meta_path.exists():
@@ -831,6 +1019,13 @@ def template_versions(
         stderr_console.print(
             f"[dim]Reading version constraints from {template_meta_path.name}[/dim]"
         )
+
+    # Check if template uses Spack for environment management
+    # This is critical for security - we must validate versions have checksums
+    env_tools = template_meta.get("environment", {}).get("tools", [])
+    template_uses_spack = "spack" in env_tools
+    if template_uses_spack:
+        stderr_console.print("[dim]Template uses Spack - validating versions have checksums[/dim]")
 
     # Extract tool constraints from template-meta.toml [tools.<name>] sections
     tool_constraints: dict[str, str] = {}
@@ -874,6 +1069,20 @@ def template_versions(
             "meta_constraint": meta_constraint,
         }
 
+    # Pre-fetch Spack safe versions for all tools if template uses Spack
+    spack_safe_versions: dict[str, set[str]] = {}
+    if template_uses_spack:
+        for var_name, tool_info in tool_mapping.items():
+            tool_name = tool_info["tool_name"]
+            stderr_console.print(f"[dim]  Fetching Spack checksums for {tool_name}...[/dim]")
+            spack_safe_versions[tool_name] = _get_spack_safe_versions(tool_name)
+            if spack_safe_versions[tool_name]:
+                stderr_console.print(
+                    f"[dim]    Found {len(spack_safe_versions[tool_name])} safe versions[/dim]"
+                )
+            else:
+                stderr_console.print(f"[dim]    No Spack package found for {tool_name}[/dim]")
+
     service = VersionDiscoveryService()
     results = {}
 
@@ -913,7 +1122,54 @@ def template_versions(
                 if selected:
                     # Format version based on tool's major version rules
                     # e.g., protoc 33.1 -> 33, python 3.12.5 -> 3.12
-                    formatted_version = format_version_for_output(selected.version, tool_name)
+                    # For Spack sources, preserve full version for exact match installs
+                    formatted_version = format_version_for_output(
+                        selected.version, tool_name, selected.source.value
+                    )
+
+                    # SECURITY: If template uses Spack, validate the version has a checksum
+                    # and always use the full Spack version for exact match installs
+                    if template_uses_spack and tool_name in spack_safe_versions:
+                        safe_versions = spack_safe_versions[tool_name]
+                        if safe_versions:
+                            # Always find the best Spack safe version to ensure we use
+                            # the full version string (e.g., 21.0.3_9 instead of just 21)
+                            safe_version = _find_best_spack_safe_version(
+                                formatted_version, safe_versions, tool_name
+                            )
+                            if safe_version:
+                                if safe_version != formatted_version:
+                                    stderr_console.print(
+                                        f"  [yellow]![/yellow] {tool_name}: using Spack version "
+                                        f"{safe_version} (compatible with {formatted_version})"
+                                    )
+                                formatted_version = safe_version
+                                # Update source to indicate it will be installed via Spack
+                                results[var_name] = {
+                                    "version": formatted_version,
+                                    "source": "spack_repository",
+                                    "path": None,
+                                    "use_system": use_system,
+                                }
+                                stderr_console.print(
+                                    f"  [green]✓[/green] {tool_name}: {formatted_version} "
+                                    "(spack_repository)"
+                                )
+                                continue
+                            else:
+                                # No safe version found, fall back to default
+                                stderr_console.print(
+                                    f"  [yellow]![/yellow] {tool_name}: {formatted_version} "
+                                    f"lacks Spack checksum, using default {default_version}"
+                                )
+                                results[var_name] = {
+                                    "version": default_version,
+                                    "source": "default",
+                                    "path": None,
+                                    "use_system": use_system,
+                                }
+                                continue
+
                     results[var_name] = {
                         "version": formatted_version,
                         "source": selected.source.value,
@@ -957,8 +1213,11 @@ def template_versions(
 
     # Determine if Spack is needed for any tool
     # Spack is needed if any tool's source is spack_installed, spack_buildcache, or spack_repository
+    # OR if the template explicitly uses Spack for environment management
     spack_sources = {"spack_installed", "spack_buildcache", "spack_repository"}
-    use_spack = any(info["source"] in spack_sources for info in results.values())
+    use_spack = template_uses_spack or any(
+        info["source"] in spack_sources for info in results.values()
+    )
 
     # Log the decision
     if use_spack:

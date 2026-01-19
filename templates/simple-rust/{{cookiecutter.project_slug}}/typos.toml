@@ -11,8 +11,4 @@ extend-ignore-identifiers-re = []
 
 [files]
 # Ignore generated files and build artifacts
-extend-exclude = [
-    "target/",
-    "Cargo.lock",
-    "*.lock",
-]
+extend-exclude = ["target/", "Cargo.lock", "*.lock"]

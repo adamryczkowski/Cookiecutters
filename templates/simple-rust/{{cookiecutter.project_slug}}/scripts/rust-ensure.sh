@@ -38,8 +38,8 @@ check_rust_version() {
 }
 
 check_components() {
-    command -v rustfmt >/dev/null 2>&1 && \
-    command -v cargo-clippy >/dev/null 2>&1
+    command -v rustfmt >/dev/null 2>&1 &&
+        command -v cargo-clippy >/dev/null 2>&1
 }
 
 is_environment_ready() {
@@ -47,15 +47,15 @@ is_environment_ready() {
     project_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 
     # Check for Spack environment
-    if [[ -d "$project_dir/.spack-env" ]] && \
-       [[ -f "$project_dir/spack.lock" ]] && \
-       [[ -f "$project_dir/.spack-activate.sh" ]]; then
+    if [[ -d "$project_dir/.spack-env" ]] &&
+        [[ -f "$project_dir/spack.lock" ]] &&
+        [[ -f "$project_dir/.spack-activate.sh" ]]; then
         return 0
     fi
 
     # Check for mise environment
-    if [[ -d "$project_dir/.mise" ]] && \
-       command -v mise >/dev/null 2>&1; then
+    if [[ -d "$project_dir/.mise" ]] &&
+        command -v mise >/dev/null 2>&1; then
         return 0
     fi
 
@@ -106,7 +106,7 @@ generate_activation_script() {
     project_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
     local activate_script="$project_dir/.spack-activate.sh"
 
-    cat > "$activate_script" << 'EOF'
+    cat >"$activate_script" <<'EOF'
 # Auto-generated Spack activation script
 _SPACK_ENSURE_DIR="${SPACK_USER_DIR:-$HOME/.local/share/spack}"
 

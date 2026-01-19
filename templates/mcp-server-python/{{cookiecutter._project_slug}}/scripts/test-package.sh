@@ -12,8 +12,8 @@ poetry build -f wheel
 
 WHEEL_FILE=$(ls -1t dist/*.whl 2>/dev/null | head -1)
 if [ -z "$WHEEL_FILE" ]; then
-  echo "ERROR: No wheel file found in dist/"
-  exit 1
+	echo "ERROR: No wheel file found in dist/"
+	exit 1
 fi
 echo "Built: $WHEEL_FILE"
 

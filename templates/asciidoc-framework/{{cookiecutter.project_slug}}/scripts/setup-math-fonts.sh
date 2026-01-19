@@ -11,8 +11,8 @@ mkdir -p "$FONT_DIR"
 mkdir -p "$FONTCONFIG_DIR"
 
 # Check if fonts already exist
-if [ -f "$FONT_DIR/cmr10.ttf" ] && [ -f "$FONT_DIR/cmmi10.ttf" ] && \
-   [ -f "$FONT_DIR/cmex10.ttf" ] && [ -f "$FONT_DIR/cmsy10.ttf" ]; then
+if [ -f "$FONT_DIR/cmr10.ttf" ] && [ -f "$FONT_DIR/cmmi10.ttf" ] &&
+  [ -f "$FONT_DIR/cmex10.ttf" ] && [ -f "$FONT_DIR/cmsy10.ttf" ]; then
   echo "Computer Modern fonts already installed in $FONT_DIR"
 else
   echo "Downloading Computer Modern fonts from CTAN..."
@@ -38,7 +38,7 @@ fi
 FONTCONFIG_FILE="$FONTCONFIG_DIR/99-computer-modern.conf"
 if [ ! -f "$FONTCONFIG_FILE" ]; then
   echo "Creating fontconfig configuration..."
-  cat > "$FONTCONFIG_FILE" << EOF
+  cat >"$FONTCONFIG_FILE" <<EOF
 <?xml version="1.0"?>
 <!DOCTYPE fontconfig SYSTEM "fonts.dtd">
 <fontconfig>

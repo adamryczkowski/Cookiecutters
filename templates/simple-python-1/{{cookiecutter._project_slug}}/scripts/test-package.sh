@@ -39,7 +39,8 @@ python -m pip install --upgrade pip setuptools wheel
 python -m pip install "${wheel}"
 
 # Read expected version from pyproject.toml using stdlib tomllib (Python 3.11+)
-expected_version="$(python - <<'PY'
+expected_version="$(
+	python - <<'PY'
 import tomllib
 with open("pyproject.toml","rb") as f:
     data = tomllib.load(f)
