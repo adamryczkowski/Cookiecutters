@@ -401,14 +401,18 @@ echo 'source "$(dirname "${BASH_SOURCE[0]}")/../../scripts/activate-hook.sh"' >>
 2. Document direnv setup for users
 3. Add `.envrc` to `.gitignore` if it contains machine-specific paths
 
-#### Phase 4: Documentation & Testing
+#### Phase 4: Documentation & Testing ✅ COMPLETED
 1. Document activation mechanisms
+   - See [Environment Activation Guide](environment-activation-guide.md)
 2. Create test cases for:
    - Interactive shell activation
    - Non-interactive script execution
    - Pre-commit hook execution
    - SSH session activation
+   - See `tests/lxd/test_environment_activation.py`
 3. Test across different Linux distributions
+   - Covered by existing LXD container tests (Ubuntu 24.04)
+   - Additional distributions can be tested by changing `LXD_IMAGE`
 
 ## Recommended Approach
 
