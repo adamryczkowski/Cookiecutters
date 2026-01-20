@@ -141,6 +141,7 @@ PROJECT_ROOT="$(cd "$SCRIPT_DIR/.." && pwd)"
 
 # Track if we\'ve already been sourced (prevent double-sourcing)
 if [[ "${_PROJECT_ENV_LOADED:-}" == "1" ]]; then
+    # shellcheck disable=SC2317
     return 0 2>/dev/null || exit 0
 fi
 export _PROJECT_ENV_LOADED=1
