@@ -240,6 +240,15 @@ def main() -> None:
         messages = remove_files(root, spack_files)
         logger.log_all(messages)
 
+    # Handle optional direnv feature
+    use_direnv = "{{ cookiecutter._use_direnv }}"
+    if use_direnv.lower() not in ("y", "yes", "true", "1"):
+        # Remove .envrc if direnv is not enabled
+        messages = remove_files(root, [".envrc"])
+        logger.log_all(messages)
+    else:
+        logger.log("direnv: .envrc included for automatic environment activation")
+
     # Handle optional visual tests feature
     include_visual_tests = "{{ cookiecutter.include_visual_tests }}"
     if include_visual_tests.lower() not in ("y", "yes", "true", "1"):

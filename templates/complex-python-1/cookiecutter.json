@@ -4,6 +4,7 @@
   "project_app_name": "project_app",
   "author_name": "Your Name",
   "author_email": "you@example.com",
-  "_python_version": "3.12"
+  "_python_version": "3.12",
+  "_use_direnv": "n"
 }
 

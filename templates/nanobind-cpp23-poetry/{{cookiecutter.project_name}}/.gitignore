@@ -10,7 +10,7 @@ __pycache__/
 venv/
 .env/
 .env.*
-.envrc
+# Note: .envrc is intentionally NOT ignored - it's part of the direnv integration
 
 # Packaging / distribution
 build/

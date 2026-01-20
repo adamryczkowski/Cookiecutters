@@ -1,0 +1,59 @@
+feat(templates): implement Phase 3 of package manager activation plan
+
+Add optional direnv support for automatic environment activation when
+entering project directories. This is Phase 3 of the 4-phase package
+manager activation plan.
+
+## Changes
+
+### New Module: direnv.py
+- Add `generate_envrc_content()` for generating .envrc file content that
+  sources ensure-environment.sh with direnv stdlib functions
+- Add `generate_envrc_file()` for creating .envrc in project directory
+- Add `remove_envrc_file()` for removing .envrc if it exists
+
+### Updated Templates (5 Python templates)
+- simple-python-1: Add .envrc template, _use_direnv option, post-hook handling
+- mcp-server-python: Add .envrc template, _use_direnv option, post-hook handling
+- streamlit-component: Add .envrc template, _use_direnv option, post-hook handling
+- nanobind-cpp23-poetry: Add .envrc template, _use_direnv option, post-hook handling
+- complex-python-1: Add .envrc template, _use_direnv option, post-hook handling
+
+### Template Changes
+- Add `_use_direnv` option to cookiecutter.json (default: "n")
+- Update post_gen_project.py hooks to remove .envrc when direnv is disabled
+- Add .envrc template files that source ensure-environment.sh
+- Add direnv documentation section to simple-python-1 README.md
+- Fix nanobind-cpp23-poetry .gitignore to not ignore .envrc
+
+### Tests
+- Add 9 new tests for direnv module covering content generation,
+  file creation/removal, and error handling
+
+### Version
+- Bump Cookiecutters version from 0.1.0 to 0.2.0
+
+## .envrc Template Content
+
+The generated .envrc files use direnv stdlib functions:
+- `source_up_if_exists` to inherit parent .envrc configurations
+- `source_env` to source the ensure-environment.sh script
+
+## Usage
+
+When creating a new project from a template:
+1. Answer "y" to the `_use_direnv` prompt (or set in config)
+2. After project creation, run `direnv allow` to trust the .envrc
+3. Environment will auto-activate when entering the project directory
+
+## Rationale
+
+Phase 3 provides optional direnv integration for developers who prefer
+automatic environment activation. This is opt-in (default: disabled)
+because:
+- direnv requires user installation and shell hook configuration
+- Not all CI environments have direnv available
+- Some users prefer explicit environment activation
+
+The implementation uses ensure-environment.sh as the activation source,
+maintaining consistency with the Phase 2 justfile integration.

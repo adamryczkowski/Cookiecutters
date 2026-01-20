@@ -151,6 +151,25 @@ class PostGenLogger:
 
 
 # =============================================================================
+# Feature management (from cookiecutter_hooks.features)
+# =============================================================================
+
+
+def remove_files(root: Path, files: list[str]) -> list[str]:
+    """Remove specified files from the project."""
+    messages: list[str] = []
+    for file_path in files:
+        full_path = root / file_path
+        if full_path.exists():
+            try:
+                full_path.unlink()
+                messages.append(f"Removed: {file_path}")
+            except Exception as e:  # noqa: BLE001
+                messages.append(f"Failed to remove {file_path}: {e}")
+    return messages
+
+
+# =============================================================================
 # Main hook logic
 # =============================================================================
 
@@ -162,6 +181,15 @@ def main() -> None:
     # Ensure trailing newlines in generated files
     messages = ensure_trailing_newlines(root)
     logger.log_all(messages)
+
+    # Handle optional direnv feature
+    use_direnv = "{{ cookiecutter._use_direnv }}"
+    if use_direnv.lower() not in ("y", "yes", "true", "1"):
+        # Remove .envrc if direnv is not enabled
+        messages = remove_files(root, [".envrc"])
+        logger.log_all(messages)
+    else:
+        logger.log("direnv: .envrc included for automatic environment activation")
 
     # Initialize git repository (skipped in monorepo context)
     success, message = git_init(root)

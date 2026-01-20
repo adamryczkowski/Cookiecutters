@@ -64,7 +64,41 @@ To manually activate the Spack environment:
 ```bash
 source .spack-activate.sh
 ```
+{% if cookiecutter._use_direnv == 'y' %}
 
+## Automatic Environment Activation (direnv)
+
+This project includes a `.envrc` file for [direnv](https://direnv.net/) integration. When configured, direnv automatically activates the development environment when you enter the project directory.
+
+### Setup
+
+1. **Install direnv** (if not already installed):
+   ```bash
+   # Ubuntu/Debian
+   sudo apt install direnv
+
+   # macOS
+   brew install direnv
+   ```
+
+2. **Hook direnv into your shell** (add to `~/.bashrc` or `~/.zshrc`):
+   ```bash
+   # For bash
+   eval "$(direnv hook bash)"
+
+   # For zsh
+   eval "$(direnv hook zsh)"
+   ```
+
+3. **Restart your shell** or source your config file.
+
+4. **Allow the .envrc file** (one-time per project):
+   ```bash
+   direnv allow
+   ```
+
+After setup, the environment will be automatically activated when you enter this directory and deactivated when you leave.
+{% endif %}
 ## Upgrading Dependencies
 
 The project provides recipes to upgrade various dependency categories. You can upgrade all dependencies at once or selectively upgrade specific categories.

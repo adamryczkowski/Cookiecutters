@@ -8,5 +8,6 @@
   "_gcc_version": "15",
   "_llvm_version": "21",
   "_cmake_version": "3.28",
-  "_ninja_version": "1.12"
+  "_ninja_version": "1.12",
+  "_use_direnv": "n"
 }

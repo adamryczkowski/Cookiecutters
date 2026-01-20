@@ -10,5 +10,6 @@
   "mcp_server_port": "8765",
   "_python_version": "3.12",
   "_fastmcp_version": "2.3.0",
-  "_use_mamba": "n"
+  "_use_mamba": "n",
+  "_use_direnv": "n"
 }
