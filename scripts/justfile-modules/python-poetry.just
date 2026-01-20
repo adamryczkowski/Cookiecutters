@@ -1,5 +1,6 @@
 # Python/Poetry project recipes
 # This module provides recipes for Poetry-based Python projects
+# Uses unified environment activation via ensure-environment.sh
 
 # Install Poetry if missing (prefers pipx, falls back to user pip in Docker)
 install-poetry: install-pipx
@@ -24,28 +25,26 @@ install-deps-poetry: install-poetry
     set -euo pipefail
     # Disable keyring to avoid hangs on systems with misconfigured keyring
     export POETRY_KEYRING_ENABLED=false
-    # Load project configuration if present (contains PYTHON_PATH and USE_SPACK)
+
+    # Source unified environment activation (handles Spack, mamba, mise, etc.)
+    if [ -f "./scripts/ensure-environment.sh" ]; then
+      # shellcheck disable=SC1091
+      source ./scripts/ensure-environment.sh
+    fi
+
+    # Load project configuration if present (contains PYTHON_PATH overrides)
     PYTHON_PATH=""
-    USE_SPACK=""
     if [ -f ".project-config" ]; then
       # shellcheck disable=SC1091
       source ./.project-config
     fi
-    # If USE_SPACK is set or Spack is available, and spack.yaml exists, ensure env and activate it
-    if [ -f "spack.yaml" ]; then
-      if [ "$USE_SPACK" = "true" ] || command -v spack >/dev/null 2>&1; then
-        bash ./scripts/spack-ensure.sh
-        if [ -f ".spack-activate.sh" ]; then
-          # shellcheck disable=SC1091
-          source ./.spack-activate.sh
-        fi
-      fi
-    fi
+
     # Deactivate any foreign venv to avoid confusion with Poetry's .venv
     if [ -n "${VIRTUAL_ENV-}" ]; then
       PATH=$(echo "$PATH" | tr ':' '\n' | grep -v "^${VIRTUAL_ENV}/bin$" | tr '\n' ':' | sed 's/:$//')
       unset VIRTUAL_ENV
     fi
+
     # Tell Poetry which Python to use for the virtualenv
     # Priority: PYTHON_PATH from config > Spack view Python > auto-detect
     if [ -n "$PYTHON_PATH" ] && [ -x "$PYTHON_PATH" ]; then
@@ -62,10 +61,10 @@ install-deps-poetry: install-poetry
 install-hooks-poetry: install-deps-poetry
     #!/usr/bin/env bash
     set -euo pipefail
-    # Source Spack environment if available
-    if [ -f ".spack-activate.sh" ]; then
+    # Source unified environment activation
+    if [ -f "./scripts/ensure-environment.sh" ]; then
       # shellcheck disable=SC1091
-      source ./.spack-activate.sh
+      source ./scripts/ensure-environment.sh
     fi
     poetry run prek install --install-hooks
 
@@ -73,6 +72,11 @@ install-hooks-poetry: install-deps-poetry
 test-poetry:
     #!/usr/bin/env bash
     set -euo pipefail
+    # Source unified environment activation
+    if [ -f "./scripts/ensure-environment.sh" ]; then
+      # shellcheck disable=SC1091
+      source ./scripts/ensure-environment.sh
+    fi
     poetry run coverage run -m pytest -q
     poetry run coverage report -m
 
@@ -80,12 +84,23 @@ test-poetry:
 typecheck-poetry:
     #!/usr/bin/env bash
     set -euo pipefail
+    # Source unified environment activation
+    if [ -f "./scripts/ensure-environment.sh" ]; then
+      # shellcheck disable=SC1091
+      source ./scripts/ensure-environment.sh
+    fi
     poetry run pyright
 
 # Run formatting hooks for Python projects
 format-poetry: install-deps-poetry
     #!/usr/bin/env bash
     set -euo pipefail
+
+    # Source unified environment activation
+    if [ -f "./scripts/ensure-environment.sh" ]; then
+      # shellcheck disable=SC1091
+      source ./scripts/ensure-environment.sh
+    fi
 
     run_fmt() {
       local hook_id="$1"
@@ -117,6 +132,11 @@ format-poetry: install-deps-poetry
 validate-poetry: format-poetry
     #!/usr/bin/env bash
     set -euo pipefail
+    # Source unified environment activation
+    if [ -f "./scripts/ensure-environment.sh" ]; then
+      # shellcheck disable=SC1091
+      source ./scripts/ensure-environment.sh
+    fi
     echo "==> Running all prek hooks"
     poetry run prek run --all-files
 

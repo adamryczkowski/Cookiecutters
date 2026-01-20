@@ -9,6 +9,19 @@ from cookiecutter_hooks.env_managers import (
 )
 from cookiecutter_hooks.features import FeatureManager
 from cookiecutter_hooks.git import ensure_executable_scripts, git_init
+from cookiecutter_hooks.justfile_integration import (
+    ActivationStrategy,
+    JustfileConfig,
+    generate_format_recipe,
+    generate_install_deps_recipe,
+    generate_install_hooks_recipe,
+    generate_private_ensure_env_recipe,
+    generate_recipe_with_env,
+    generate_source_env_fragment,
+    generate_test_recipe,
+    generate_validate_recipe,
+    generate_wrapper_command,
+)
 from cookiecutter_hooks.justfile_modules import (
     JustfileModuleManager,
     get_modules_for_template,
@@ -37,4 +50,16 @@ __all__ = [
     "PrecommitConfigManager",
     "get_fragments_for_template",
     "merge_fragments",
+    # Justfile integration (Phase 2)
+    "ActivationStrategy",
+    "JustfileConfig",
+    "generate_source_env_fragment",
+    "generate_wrapper_command",
+    "generate_private_ensure_env_recipe",
+    "generate_recipe_with_env",
+    "generate_install_deps_recipe",
+    "generate_install_hooks_recipe",
+    "generate_format_recipe",
+    "generate_validate_recipe",
+    "generate_test_recipe",
 ]

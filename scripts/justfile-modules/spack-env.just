@@ -1,35 +1,46 @@
 # Spack environment management recipes
 # This module provides recipes for managing Spack environments
+# Uses unified environment activation via ensure-environment.sh
 
 # Provision Spack environment with required packages
+# Note: This is now handled by ensure-environment.sh, but kept for backward compatibility
 [private]
 ensure-spack:
     #!/usr/bin/env bash
     set -euo pipefail
-    if [ -f "scripts/spack-ensure.sh" ]; then
+    # Source unified environment activation (handles Spack setup)
+    if [ -f "./scripts/ensure-environment.sh" ]; then
+      # shellcheck disable=SC1091
+      source ./scripts/ensure-environment.sh
+    elif [ -f "scripts/spack-ensure.sh" ]; then
+      # Fallback to legacy spack-ensure.sh
       echo "Provisioning Spack environment..."
       bash scripts/spack-ensure.sh
-      # Source the activation script if it was generated
       if [ -f ".spack-activate.sh" ]; then
         # shellcheck disable=SC1091
         source .spack-activate.sh
       fi
     else
-      echo "Warning: spack-ensure.sh not found, skipping Spack provisioning" >&2
+      echo "Warning: No environment activation script found" >&2
     fi
 
 # Source Spack activation script if available
+# Note: Prefer using ensure-environment.sh which handles all package managers
 [private]
 source-spack:
     #!/usr/bin/env bash
     set -euo pipefail
-    if [ -f ".spack-activate.sh" ]; then
+    # Source unified environment activation
+    if [ -f "./scripts/ensure-environment.sh" ]; then
+      # shellcheck disable=SC1091
+      source ./scripts/ensure-environment.sh
+    elif [ -f ".spack-activate.sh" ]; then
+      # Fallback to legacy activation
       # shellcheck disable=SC1091
       source .spack-activate.sh
     fi
 
 # Upgrade Spack environment dependencies
-
 # Re-concretizes and reinstalls the Spack environment to pick up updates within version constraints
 upgrade-spack-dependencies:
     #!/usr/bin/env bash
@@ -37,6 +48,12 @@ upgrade-spack-dependencies:
     if [ ! -f "spack.yaml" ]; then
       echo "No spack.yaml found; skipping Spack upgrade" >&2
       exit 0
+    fi
+
+    # Source unified environment activation
+    if [ -f "./scripts/ensure-environment.sh" ]; then
+      # shellcheck disable=SC1091
+      source ./scripts/ensure-environment.sh
     fi
 
     # Ensure Spack is available

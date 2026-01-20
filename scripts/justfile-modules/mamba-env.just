@@ -1,35 +1,46 @@
 # mamba/micromamba environment management recipes
 # This module provides recipes for managing mamba environments
+# Uses unified environment activation via ensure-environment.sh
 
 # Ensure mamba/micromamba is installed and the project environment is ready
+# Note: This is now handled by ensure-environment.sh, but kept for backward compatibility
 [private]
 ensure-mamba:
     #!/usr/bin/env bash
     set -euo pipefail
-    if [ -f "scripts/mamba-ensure.sh" ]; then
+    # Source unified environment activation (handles mamba setup)
+    if [ -f "./scripts/ensure-environment.sh" ]; then
+      # shellcheck disable=SC1091
+      source ./scripts/ensure-environment.sh
+    elif [ -f "scripts/mamba-ensure.sh" ]; then
+      # Fallback to legacy mamba-ensure.sh
       echo "Provisioning mamba environment..."
       bash scripts/mamba-ensure.sh
-      # Source the activation script if it was generated
       if [ -f ".mamba-activate.sh" ]; then
         # shellcheck disable=SC1091
         source .mamba-activate.sh
       fi
     else
-      echo "Warning: mamba-ensure.sh not found, skipping mamba provisioning" >&2
+      echo "Warning: No environment activation script found" >&2
     fi
 
 # Source mamba activation script if available
+# Note: Prefer using ensure-environment.sh which handles all package managers
 [private]
 source-mamba:
     #!/usr/bin/env bash
     set -euo pipefail
-    if [ -f ".mamba-activate.sh" ]; then
+    # Source unified environment activation
+    if [ -f "./scripts/ensure-environment.sh" ]; then
+      # shellcheck disable=SC1091
+      source ./scripts/ensure-environment.sh
+    elif [ -f ".mamba-activate.sh" ]; then
+      # Fallback to legacy activation
       # shellcheck disable=SC1091
       source .mamba-activate.sh
     fi
 
 # Upgrade mamba environment dependencies
-
 # Re-creates or updates the mamba environment from environment.yml
 upgrade-mamba-dependencies:
     #!/usr/bin/env bash
@@ -38,6 +49,12 @@ upgrade-mamba-dependencies:
     if [ ! -f "environment.yml" ] && [ ! -f "environment.yaml" ]; then
       echo "No environment.yml found; skipping mamba upgrade" >&2
       exit 0
+    fi
+
+    # Source unified environment activation
+    if [ -f "./scripts/ensure-environment.sh" ]; then
+      # shellcheck disable=SC1091
+      source ./scripts/ensure-environment.sh
     fi
 
     # Find mamba or micromamba
