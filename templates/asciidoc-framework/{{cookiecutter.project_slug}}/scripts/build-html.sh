@@ -1,13 +1,25 @@
 #!/usr/bin/env bash
 # Build HTML documentation for {{ cookiecutter.project_title }}
+# - Scans DOCS_DIR (default: docs) for all .adoc files (non-recursive)
+# - Outputs to BUILD_DIR (default: docs/build) with .html extension
 # - Uses offline diagrams via asciidoctor-diagram
-# - Outputs to build/html
+{% raw %}
 set -euo pipefail
 # Avoid unbound PROMPT_COMMAND under -u in some environments
 PROMPT_COMMAND="${PROMPT_COMMAND-}"
 
+# ============================================================================
+# Configurable paths (edit these in-code to customize)
+# ============================================================================
+DOCS_DIR="${DOCS_DIR:-docs}"
+BUILD_DIR="${BUILD_DIR:-docs/build}"
+
+# ============================================================================
+# Environment setup
+# ============================================================================
+
 # Ensure output and cache directories exist
-mkdir -p build/html build/html/images .asciidoctor/diagram-cache
+mkdir -p "$BUILD_DIR" "$BUILD_DIR/images" .asciidoctor/diagram-cache
 
 # Load machine-specific configuration if present (external tool paths)
 RUBY_EXTERNAL_PREFIX=""
@@ -98,45 +110,73 @@ echo "Using bundle: $BUNDLE_CMD"
 PLANTUML="$(command -v plantuml || true)"
 DOTBIN="$(command -v dot || true)"
 
-# Build the command arguments array
-# Note: We build the full command to avoid issues with empty arrays in bash
-CMD_ARGS=(
-  -r asciidoctor-diagram
-{% if cookiecutter.enable_math == 'y' %}
-  -r asciidoctor-mathematical
-{% endif %}
-  -B docs
-  -D build/html
-  -a icons=font
-  -a source-highlighter=rouge
-  -a toc=left
-  -a sectnums
-  -a experimental
-  -a imagesoutdir=build/html/images
-  -a "diagram-cachedir=.asciidoctor/diagram-cache"
-  -a diagram-on-error=warn
-{% if cookiecutter.enable_math == 'y' %}
-  -a stem
-  -a mathematical-format=svg
-{% endif %}
-)
+# ============================================================================
+# Find all .adoc files in DOCS_DIR (non-recursive)
+# ============================================================================
+mapfile -t ADOC_FILES < <(find "$DOCS_DIR" -maxdepth 1 -name '*.adoc' -type f | sort)
 
-# Add optional diagram backend paths
-if [ -n "${PLANTUML:-}" ]; then
-  CMD_ARGS+=(-a "plantuml-executable=${PLANTUML}")
-  CMD_ARGS+=(-a "plantuml-exec-mode=executable")
-fi
-if [ -n "${DOTBIN:-}" ]; then
-  CMD_ARGS+=(-a "graphvizdot=${DOTBIN}")
+if [ ${#ADOC_FILES[@]} -eq 0 ]; then
+  echo "No .adoc files found in $DOCS_DIR" >&2
+  exit 1
 fi
 
-# Add the input file
-CMD_ARGS+=(docs/index.adoc)
+echo "Found ${#ADOC_FILES[@]} .adoc file(s) in $DOCS_DIR"
 
-# Debug: Show the command being run
-echo "Running: $BUNDLE_CMD exec asciidoctor ${CMD_ARGS[*]}"
+# ============================================================================
+# Build each .adoc file
+# ============================================================================
+for adoc_file in "${ADOC_FILES[@]}"; do
+  # Get the base name without extension
+  base_name="$(basename "$adoc_file" .adoc)"
+  output_file="$BUILD_DIR/${base_name}.html"
 
-# Build HTML from docs/index.adoc with base dir set to docs
-"$BUNDLE_CMD" exec asciidoctor "${CMD_ARGS[@]}"
+  echo "Building: $adoc_file -> $output_file"
 
-echo "HTML built at build/html/index.html"
+  # Build the command arguments array
+  CMD_ARGS=(
+    -r asciidoctor-diagram
+{% endraw %}
+{% if cookiecutter.enable_math == 'y' %}
+    -r asciidoctor-mathematical
+{% endif %}
+{% raw %}
+    -B "$DOCS_DIR"
+    -D "$BUILD_DIR"
+    -o "${base_name}.html"
+    -a icons=font
+    -a source-highlighter=rouge
+    -a toc=left
+    -a sectnums
+    -a experimental
+    -a imagesoutdir="$BUILD_DIR/images"
+    -a "diagram-cachedir=.asciidoctor/diagram-cache"
+    -a diagram-on-error=warn
+{% endraw %}
+{% if cookiecutter.enable_math == 'y' %}
+    -a stem
+    -a mathematical-format=svg
+{% endif %}
+{% raw %}
+  )
+
+  # Add optional diagram backend paths
+  if [ -n "${PLANTUML:-}" ]; then
+    CMD_ARGS+=(-a "plantuml-executable=${PLANTUML}")
+    CMD_ARGS+=(-a "plantuml-exec-mode=executable")
+  fi
+  if [ -n "${DOTBIN:-}" ]; then
+    CMD_ARGS+=(-a "graphvizdot=${DOTBIN}")
+  fi
+
+  # Add the input file (full path, -B only affects include resolution)
+  CMD_ARGS+=("$adoc_file")
+
+  # Build HTML
+  "$BUNDLE_CMD" exec asciidoctor "${CMD_ARGS[@]}"
+
+  echo "  -> Built: $output_file"
+done
+
+echo ""
+echo "HTML build complete. Output in $BUILD_DIR/"
+{% endraw %}

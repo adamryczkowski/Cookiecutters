@@ -5,6 +5,14 @@
 set shell := ["bash", "-eu", "-o", "pipefail", "-c"]
 set dotenv-load := true
 
+# ============================================================================
+# Configurable paths (edit these in-code to customize)
+# ============================================================================
+# Directory containing .adoc source files (scanned non-recursively)
+docs_dir := "docs"
+# Directory where HTML and PDF outputs are written
+build_dir := "docs/build"
+
 # Default: list available recipes
 default: help
 
@@ -369,19 +377,26 @@ upgrade-spack-dependencies:
 # Runs all upgrade-*-dependencies recipes to update all dependency categories
 upgrade-dependencies: upgrade-spack-dependencies upgrade-prek-dependencies
 
-# Build HTML documentation (outputs to build/html)
+# Build HTML documentation for all .adoc files in docs_dir
+# Outputs to build_dir with .html extension
 build-html:
     #!/usr/bin/env bash
     set -euo pipefail
+    export DOCS_DIR="{{docs_dir}}"
+    export BUILD_DIR="{{build_dir}}"
     bash ./scripts/build-html.sh
 
-# Build PDF documentation (outputs to build/pdf)
+# Build PDF documentation for all .adoc files in docs_dir
+# Outputs to build_dir with .pdf extension
+# Cleans up temporary stem SVG files after build
 build-pdf:
     #!/usr/bin/env bash
     set -euo pipefail
+    export DOCS_DIR="{{docs_dir}}"
+    export BUILD_DIR="{{build_dir}}"
     bash ./scripts/build-pdf.sh
 
-# Build both HTML and PDF (PDF is mandatory/default)
+# Build both HTML and PDF for all .adoc files
 build: build-pdf build-html
 
 # Test: verify the documentation builds successfully
@@ -391,9 +406,12 @@ test: build
     echo "Documentation build test passed."
 
 # Serve HTML output locally (offline)
+# If multiple .adoc files exist, prompts user to select which one to serve
 serve:
     #!/usr/bin/env bash
     set -euo pipefail
+    export DOCS_DIR="{{docs_dir}}"
+    export BUILD_DIR="{{build_dir}}"
     bash ./scripts/serve.sh
 
 # Watch sources and rebuild on changes (requires 'entr')
@@ -418,7 +436,7 @@ check:
 clean:
     #!/usr/bin/env bash
     set -euo pipefail
-    rm -rf build .asciidoctor .cache 2>/dev/null || true
+    rm -rf "{{build_dir}}" .asciidoctor .cache 2>/dev/null || true
 
 # Setup math fonts (Computer Modern fonts for asciidoctor-mathematical)
 [private]
