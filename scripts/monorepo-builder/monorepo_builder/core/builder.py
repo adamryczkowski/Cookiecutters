@@ -354,6 +354,9 @@ class MonorepoBuilder:
         self._update_progress(progress, task, "Adapting subprojects...")
         self._report_progress(BuildState.ADAPTING_SUBPROJECTS, message="Adapting subprojects...")
 
+        # Build dependency paths mapping for all subprojects
+        dependency_paths = {sp.name: sp.path for sp in config.subprojects}
+
         for subproject_name in build_order:
             subproject = config.get_subproject(subproject_name)
             if subproject is None:
@@ -361,7 +364,9 @@ class MonorepoBuilder:
 
             gen_result = result.subproject_results.get(subproject_name)
             if gen_result and gen_result.output_path:
-                self._adapt_subproject(subproject, gen_result.output_path, config.path)
+                self._adapt_subproject(
+                    subproject, gen_result.output_path, config.path, dependency_paths
+                )
 
         # Step 6: Generate root-level files
         self._update_progress(progress, task, "Generating root files...")
@@ -691,6 +696,7 @@ class MonorepoBuilder:
         subproject: SubprojectConfig,
         subproject_path: Path,
         monorepo_path: Path,
+        dependency_paths: dict[str, Path] | None = None,
     ) -> None:
         """Adapt a generated subproject for monorepo context.
 
@@ -698,6 +704,8 @@ class MonorepoBuilder:
             subproject: Subproject configuration.
             subproject_path: Path to the generated subproject.
             monorepo_path: Path to the monorepo root.
+            dependency_paths: Mapping of dependency names to their paths
+                relative to monorepo root.
         """
         logger.info("Adapting subproject '%s' for monorepo context", subproject.name)
 
@@ -705,6 +713,7 @@ class MonorepoBuilder:
             subproject_path=subproject_path,
             config=subproject,
             monorepo_path=monorepo_path,
+            dependency_paths=dependency_paths,
         )
 
     def _cleanup_on_failure(self, path: Path, result: BuildResult) -> None:

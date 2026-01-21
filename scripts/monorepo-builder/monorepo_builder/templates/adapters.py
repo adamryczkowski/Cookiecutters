@@ -45,6 +45,7 @@ class TemplateAdapter(ABC):
         subproject_path: Path,
         config: SubprojectConfig,
         monorepo_path: Path,
+        dependency_paths: dict[str, Path] | None = None,
     ) -> None:
         """Adapt a generated subproject for monorepo context.
 
@@ -52,6 +53,8 @@ class TemplateAdapter(ABC):
             subproject_path: Path to the generated subproject directory.
             config: Configuration for the subproject.
             monorepo_path: Path to the monorepo root.
+            dependency_paths: Mapping of dependency names to their paths
+                relative to monorepo root.
         """
 
     def adapt_pre_commit_config(self, subproject_path: Path) -> None:
@@ -121,6 +124,7 @@ class PythonTemplateAdapter(TemplateAdapter):
         subproject_path: Path,
         config: SubprojectConfig,
         monorepo_path: Path,
+        dependency_paths: dict[str, Path] | None = None,
     ) -> None:
         """Adapt a Python subproject for monorepo context.
 
@@ -128,6 +132,8 @@ class PythonTemplateAdapter(TemplateAdapter):
             subproject_path: Path to the generated subproject directory.
             config: Configuration for the subproject.
             monorepo_path: Path to the monorepo root.
+            dependency_paths: Mapping of dependency names to their paths
+                relative to monorepo root.
         """
         logger.info("Adapting Python subproject at %s", subproject_path)
 
@@ -138,7 +144,7 @@ class PythonTemplateAdapter(TemplateAdapter):
         self.adapt_justfile(subproject_path)
 
         # Add path dependencies for subproject dependencies
-        self._add_path_dependencies(subproject_path, config, monorepo_path)
+        self._add_path_dependencies(subproject_path, config, monorepo_path, dependency_paths)
 
         # Create .project-config file with Python path and Spack settings
         self._create_project_config(subproject_path, config)
@@ -188,6 +194,7 @@ class PythonTemplateAdapter(TemplateAdapter):
         subproject_path: Path,
         config: SubprojectConfig,
         monorepo_path: Path,
+        dependency_paths: dict[str, Path] | None = None,
     ) -> None:
         """Add path-based dependencies to pyproject.toml.
 
@@ -195,6 +202,8 @@ class PythonTemplateAdapter(TemplateAdapter):
             subproject_path: Path to the subproject directory.
             config: Configuration for the subproject.
             monorepo_path: Path to the monorepo root.
+            dependency_paths: Mapping of dependency names to their paths
+                relative to monorepo root.
         """
         if not config.dependencies:
             return
@@ -204,17 +213,23 @@ class PythonTemplateAdapter(TemplateAdapter):
             logger.warning("No pyproject.toml found at %s", pyproject_path)
             return
 
+        dependency_paths = dependency_paths or {}
+
         for dep_name in config.dependencies:
-            # Calculate relative path from this subproject to the dependency
-            dep_path = monorepo_path / dep_name
-            if dep_path.exists():
-                # Calculate relative path
+            # Look up the dependency path from the mapping, or fall back to dep_name
+            dep_rel_path = dependency_paths.get(dep_name, Path(dep_name))
+            dep_abs_path = monorepo_path / dep_rel_path
+
+            if dep_abs_path.exists():
+                # Calculate relative path from this subproject to the dependency
                 try:
-                    rel_path = Path("..") / dep_name
+                    # Use os.path.relpath for proper relative path calculation
+                    rel_path = Path("..") / dep_rel_path
                     logger.info(
-                        "Adding path dependency %s -> %s",
+                        "Adding path dependency %s -> %s (path: %s)",
                         config.name,
                         dep_name,
+                        rel_path,
                     )
                     # Convert dep_name to package name (replace hyphens with underscores)
                     package_name = dep_name.replace("-", "_")
@@ -229,6 +244,12 @@ class PythonTemplateAdapter(TemplateAdapter):
                         dep_name,
                         e,
                     )
+            else:
+                logger.warning(
+                    "Dependency '%s' not found at expected path %s",
+                    dep_name,
+                    dep_abs_path,
+                )
 
 
 class CppTemplateAdapter(TemplateAdapter):
@@ -243,6 +264,7 @@ class CppTemplateAdapter(TemplateAdapter):
         subproject_path: Path,
         config: SubprojectConfig,
         monorepo_path: Path,
+        dependency_paths: dict[str, Path] | None = None,
     ) -> None:
         """Adapt a C++ subproject for monorepo context.
 
@@ -250,6 +272,8 @@ class CppTemplateAdapter(TemplateAdapter):
             subproject_path: Path to the generated subproject directory.
             config: Configuration for the subproject.
             monorepo_path: Path to the monorepo root.
+            dependency_paths: Mapping of dependency names to their paths
+                relative to monorepo root (unused for C++ templates).
         """
         logger.info("Adapting C++ subproject at %s", subproject_path)
 
@@ -272,6 +296,7 @@ class MixedTemplateAdapter(TemplateAdapter):
         subproject_path: Path,
         config: SubprojectConfig,
         monorepo_path: Path,
+        dependency_paths: dict[str, Path] | None = None,
     ) -> None:
         """Adapt a mixed Python/C++ subproject for monorepo context.
 
@@ -279,6 +304,8 @@ class MixedTemplateAdapter(TemplateAdapter):
             subproject_path: Path to the generated subproject directory.
             config: Configuration for the subproject.
             monorepo_path: Path to the monorepo root.
+            dependency_paths: Mapping of dependency names to their paths
+                relative to monorepo root (unused for mixed templates).
         """
         logger.info("Adapting mixed Python/C++ subproject at %s", subproject_path)
 
@@ -301,6 +328,7 @@ class ShellTemplateAdapter(TemplateAdapter):
         subproject_path: Path,
         config: SubprojectConfig,
         monorepo_path: Path,
+        dependency_paths: dict[str, Path] | None = None,
     ) -> None:
         """Adapt a shell subproject for monorepo context.
 
@@ -308,6 +336,8 @@ class ShellTemplateAdapter(TemplateAdapter):
             subproject_path: Path to the generated subproject directory.
             config: Configuration for the subproject.
             monorepo_path: Path to the monorepo root.
+            dependency_paths: Mapping of dependency names to their paths
+                relative to monorepo root (unused for shell templates).
         """
         logger.info("Adapting shell subproject at %s", subproject_path)
 
@@ -330,6 +360,7 @@ class DocumentationTemplateAdapter(TemplateAdapter):
         subproject_path: Path,
         config: SubprojectConfig,
         monorepo_path: Path,
+        dependency_paths: dict[str, Path] | None = None,
     ) -> None:
         """Adapt a documentation subproject for monorepo context.
 
@@ -337,6 +368,8 @@ class DocumentationTemplateAdapter(TemplateAdapter):
             subproject_path: Path to the generated subproject directory.
             config: Configuration for the subproject.
             monorepo_path: Path to the monorepo root.
+            dependency_paths: Mapping of dependency names to their paths
+                relative to monorepo root (unused for documentation templates).
         """
         logger.info("Adapting documentation subproject at %s", subproject_path)
 
@@ -359,6 +392,7 @@ class PresentationTemplateAdapter(TemplateAdapter):
         subproject_path: Path,
         config: SubprojectConfig,
         monorepo_path: Path,
+        dependency_paths: dict[str, Path] | None = None,
     ) -> None:
         """Adapt a presentation subproject for monorepo context.
 
@@ -366,6 +400,8 @@ class PresentationTemplateAdapter(TemplateAdapter):
             subproject_path: Path to the generated subproject directory.
             config: Configuration for the subproject.
             monorepo_path: Path to the monorepo root.
+            dependency_paths: Mapping of dependency names to their paths
+                relative to monorepo root (unused for presentation templates).
         """
         logger.info("Adapting presentation subproject at %s", subproject_path)
 
@@ -431,6 +467,7 @@ class MobileTemplateAdapter(TemplateAdapter):
         subproject_path: Path,
         config: SubprojectConfig,
         monorepo_path: Path,
+        dependency_paths: dict[str, Path] | None = None,
     ) -> None:
         """Adapt a mobile subproject for monorepo context.
 
@@ -438,6 +475,8 @@ class MobileTemplateAdapter(TemplateAdapter):
             subproject_path: Path to the generated subproject directory.
             config: Configuration for the subproject.
             monorepo_path: Path to the monorepo root.
+            dependency_paths: Mapping of dependency names to their paths
+                relative to monorepo root (unused for mobile templates).
         """
         logger.info("Adapting mobile subproject at %s", subproject_path)
 
@@ -536,6 +575,7 @@ class AdapterRegistry:
         subproject_path: Path,
         config: SubprojectConfig,
         monorepo_path: Path,
+        dependency_paths: dict[str, Path] | None = None,
     ) -> None:
         """Adapt a generated subproject for monorepo context.
 
@@ -543,6 +583,8 @@ class AdapterRegistry:
             subproject_path: Path to the generated subproject directory.
             config: Configuration for the subproject.
             monorepo_path: Path to the monorepo root.
+            dependency_paths: Mapping of dependency names to their paths
+                relative to monorepo root.
         """
         adapter = self.get_adapter(config.template)
-        adapter.adapt(subproject_path, config, monorepo_path)
+        adapter.adapt(subproject_path, config, monorepo_path, dependency_paths)

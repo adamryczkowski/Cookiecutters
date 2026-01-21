@@ -191,9 +191,18 @@ def main() -> None:
     else:
         logger.log("direnv: .envrc included for automatic environment activation")
 
-    # Note: Spack files are always included in the template.
-    # The justfile's install-deps recipe handles both Spack and non-Spack cases
-    # by checking for spack.yaml and spack availability at runtime.
+    # Handle optional spack feature
+    use_spack = "{{ cookiecutter._use_spack }}"
+    if use_spack.lower() not in ("y", "yes", "true", "1"):
+        # Remove spack-related files if spack is not enabled
+        spack_files = [
+            "spack.yaml",
+            "scripts/spack-ensure.sh",
+        ]
+        messages = remove_files(root, spack_files)
+        logger.log_all(messages)
+    else:
+        logger.log("spack: spack.yaml included for Spack environment management")
 
     # Initialize git repository (skipped in monorepo context)
     success, message = git_init(root)

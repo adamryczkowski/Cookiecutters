@@ -11,5 +11,6 @@
   "_python_version": "3.12",
   "_fastmcp_version": "2.3.0",
   "_use_mamba": "n",
-  "_use_direnv": "n"
+  "_use_direnv": "n",
+  "_use_spack": "n"
 }
