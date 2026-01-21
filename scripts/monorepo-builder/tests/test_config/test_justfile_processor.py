@@ -533,3 +533,177 @@ class TestJustfileProcessorGenerateCommonJust:
         # Check for expected content
         assert "command-exists" in result
         assert "section-header" in result
+
+
+class TestJustfileProcessorRecipeBlockHandling:
+    """Tests for correct handling of multi-line recipe blocks.
+
+    These tests verify that the processor correctly distinguishes between
+    top-level justfile statements (mod, import, set) and similar-looking
+    statements inside recipe blocks (e.g., Python's 'import yaml').
+    """
+
+    def test_add_module_ignores_python_imports_in_recipes(self) -> None:
+        """Test that Python imports inside recipes are not confused with justfile imports."""
+        content = """\
+set shell := ["bash", "-c"]
+
+import 'scripts/common.just'
+
+mod existing
+
+# Get ordered projects
+_get-ordered-projects:
+    #!/usr/bin/env python3
+    import yaml
+    from pathlib import Path
+
+    config_path = Path('.monorepo.yaml')
+    print('done')
+"""
+        processor = JustfileProcessor()
+        result = processor.add_module_to_content(content, "new-module")
+
+        # The new module should be added after 'mod existing', not after 'import yaml'
+        lines = result.split("\n")
+        mod_existing_idx = next(i for i, line in enumerate(lines) if line.strip() == "mod existing")
+        mod_new_idx = next(i for i, line in enumerate(lines) if line.strip() == "mod new-module")
+
+        # new-module should be right after existing
+        assert mod_new_idx == mod_existing_idx + 1
+
+        # And both should be before the recipe
+        recipe_idx = next(i for i, line in enumerate(lines) if "_get-ordered-projects:" in line)
+        assert mod_new_idx < recipe_idx
+
+    def test_add_module_to_justfile_with_embedded_python_script(self) -> None:
+        """Test adding module to a justfile that has Python script with imports."""
+        # This is the exact scenario from the bug report
+        content = """\
+# Strict shell for all recipes
+set shell := ["bash", "-euo", "pipefail", "-c"]
+
+# Import shared recipes
+import 'scripts/common.just'
+
+# Declare subproject modules
+mod lib-core
+
+# Get projects in dependency order (topological sort)
+[private]
+_get-ordered-projects:
+    #!/usr/bin/env python3
+    import yaml
+    from pathlib import Path
+
+    config_path = Path('.monorepo.yaml')
+    if not config_path.exists():
+        print('')
+        exit(0)
+
+    with open(config_path) as f:
+        config = yaml.safe_load(f)
+
+    print(' '.join(config.get('projects', {}).keys()))
+"""
+        processor = JustfileProcessor()
+        result = processor.add_module_to_content(content, "app-main")
+
+        lines = result.split("\n")
+
+        # Find the positions of key elements
+        mod_lib_core_idx = next(i for i, line in enumerate(lines) if "mod lib-core" in line)
+        mod_app_main_idx = next(i for i, line in enumerate(lines) if "mod app-main" in line)
+        recipe_idx = next(i for i, line in enumerate(lines) if "_get-ordered-projects:" in line)
+        python_import_idx = next(i for i, line in enumerate(lines) if "import yaml" in line)
+
+        # app-main should be added right after lib-core
+        assert mod_app_main_idx == mod_lib_core_idx + 1
+
+        # Both modules should be before the recipe
+        assert mod_app_main_idx < recipe_idx
+
+        # The Python import should remain inside the recipe (after the recipe definition)
+        assert python_import_idx > recipe_idx
+
+    def test_add_import_ignores_python_imports_in_recipes(self) -> None:
+        """Test that adding justfile imports doesn't get confused by Python imports."""
+        content = """\
+set shell := ["bash", "-c"]
+
+import 'scripts/common.just'
+
+run-script:
+    #!/usr/bin/env python3
+    import os
+    import sys
+    print(os.getcwd())
+"""
+        processor = JustfileProcessor()
+        result = processor.add_import_to_content(content, "scripts/utils.just")
+
+        lines = result.split("\n")
+
+        # Find positions
+        common_import_idx = next(
+            i for i, line in enumerate(lines) if "import 'scripts/common.just'" in line
+        )
+        utils_import_idx = next(
+            i for i, line in enumerate(lines) if "import 'scripts/utils.just'" in line
+        )
+        recipe_idx = next(i for i, line in enumerate(lines) if "run-script:" in line)
+
+        # utils.just should be added right after common.just
+        assert utils_import_idx == common_import_idx + 1
+
+        # Both imports should be before the recipe
+        assert utils_import_idx < recipe_idx
+
+    def test_module_insert_position_with_complex_justfile(self) -> None:
+        """Test module insertion in a complex justfile with multiple recipe types."""
+        content = """\
+# Header comment
+set shell := ["bash", "-c"]
+set positional-arguments := true
+
+import 'scripts/common.just'
+
+mod existing-mod
+
+# Simple recipe
+help:
+    just --list
+
+# Recipe with bash script
+build:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    echo "Building..."
+
+# Recipe with Python script containing imports
+analyze:
+    #!/usr/bin/env python3
+    import json
+    import yaml
+    from pathlib import Path
+    print("Analyzing...")
+
+# Another simple recipe
+clean:
+    rm -rf build/
+"""
+        processor = JustfileProcessor()
+        result = processor.add_module_to_content(content, "new-mod")
+
+        lines = result.split("\n")
+
+        # Find positions
+        existing_mod_idx = next(i for i, line in enumerate(lines) if "mod existing-mod" in line)
+        new_mod_idx = next(i for i, line in enumerate(lines) if "mod new-mod" in line)
+        help_recipe_idx = next(i for i, line in enumerate(lines) if line.strip() == "help:")
+
+        # new-mod should be right after existing-mod
+        assert new_mod_idx == existing_mod_idx + 1
+
+        # Both should be before the first recipe
+        assert new_mod_idx < help_recipe_idx

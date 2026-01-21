@@ -36,6 +36,8 @@ class GeneratedFiles:
         monorepo_yaml: Path to .monorepo.yaml.
         common_just: Path to scripts/common.just.
         readme: Path to README.md.
+        docs_dir: Path to docs/ directory (if created).
+        github_dir: Path to .github/ directory (if created).
     """
 
     justfile: Path
@@ -45,6 +47,8 @@ class GeneratedFiles:
     monorepo_yaml: Path
     common_just: Path
     readme: Path
+    docs_dir: Path | None = None
+    github_dir: Path | None = None
 
 
 class RootFileGenerator:
@@ -120,6 +124,10 @@ class RootFileGenerator:
         common_just_path = self._shared_recipes_generator.generate_to_file(config, output_dir)
         readme_path = self._readme_generator.generate_to_file(config, output_dir)
 
+        # Generate optional directories
+        docs_dir = self._generate_docs_dir(config, output_dir)
+        github_dir = self._generate_github_dir(config, output_dir)
+
         return GeneratedFiles(
             justfile=justfile_path,
             pre_commit_config=pre_commit_path,
@@ -128,6 +136,8 @@ class RootFileGenerator:
             monorepo_yaml=monorepo_yaml_path,
             common_just=common_just_path,
             readme=readme_path,
+            docs_dir=docs_dir,
+            github_dir=github_dir,
         )
 
     def _generate_justfile(self, config: MonorepoConfig, output_dir: Path) -> Path:
@@ -442,3 +452,197 @@ indent_size = 4
 
         # Regenerate README
         self._readme_generator.generate_to_file(config, output_dir)
+
+    def _generate_docs_dir(self, config: MonorepoConfig, output_dir: Path) -> Path | None:
+        """Generate the docs/ directory with standard subdirectories.
+
+        Creates the following structure:
+        - docs/architecture/ - Architecture decision records (ADRs)
+        - docs/api/ - API documentation
+        - docs/guides/ - User and developer guides
+
+        Args:
+            config: The monorepo configuration.
+            output_dir: The output directory.
+
+        Returns:
+            Path to the docs/ directory if created, None otherwise.
+        """
+        if not config.create_docs_dir:
+            return None
+
+        docs_dir = output_dir / "docs"
+        subdirs = ["architecture", "api", "guides"]
+
+        try:
+            docs_dir.mkdir(parents=True, exist_ok=True)
+            for subdir in subdirs:
+                (docs_dir / subdir).mkdir(exist_ok=True)
+                # Create a .gitkeep file to ensure the directory is tracked
+                gitkeep = docs_dir / subdir / ".gitkeep"
+                if not gitkeep.exists():
+                    gitkeep.touch()
+
+            # Create a README.md in the docs directory
+            readme_path = docs_dir / "README.md"
+            if not readme_path.exists():
+                readme_content = f"""\
+# {config.name} Documentation
+
+This directory contains project-wide documentation.
+
+## Structure
+
+- `architecture/` - Architecture Decision Records (ADRs)
+- `api/` - API documentation
+- `guides/` - User and developer guides
+"""
+                readme_path.write_text(readme_content, encoding="utf-8")
+
+        except Exception as e:
+            raise InvalidConfigurationError(
+                f"Failed to create docs directory: {e}",
+                field="path",
+                value=str(docs_dir),
+            ) from e
+
+        return docs_dir
+
+    def _generate_github_dir(self, config: MonorepoConfig, output_dir: Path) -> Path | None:
+        """Generate the .github/ directory with workflow templates.
+
+        Creates the following structure:
+        - .github/workflows/ - GitHub Actions workflow files
+        - .github/ISSUE_TEMPLATE/ - Issue templates
+        - .github/PULL_REQUEST_TEMPLATE.md - PR template
+
+        Args:
+            config: The monorepo configuration.
+            output_dir: The output directory.
+
+        Returns:
+            Path to the .github/ directory if created, None otherwise.
+        """
+        if not config.create_github_dir:
+            return None
+
+        github_dir = output_dir / ".github"
+
+        try:
+            github_dir.mkdir(parents=True, exist_ok=True)
+            (github_dir / "workflows").mkdir(exist_ok=True)
+            (github_dir / "ISSUE_TEMPLATE").mkdir(exist_ok=True)
+
+            # Create a basic CI workflow
+            ci_workflow_path = github_dir / "workflows" / "ci.yml"
+            if not ci_workflow_path.exists():
+                ci_workflow_content = self._generate_ci_workflow_content(config)
+                ci_workflow_path.write_text(ci_workflow_content, encoding="utf-8")
+
+            # Create a PR template
+            pr_template_path = github_dir / "PULL_REQUEST_TEMPLATE.md"
+            if not pr_template_path.exists():
+                pr_template_content = """\
+## Description
+
+<!-- Describe your changes here -->
+
+## Type of Change
+
+- [ ] Bug fix
+- [ ] New feature
+- [ ] Breaking change
+- [ ] Documentation update
+
+## Checklist
+
+- [ ] I have tested my changes locally
+- [ ] I have updated the documentation (if applicable)
+- [ ] I have added tests (if applicable)
+"""
+                pr_template_path.write_text(pr_template_content, encoding="utf-8")
+
+            # Create a bug report issue template
+            bug_template_path = github_dir / "ISSUE_TEMPLATE" / "bug_report.md"
+            if not bug_template_path.exists():
+                bug_template_content = """\
+---
+name: Bug Report
+about: Report a bug to help us improve
+title: "[BUG] "
+labels: bug
+assignees: ''
+---
+
+## Description
+
+<!-- A clear description of the bug -->
+
+## Steps to Reproduce
+
+1.
+2.
+3.
+
+## Expected Behavior
+
+<!-- What you expected to happen -->
+
+## Actual Behavior
+
+<!-- What actually happened -->
+
+## Environment
+
+- OS:
+- Python version:
+"""
+                bug_template_path.write_text(bug_template_content, encoding="utf-8")
+
+        except Exception as e:
+            raise InvalidConfigurationError(
+                f"Failed to create .github directory: {e}",
+                field="path",
+                value=str(github_dir),
+            ) from e
+
+        return github_dir
+
+    def _generate_ci_workflow_content(self, config: MonorepoConfig) -> str:
+        """Generate the content for the CI workflow file.
+
+        Args:
+            config: The monorepo configuration.
+
+        Returns:
+            The CI workflow content as a string.
+        """
+        return f"""\
+name: CI
+
+on:
+  push:
+    branches: [main, master]
+  pull_request:
+    branches: [main, master]
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "{config.environment.python_version}"
+
+      - name: Install just
+        uses: extractions/setup-just@v2
+
+      - name: Install prek
+        run: pipx install prek
+
+      - name: Run validation
+        run: just validate
+"""

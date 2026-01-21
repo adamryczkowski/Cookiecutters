@@ -276,6 +276,12 @@ class JustfileProcessor:
     def _find_module_insert_position(self, lines: list[str]) -> int:
         """Find the best position to insert a module declaration.
 
+        Module declarations must be placed at the top level of the justfile,
+        after any existing mod/import/set statements, but before recipes.
+        This method correctly handles multi-line recipe blocks (e.g., Python
+        scripts) by tracking indentation to avoid confusing Python imports
+        with justfile imports.
+
         Args:
             lines: List of lines in the justfile.
 
@@ -285,15 +291,42 @@ class JustfileProcessor:
         last_mod_index = -1
         last_import_index = -1
         last_set_index = -1
+        in_recipe_block = False
 
         for i, line in enumerate(lines):
+            # Check if this line starts a recipe block (has shebang or is indented)
+            # Recipe blocks start after a line ending with `:` and continue
+            # while lines are indented or empty
+            if in_recipe_block:
+                # We're in a recipe block - check if we've exited
+                # A non-empty, non-indented line that's not a comment exits the block
+                if line and not line[0].isspace() and not line.strip().startswith("#"):
+                    in_recipe_block = False
+                else:
+                    # Still in recipe block, skip this line
+                    continue
+
             stripped = line.strip()
-            if stripped.startswith("mod "):
-                last_mod_index = i
-            elif stripped.startswith("import "):
-                last_import_index = i
-            elif stripped.startswith("set "):
-                last_set_index = i
+
+            # Check if this line defines a recipe (ends with : and is not a set statement)
+            # Recipe definitions look like: "recipe-name:" or "recipe-name arg:"
+            # But not "set foo :=" which is a variable assignment
+            if (
+                stripped.endswith(":")
+                and not stripped.startswith("set ")
+                and not stripped.startswith("#")
+            ):
+                in_recipe_block = True
+                continue
+
+            # Only consider top-level statements (not indented)
+            if line and not line[0].isspace():
+                if stripped.startswith("mod "):
+                    last_mod_index = i
+                elif stripped.startswith("import "):
+                    last_import_index = i
+                elif stripped.startswith("set "):
+                    last_set_index = i
 
         # Insert after last mod, or after last import, or after last set
         if last_mod_index >= 0:
@@ -315,6 +348,10 @@ class JustfileProcessor:
     def _find_import_insert_position(self, lines: list[str]) -> int:
         """Find the best position to insert an import statement.
 
+        Import statements must be placed at the top level of the justfile,
+        after any existing import/set statements, but before mod declarations
+        and recipes. This method correctly handles multi-line recipe blocks.
+
         Args:
             lines: List of lines in the justfile.
 
@@ -323,13 +360,33 @@ class JustfileProcessor:
         """
         last_import_index = -1
         last_set_index = -1
+        in_recipe_block = False
 
         for i, line in enumerate(lines):
+            # Track recipe blocks to avoid confusing Python imports with justfile imports
+            if in_recipe_block:
+                if line and not line[0].isspace() and not line.strip().startswith("#"):
+                    in_recipe_block = False
+                else:
+                    continue
+
             stripped = line.strip()
-            if stripped.startswith("import "):
-                last_import_index = i
-            elif stripped.startswith("set "):
-                last_set_index = i
+
+            # Check if this line defines a recipe
+            if (
+                stripped.endswith(":")
+                and not stripped.startswith("set ")
+                and not stripped.startswith("#")
+            ):
+                in_recipe_block = True
+                continue
+
+            # Only consider top-level statements (not indented)
+            if line and not line[0].isspace():
+                if stripped.startswith("import "):
+                    last_import_index = i
+                elif stripped.startswith("set "):
+                    last_set_index = i
 
         # Insert after last import, or after last set
         if last_import_index >= 0:

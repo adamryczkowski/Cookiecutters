@@ -199,6 +199,18 @@ class MonorepoConfig(BaseModel):
         default_factory=EnvironmentConfig,
         description="Environment configuration",
     )
+    template_source: TemplateSourceConfig | None = Field(
+        default=None,
+        description="Template source configuration for add-subproject functionality",
+    )
+    create_docs_dir: bool = Field(
+        default=True,
+        description="Whether to create a root docs/ directory with standard subdirectories",
+    )
+    create_github_dir: bool = Field(
+        default=True,
+        description="Whether to create a .github/ directory with workflow templates",
+    )
 
     @field_validator("name")
     @classmethod
@@ -458,6 +470,7 @@ class MonorepoMetadata(BaseModel):
 
         return cls(
             name=config.name,
+            template_source=config.template_source,
             projects=projects,
             environment=environment,
         )
