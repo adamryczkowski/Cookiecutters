@@ -12,7 +12,8 @@ spack:
     # Graphviz provides the `dot` binary used by PlantUML and Graphviz diagrams
     - graphviz@={{ cookiecutter._graphviz_version }}
     # PlantUML CLI for UML diagrams (requires Java)
-    - plantuml@={{ cookiecutter._plantuml_version }}
+    # Explicitly use openjdk as the java provider (not Oracle jdk which has checksum issues)
+    - plantuml@={{ cookiecutter._plantuml_version }} ^openjdk
 {% if cookiecutter.enable_math == 'y' %}
     # Dependencies for asciidoctor-mathematical gem (STEM/math support)
     # These are needed to build the Mathematical native extension
@@ -40,6 +41,11 @@ spack:
 
   # Package configuration
   packages:
+    # Prefer OpenJDK over Oracle JDK for the 'java' virtual package
+    # This ensures PlantUML uses our external OpenJDK instead of trying to install Oracle JDK
+    all:
+      providers:
+        java: [openjdk]
     # Note: packages:all:compiler preference is deprecated in Spack v1.0+
     # Use per-package 'require' directives with %compiler syntax instead
 

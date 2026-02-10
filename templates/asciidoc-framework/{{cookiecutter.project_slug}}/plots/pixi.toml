@@ -1,0 +1,95 @@
+# Pixi configuration for Python plots
+# This file manages Python environments for generating plots/figures
+# See: https://pixi.sh/
+#
+# Architecture:
+# - Each subdirectory (default/, py311/, etc.) is a separate Pixi environment
+# - Each environment has its own src/, tests/, and pyproject.toml
+# - Plots are output to docs/images/plots/{env_name}/{plot_name}.svg
+# - AsciiDoc references: image::plots/{env_name}/{plot_name}.svg[]
+
+[workspace]
+name = "{{ cookiecutter.project_slug }}-plots"
+version = "0.1.0"
+description = "Python plots for {{ cookiecutter.project_title }}"
+channels = ["conda-forge"]
+platforms = ["linux-64", "osx-arm64", "osx-64", "win-64"]
+
+# =============================================================================
+# Default Environment
+# =============================================================================
+# Uses the Python version selected during template generation
+
+[dependencies]
+python = "{{ cookiecutter._python_version }}.*"
+pip = ">=24.0"
+uv = ">=0.5"
+
+# Core plotting dependencies
+matplotlib = ">=3.8"
+numpy = ">=1.26"
+scipy = ">=1.12"
+
+# Build system
+doit = ">=0.36"
+
+# Type checking and testing
+mypy = ">=1.8"
+pytest = ">=8.0"
+
+# =============================================================================
+# Tasks (run from plots/ directory)
+# =============================================================================
+
+[tasks]
+# Generate all plots across all environments
+plots = { cmd = "doit plots", description = "Generate all plots" }
+
+# Generate plots incrementally (only changed)
+plots-incremental = { cmd = "doit", description = "Generate changed plots only" }
+
+# Clean generated plots
+plots-clean = { cmd = "doit clean", description = "Clean generated plots" }
+
+# List all registered plots
+plots-list = { cmd = "doit list_plots", description = "List all plots" }
+
+# Run tests for all environments
+test = { cmd = "doit test", description = "Run all plot tests" }
+
+# Type check all environments
+typecheck = { cmd = "doit typecheck", description = "Type check all plot code" }
+
+# Validate plots (generate + test + typecheck)
+validate = { cmd = "doit validate_plots", description = "Validate all plots" }
+
+# =============================================================================
+# Environments
+# =============================================================================
+# Each environment corresponds to a subdirectory under plots/
+# Add new environments here when you create new subdirectories
+
+[environments]
+# Default environment is implicit (uses [dependencies] above)
+# Add additional environments below:
+# py311 = { features = ["py311"], no-default-feature = true, solve-group = "py311" }
+
+# =============================================================================
+# Example: Python 3.11 Environment (uncomment to enable)
+# =============================================================================
+# To add a Python 3.11 environment:
+# 1. Uncomment the [environments] py311 line above
+# 2. Uncomment the feature configuration below
+# 3. Create plots/py311/src/ and plots/py311/tests/ directories
+# 4. Run: pixi install -e py311
+
+# [feature.py311.dependencies]
+# python = "3.11.*"
+# pip = ">=24.0"
+# uv = ">=0.5"
+# matplotlib = ">=3.8"
+# numpy = ">=1.26"
+# scipy = ">=1.12"
+# doit = ">=0.36"
+# mypy = ">=1.8"
+# pytest = ">=8.0"

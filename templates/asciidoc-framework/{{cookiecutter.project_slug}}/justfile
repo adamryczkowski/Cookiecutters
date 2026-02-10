@@ -29,7 +29,14 @@ help:
 # - Configure Bundler to use vendor/bundle and install gems
 # - Optionally install prek hooks (if config present and repo is a git repo)
 # - Setup math fonts if math support is enabled
+{% endraw %}
+{% if cookiecutter.enable_python_plots == 'y' %}
+# - Setup Pixi environment for Python plots
+setup: install-deps bundle-install install-hooks setup-math-fonts setup-plots
+{% else %}
 setup: install-deps bundle-install install-hooks setup-math-fonts
+{% endif %}
+{% raw %}
 
 # Install dependencies (Spack for Ruby/Java/Graphviz/PlantUML)
 install-deps:
@@ -375,7 +382,13 @@ upgrade-spack-dependencies:
 
 # Upgrade all project dependencies
 # Runs all upgrade-*-dependencies recipes to update all dependency categories
+{% endraw %}
+{% if cookiecutter.enable_python_plots == 'y' %}
+upgrade-dependencies: upgrade-spack-dependencies upgrade-prek-dependencies upgrade-pixi-dependencies
+{% else %}
 upgrade-dependencies: upgrade-spack-dependencies upgrade-prek-dependencies
+{% endif %}
+{% raw %}
 
 # Build HTML documentation for all .adoc files in docs_dir
 # Outputs to build_dir with .html extension
@@ -397,7 +410,14 @@ build-pdf:
     bash ./scripts/build-pdf.sh
 
 # Build both HTML and PDF for all .adoc files
+{% endraw %}
+{% if cookiecutter.enable_python_plots == 'y' %}
+# Generates plots first, then builds HTML and PDF
+build: plots build-pdf build-html
+{% else %}
 build: build-pdf build-html
+{% endif %}
+{% raw %}
 
 # Test: verify the documentation builds successfully
 test: build
@@ -454,3 +474,93 @@ clean-deep: clean
     set -euo pipefail
     rm -rf vendor/bundle .spack-env spack.lock .spack-activate.sh 2>/dev/null || true
 {% endraw %}
+{% if cookiecutter.enable_python_plots == 'y' %}
+{% raw %}
+# =============================================================================
+# Python Plots (Pixi + doit)
+# =============================================================================
+# Architecture:
+# - Each subdirectory under plots/ (e.g., plots/default/, plots/py311/) is a Pixi environment
+# - Each environment has src/ (plot modules) and tests/ (pytest tests)
+# - Plots are output to docs/images/plots/{env_name}/{plot_name}.svg
+# - AsciiDoc references: image::plots/{env_name}/{plot_name}.svg[]
+
+# Install Pixi and set up the Python plots environment
+setup-plots:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    # Ensure pixi is installed
+    bash ./scripts/pixi-ensure.sh
+    # Add pixi to PATH (pixi-ensure.sh installs to ~/.pixi/bin)
+    export PATH="$HOME/.pixi/bin:$PATH"
+    # Install default environment
+    cd plots && pixi install
+
+# Generate all Python plots (incremental - only changed plots)
+plots: setup-plots
+    #!/usr/bin/env bash
+    set -euo pipefail
+    export PATH="$HOME/.pixi/bin:$PATH"
+    cd plots && pixi run doit plots
+
+# Generate all Python plots (force regenerate all)
+plots-all: setup-plots
+    #!/usr/bin/env bash
+    set -euo pipefail
+    export PATH="$HOME/.pixi/bin:$PATH"
+    cd plots && pixi run doit clean_plots
+    cd plots && pixi run doit plots
+
+# List all registered plots with their output paths and AsciiDoc references
+plots-list: setup-plots
+    #!/usr/bin/env bash
+    set -euo pipefail
+    export PATH="$HOME/.pixi/bin:$PATH"
+    cd plots && pixi run doit list_plots
+
+# Run tests for all plot environments
+plots-test: setup-plots
+    #!/usr/bin/env bash
+    set -euo pipefail
+    export PATH="$HOME/.pixi/bin:$PATH"
+    cd plots && pixi run doit test
+
+# Type check all plot environments
+plots-typecheck: setup-plots
+    #!/usr/bin/env bash
+    set -euo pipefail
+    export PATH="$HOME/.pixi/bin:$PATH"
+    cd plots && pixi run doit typecheck
+
+# Validate all plots (generate + test + typecheck)
+plots-validate: setup-plots
+    #!/usr/bin/env bash
+    set -euo pipefail
+    export PATH="$HOME/.pixi/bin:$PATH"
+    cd plots && pixi run doit validate_plots
+
+# Clean generated plots
+plots-clean:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    export PATH="$HOME/.pixi/bin:$PATH"
+    rm -rf docs/images/plots 2>/dev/null || true
+    if [ -d "plots" ] && [ -f "plots/pixi.toml" ]; then
+      cd plots && pixi run doit clean_plots 2>/dev/null || true
+    fi
+
+# Deep clean plots (also removes Pixi environment)
+plots-clean-deep: plots-clean
+    #!/usr/bin/env bash
+    set -euo pipefail
+    rm -rf plots/.pixi plots/pixi.lock 2>/dev/null || true
+
+# Upgrade Pixi dependencies
+upgrade-pixi-dependencies: setup-plots
+    #!/usr/bin/env bash
+    set -euo pipefail
+    export PATH="$HOME/.pixi/bin:$PATH"
+    cd plots && pixi update
+    echo "==> Pixi dependencies upgraded successfully"
+{% endraw %}
+{% endif %}

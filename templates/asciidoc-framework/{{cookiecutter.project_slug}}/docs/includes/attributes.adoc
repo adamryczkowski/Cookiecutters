@@ -1,4 +1,6 @@
-//// Centralized AsciiDoc attributes for {{ cookiecutter.project_title }} ////
+////
+Centralized AsciiDoc attributes for {{ cookiecutter.project_title }}
+////
 
 // Document defaults
 :doctype: article

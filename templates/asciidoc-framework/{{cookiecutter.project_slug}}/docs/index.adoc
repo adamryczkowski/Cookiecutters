@@ -17,21 +17,24 @@ include::includes/attributes.adoc[]
 
 == Overview
 
-This is the main entrypoint for the documentation. The project is scaffolded to build both:
-- HTML: build/html/index.html
-- PDF:  build/pdf/index.pdf
+This is the main entrypoint for the documentation.
+The project is scaffolded to build both:
+
+* HTML: `build/html/index.html`
+* PDF: `build/pdf/index.pdf`
 
 Build using:
-- just build         (PDF + HTML)
-- just build-pdf
-- just build-html
-- just serve         (serves build/html)
+
+* `just build` -- PDF + HTML
+* `just build-pdf` -- PDF only
+* `just build-html` -- HTML only
+* `just serve` -- serves `build/html`
 
 == Getting Started
 
-- Write content in AsciiDoc under docs/.
-- Reuse partials under docs/includes/partials/.
-- Place images under docs/images/.
+* Write content in AsciiDoc under `docs/`.
+* Reuse partials under `docs/includes/partials/`.
+* Place images under `docs/images/`.
 
 Example inline code: `printf("hello\n");`
 
@@ -82,11 +85,38 @@ digraph G {
 }
 ----
 
+== Python Plots
+
+This project supports generating plots from Python scripts.
+The plots are generated using matplotlib and stored in `docs/images/plots/`.
+
+=== Trigonometric Functions
+
+.Example Plot: Sine and Cosine Waves
+image::plots/default/example.svg[Trigonometric functions plot,width=80%,align=center]
+
+=== Programming Language Popularity
+
+.Example Plot: Bar Chart
+image::plots/default/bar_chart.svg[Programming language popularity bar chart,width=80%,align=center]
+
+=== Regenerating Plots
+
+To regenerate all plots, run:
+
+[source,bash]
+----
+just plots
+----
+
+Plot source files are located in `plots/default/src/`.
+Each plot module must implement a `generate_and_save()` function.
+
 == Next Steps
 
-- Edit this index.adoc and add more pages alongside it (e.g., docs/chapter1.adoc).
-- Reference additional pages using xrefs:
-
+* Edit this `index.adoc` and add more pages alongside it (e.g., `docs/chapter1.adoc`).
+* Reference additional pages using xrefs:
++
 xref:chapter1.adoc[Chapter 1]
 
-- Run just watch to rebuild on changes (requires entr).
+* Run `just watch` to rebuild on changes (requires `entr`).

@@ -158,12 +158,33 @@ def remove_files(root: Path, files: list[str]) -> list[str]:
 
 
 # =============================================================================
+# Directory removal utilities
+# =============================================================================
+
+
+def remove_directory(root: Path, dir_path: str) -> list[str]:
+    """Remove a directory and all its contents from the project."""
+    import shutil
+
+    messages: list[str] = []
+    full_path = root / dir_path
+    if full_path.exists() and full_path.is_dir():
+        try:
+            shutil.rmtree(full_path)
+            messages.append(f"Removed directory: {dir_path}")
+        except Exception as e:  # noqa: BLE001
+            messages.append(f"Failed to remove directory {dir_path}: {e}")
+    return messages
+
+
+# =============================================================================
 # Main hook logic
 # =============================================================================
 
 
 # Cookiecutter context - these are replaced by cookiecutter during generation
 ENABLE_MATH = "{{ cookiecutter.enable_math }}"
+ENABLE_PYTHON_PLOTS = "{{ cookiecutter.enable_python_plots }}"
 
 
 def main() -> None:
@@ -182,6 +203,29 @@ def main() -> None:
     else:
         logger.log("Math support enabled")
 
+    # Remove Python plots files if plots are not enabled
+    if ENABLE_PYTHON_PLOTS.lower() not in ("y", "yes", "true", "1"):
+        # Remove plots-related files
+        messages = remove_files(root, [
+            "pixi.toml",
+            "dodo.py",
+            "scripts/pixi-ensure.sh",
+        ])
+        logger.log_all(messages)
+
+        # Remove plots directory
+        messages = remove_directory(root, "plots")
+        logger.log_all(messages)
+
+        logger.log("Python plots support disabled")
+    else:
+        logger.log("Python plots support enabled")
+        # Create the output directory for plots
+        plots_output_dir = root / "docs" / "images" / "plots"
+        plots_output_dir.mkdir(parents=True, exist_ok=True)
+        (plots_output_dir / ".gitkeep").touch()
+        logger.log(f"Created plots output directory: {plots_output_dir}")
+
     # Initialize git repository (skipped in monorepo context)
     success, message = git_init(root)
     logger.log(message)
@@ -191,12 +235,17 @@ def main() -> None:
     logger.log_all(messages)
 
     # Add next steps
-    logger.add_next_steps([
+    next_steps = [
         "just setup      # install Ruby gems and pre-commit hooks",
         "just build      # build HTML and PDF output",
         "just serve      # start live preview server",
         "just validate   # run pre-commit hooks on all files",
-    ])
+    ]
+
+    if ENABLE_PYTHON_PLOTS.lower() in ("y", "yes", "true", "1"):
+        next_steps.insert(1, "just plots      # generate Python plots")
+
+    logger.add_next_steps(next_steps)
 
     # Write log file
     logger.write()
