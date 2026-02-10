@@ -1127,12 +1127,26 @@ def template_versions(
                         selected.version, tool_name, selected.source.value
                     )
 
-                    # SECURITY: If template uses Spack, validate the version has a checksum
-                    # and always use the full Spack version for exact match installs
-                    if template_uses_spack and tool_name in spack_safe_versions:
+                    # SECURITY: If template uses Spack AND the selected version needs
+                    # Spack installation (not already installed via Mise/system),
+                    # validate the version has a checksum.
+                    #
+                    # If the version is already installed (mise, system_path, spack_installed),
+                    # we use it directly without requiring Spack checksum validation.
+                    spack_install_sources = {
+                        VersionSource.SPACK_REPOSITORY,
+                        VersionSource.SPACK_BUILDCACHE,
+                    }
+                    needs_spack_install = selected.source in spack_install_sources
+
+                    if (
+                        template_uses_spack
+                        and needs_spack_install
+                        and tool_name in spack_safe_versions
+                    ):
                         safe_versions = spack_safe_versions[tool_name]
                         if safe_versions:
-                            # Always find the best Spack safe version to ensure we use
+                            # Find the best Spack safe version to ensure we use
                             # the full version string (e.g., 21.0.3_9 instead of just 21)
                             safe_version = _find_best_spack_safe_version(
                                 formatted_version, safe_versions, tool_name
@@ -1157,10 +1171,14 @@ def template_versions(
                                 )
                                 continue
                             else:
-                                # No safe version found, fall back to default
+                                # No safe version found - this is a security issue
+                                # Refuse to install unsigned packages
                                 stderr_console.print(
-                                    f"  [yellow]![/yellow] {tool_name}: {formatted_version} "
-                                    f"lacks Spack checksum, using default {default_version}"
+                                    f"  [red]✗[/red] {tool_name}: {formatted_version} "
+                                    f"lacks Spack checksum - refusing to install unsigned package"
+                                )
+                                stderr_console.print(
+                                    f"      Using default {default_version} instead"
                                 )
                                 results[var_name] = {
                                     "version": default_version,
@@ -1169,6 +1187,20 @@ def template_versions(
                                     "use_system": use_system,
                                 }
                                 continue
+                        else:
+                            # No Spack package found for this tool - refuse to install
+                            stderr_console.print(
+                                f"  [red]✗[/red] {tool_name}: no Spack package found "
+                                f"- cannot verify checksums"
+                            )
+                            stderr_console.print(f"      Using default {default_version} instead")
+                            results[var_name] = {
+                                "version": default_version,
+                                "source": "default",
+                                "path": None,
+                                "use_system": use_system,
+                            }
+                            continue
 
                     results[var_name] = {
                         "version": formatted_version,
@@ -1242,11 +1274,26 @@ def template_versions(
         # Shell format: space-separated key=value pairs
         # Always include source info for shell format (needed for downstream decisions)
         pairs = [f"{k}={v['version']}" for k, v in results.items()]
-        # Also output source variables
+        # Also output source variables and external prefix for non-Spack sources
         for var_name, info in results.items():
             # _gcc_version -> _gcc_source
             source_var = var_name.replace("_version", "_source")
             pairs.append(f"{source_var}={info['source']}")
+
+            # For mise/system_path/spack_installed sources, output external prefix
+            # This tells Spack to use the tool as an external package (no rebuild)
+            external_sources = {"mise", "system_path", "spack_installed"}
+            if info["source"] in external_sources and info.get("path"):
+                # Extract prefix from path (e.g., /path/to/ruby/bin/ruby -> /path/to/ruby)
+                path = Path(info["path"])
+                # Go up from bin/executable to the prefix directory
+                if path.parent.name == "bin":
+                    prefix = str(path.parent.parent)
+                else:
+                    # Some tools might not be in bin/, use parent as prefix
+                    prefix = str(path.parent)
+                prefix_var = var_name.replace("_version", "_external_prefix")
+                pairs.append(f"{prefix_var}={prefix}")
         # Add _use_spack flag
         pairs.append(f"_use_spack={'true' if use_spack else 'false'}")
         print(" ".join(pairs))
