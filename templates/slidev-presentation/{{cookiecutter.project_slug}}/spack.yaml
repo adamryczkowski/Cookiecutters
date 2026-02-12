@@ -3,10 +3,12 @@
 # Node.js for Slidev presentation development
 spack:
   specs:
-    # Using @= for exact version matching to avoid Spack picking unexpected versions
+    # Use version range to allow Spack to pick the latest available version
+    # with a valid checksum in the specified major version series
     # Node.js build requires Python < 3.14 due to removed FancyURLopener
     # (fixed in Node.js 24.3.0+, but Spack may not have it yet)
-    - node-js@={{ cookiecutter._node_version }} ^python@:3.13
+    # yamllint disable-line rule:quoted-strings
+    - "node-js@{{ cookiecutter._node_version }}: ^python@:3.13"
   view: true
   concretizer:
     unify: when_possible

@@ -44,3 +44,17 @@ preamble: |
 
 # Ignore deprecated declarations
 ignore-source-errors: true
+
+# LLVM path configuration for ffigen
+# ffigen needs libclang to parse C headers. When using Spack-installed LLVM,
+# the library is in .spack-env/view/lib.
+# These paths are searched in order until libclang is found.
+llvm-path:
+  - .spack-env/view/lib
+  - /usr/lib/llvm-21/lib
+  - /usr/lib/llvm-20/lib
+  - /usr/lib/llvm-19/lib
+  - /usr/lib/llvm-18/lib
+  - /usr/lib/llvm-17/lib
+  - /opt/homebrew/opt/llvm/lib
+  - /usr/local/opt/llvm/lib

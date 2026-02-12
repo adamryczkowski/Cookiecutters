@@ -21,6 +21,11 @@ setup: ensure-tools ensure-spack install-hooks
 # Configure + build a specific compiler/config (compiler: gcc|llvm, build_type: debug|release)
 build compiler="gcc" build_type="debug": (cmake-configure build_type compiler)
     #!/usr/bin/env bash
+    # Source Spack environment to get cmake in PATH
+    if [ -f ".spack-activate.sh" ]; then
+      # shellcheck disable=SC1091
+      source .spack-activate.sh
+    fi
     bt_raw="{{ build_type }}"
     bt="$(tr '[:lower:]' '[:upper:]' <<<"${bt_raw:0:1}")${bt_raw:1}"
     cmake --build "build/{{ compiler }}/${bt}" -j"$(nproc 2>/dev/null || getconf _NPROCESSORS_ONLN 2>/dev/null || echo 4)"
@@ -32,6 +37,11 @@ build-release compiler="gcc": (build compiler "release")
 # Run unit tests for a given tuple (uses ctest in the build dir)
 test-one compiler="gcc" build_type="debug": (build compiler build_type)
     #!/usr/bin/env bash
+    # Source Spack environment to get ctest in PATH
+    if [ -f ".spack-activate.sh" ]; then
+      # shellcheck disable=SC1091
+      source .spack-activate.sh
+    fi
     bt_raw="{{ build_type }}"
     bt="$(tr '[:lower:]' '[:upper:]' <<<"${bt_raw:0:1}")${bt_raw:1}"
     ctest --test-dir "build/{{ compiler }}/${bt}" --output-on-failure -j"$(nproc 2>/dev/null || echo 1)"

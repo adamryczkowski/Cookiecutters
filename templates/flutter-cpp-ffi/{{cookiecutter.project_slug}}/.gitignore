@@ -18,7 +18,9 @@ pubspec.lock
 # Generated files
 *.g.dart
 *.freezed.dart
-lib/src/ffi/bindings_generated.dart
+# Note: lib/src/ffi/bindings_generated.dart is NOT ignored because we ship
+# pre-generated bindings for environments without libclang.so.
+# Regenerate with: just generate-ffi (requires libclang-dev or Spack LLVM with shared libs)
 
 # Android
 **/android/**/gradle-wrapper.jar

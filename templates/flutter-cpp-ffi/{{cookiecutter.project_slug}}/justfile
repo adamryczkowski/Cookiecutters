@@ -411,7 +411,49 @@ upgrade-dependencies: upgrade-spack-dependencies upgrade-flutter-dependencies up
 # ---------------------------------------
 
 # Generate FFI bindings
+# Requires libclang.so to be available (either system-installed or via Spack with shared libs)
 generate-ffi:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    # Source Spack environment to get LLVM in PATH
+    if [ -f ".spack-activate.sh" ]; then
+      # shellcheck disable=SC1091
+      source .spack-activate.sh
+    fi
+    # Set LLVM path for ffigen if using Spack-installed LLVM
+    if [ -d ".spack-env/view/lib" ]; then
+      export CPATH="${CPATH:+$CPATH:}.spack-env/view/include"
+      export LIBRARY_PATH="${LIBRARY_PATH:+$LIBRARY_PATH:}.spack-env/view/lib"
+      export LD_LIBRARY_PATH="${LD_LIBRARY_PATH:+$LD_LIBRARY_PATH:}.spack-env/view/lib"
+      # ffigen looks for libclang in specific locations; set LIBCLANG_PATH
+      export LIBCLANG_PATH=".spack-env/view/lib"
+    fi
+
+    # Check if libclang.so is available before running ffigen
+    # ffigen requires libclang shared library which may not be available in all environments
+    libclang_found=false
+    for path in ".spack-env/view/lib" "/usr/lib/llvm-21/lib" "/usr/lib/llvm-20/lib" "/usr/lib/llvm-19/lib" "/usr/lib/llvm-18/lib" "/usr/lib/llvm-17/lib" "/opt/homebrew/opt/llvm/lib" "/usr/local/opt/llvm/lib"; do
+      if [ -f "$path/libclang.so" ] || [ -f "$path/libclang.dylib" ]; then
+        libclang_found=true
+        break
+      fi
+    done
+
+    if [ "$libclang_found" = false ]; then
+      # Check if bindings already exist (pre-generated)
+      if [ -f "lib/src/ffi/bindings_generated.dart" ]; then
+        echo "⚠️  libclang.so not found, but bindings_generated.dart exists. Skipping regeneration."
+        echo "   To regenerate bindings, install libclang-dev or configure Spack LLVM with shared libraries."
+        exit 0
+      else
+        echo "❌ libclang.so not found and no pre-generated bindings exist."
+        echo "   ffigen requires libclang shared library to generate FFI bindings."
+        echo "   Please install libclang-dev (e.g., 'apt install libclang-dev') or"
+        echo "   configure Spack to build LLVM with shared libraries."
+        exit 1
+      fi
+    fi
+
     mise exec -- dart run ffigen --config ffigen.yaml
 
 # ---------------------------------------

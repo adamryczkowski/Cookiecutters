@@ -6,6 +6,7 @@ spack:
   # Root specs for this project
   specs:
     # Ruby runtime for Asciidoctor toolchain (asciidoctor, asciidoctor-pdf, asciidoctor-diagram)
+    # Use exact version match - version discovery ensures this version exists in Spack
     - ruby@={{ cookiecutter._ruby_version }}
     # Java is needed by some asciidoctor-diagram processors (e.g., PlantUML, ditaa)
     - openjdk@={{ cookiecutter._openjdk_version }}

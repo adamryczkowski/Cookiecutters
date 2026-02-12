@@ -61,10 +61,12 @@ install-deps:
       if ! command -v pnpm >/dev/null 2>&1; then
         echo "Installing pnpm via npm..."
         npm install -g pnpm
+        # Refresh PATH to include npm global bin directory
+        export PATH="$(npm config get prefix)/bin:$PATH"
       fi
 
-      # Install Node dependencies
-      pnpm install --frozen-lockfile=false --silent
+      # Install Node dependencies using npx to ensure pnpm is found
+      npx pnpm install --frozen-lockfile=false --silent
     else
       # Use mise for Node.js and pnpm management
       if ! command -v mise >/dev/null 2>&1; then
