@@ -77,7 +77,7 @@ ensure-cargo-tools:
         local bin_name="${tool#cargo-}"
         if ! cargo "$bin_name" --version >/dev/null 2>&1; then
           echo "Installing $tool..."
-          cargo install "$tool"
+          cargo install --locked "$tool"
         fi
       }
       install_if_missing cargo-nextest

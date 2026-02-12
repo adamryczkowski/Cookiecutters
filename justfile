@@ -332,6 +332,10 @@ spack-purge:
 install-hooks: ensure-tools
     #!/usr/bin/env bash
     set -euo pipefail
+    # Trust mise.toml if mise is available (prevents errors during npm install reshim)
+    if command -v mise >/dev/null 2>&1 && [ -f mise.toml ]; then
+      mise trust mise.toml 2>/dev/null || true
+    fi
     if [ -d .git ]; then
       prek install --install-hooks
     else
@@ -1639,6 +1643,10 @@ _prek_bootstrap:
     if ! command -v prek >/dev/null 2>&1; then
       echo "prek is not installed. Run 'just setup' first (installs via pipx)." >&2
       exit 1
+    fi
+    # Trust mise.toml if mise is available (prevents errors during npm install reshim)
+    if command -v mise >/dev/null 2>&1 && [ -f mise.toml ]; then
+      mise trust mise.toml 2>/dev/null || true
     fi
     # Ensure environments exist to avoid first-run latency during validation
     prek install --install-hooks >/dev/null 2>&1 || true

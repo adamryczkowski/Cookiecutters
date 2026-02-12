@@ -4,7 +4,7 @@ build-backend = "poetry.core.masonry.api"
 
 [project]
 name = "cookiecutters-workspace"
-version = "0.3.0"
+version = "0.3.1"
 description = "Unified workspace for all cookiecutter templates and tools"
 readme = "README.md"
 requires-python = ">= 3.12"

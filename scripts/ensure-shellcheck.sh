@@ -75,8 +75,14 @@ mise-install | mise_remote)
 spack_installed)
 	echo "ShellCheck $shellcheck_version is installed via Spack."
 	echo "Path: $shellcheck_path"
-	echo ""
-	echo "To use it, load it with: spack load shellcheck"
+	# Create symlink in ~/.local/bin for pre-commit hooks to find it
+	if [[ -n "$shellcheck_path" ]] && [[ -x "$shellcheck_path" ]]; then
+		mkdir -p "${HOME}/.local/bin"
+		if [[ ! -e "${HOME}/.local/bin/shellcheck" ]] || [[ -L "${HOME}/.local/bin/shellcheck" ]]; then
+			ln -sf "$shellcheck_path" "${HOME}/.local/bin/shellcheck"
+			echo "Created symlink: ~/.local/bin/shellcheck -> $shellcheck_path"
+		fi
+	fi
 	;;
 spack-install | spack_repository | spack_buildcache)
 	echo ""
@@ -89,7 +95,15 @@ spack-install | spack_repository | spack_buildcache)
 		spack install "shellcheck@$shellcheck_version"
 		echo ""
 		echo "ShellCheck installed successfully!"
-		echo "To use it, run: spack load shellcheck"
+		# Find the installed shellcheck binary and create symlink
+		installed_path=$(spack location -i shellcheck 2>/dev/null)/bin/shellcheck
+		if [[ -x "$installed_path" ]]; then
+			mkdir -p "${HOME}/.local/bin"
+			ln -sf "$installed_path" "${HOME}/.local/bin/shellcheck"
+			echo "Created symlink: ~/.local/bin/shellcheck -> $installed_path"
+		else
+			echo "Note: Run 'spack load shellcheck' to use it, or create a symlink manually."
+		fi
 	else
 		echo "ERROR: Spack is not installed at $SPACK_DIR" >&2
 		echo "Run 'just setup' first to install Spack." >&2

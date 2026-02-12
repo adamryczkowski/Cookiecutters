@@ -14,7 +14,7 @@ install_if_missing() {
     fi
 
     echo "[cargo-tools] Installing $tool..."
-    cargo install "$tool"
+    cargo install --locked "$tool"
 }
 
 # Core testing tools
