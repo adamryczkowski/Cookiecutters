@@ -13,6 +13,8 @@
   "_initialize_precommit": "y",
   "_ruby_version": "3.3.5",
   "_ruby_external_prefix": "",
+  "_openssl_version": "3.0.13",
+  "_openssl_external_prefix": "/usr",
   "_openjdk_version": "21.0.3_9",
   "_openjdk_external_prefix": "",
   "_graphviz_version": "12.1.0",

@@ -1127,17 +1127,31 @@ def template_versions(
                         selected.version, tool_name, selected.source.value
                     )
 
-                    # SECURITY: If template uses Spack AND the selected version needs
-                    # Spack installation (not already installed via Mise/system),
+                    # SECURITY: If template uses Spack AND the tool has a Spack package,
                     # validate the version has a checksum.
                     #
-                    # If the version is already installed (mise, system_path, spack_installed),
-                    # we use it directly without requiring Spack checksum validation.
-                    spack_install_sources = {
-                        VersionSource.SPACK_REPOSITORY,
-                        VersionSource.SPACK_BUILDCACHE,
+                    # We check this for ALL sources (including mise_remote) because:
+                    # 1. The template's spack.yaml will try to install the version via Spack
+                    # 2. Even if discovered from mise, the actual install happens via Spack
+                    # 3. Only spack_installed versions are already verified and installed
+                    #
+                    # Sources that need Spack checksum validation:
+                    # - spack_repository, spack_buildcache: obviously need Spack
+                    # - mise_remote, pyenv_remote, etc.: version discovered but will be
+                    #   installed via Spack when template uses Spack
+                    #
+                    # Sources that DON'T need validation (already installed):
+                    # - spack_installed: already installed with verified checksum
+                    # - system_path: system-installed, not managed by Spack
+                    # - mise (local): already installed via mise
+                    already_installed_sources = {
+                        VersionSource.SPACK_INSTALLED,
+                        VersionSource.SYSTEM_PATH,
+                        VersionSource.MISE,
+                        VersionSource.PYENV,
+                        VersionSource.MAMBA,
                     }
-                    needs_spack_install = selected.source in spack_install_sources
+                    needs_spack_install = selected.source not in already_installed_sources
 
                     if (
                         template_uses_spack

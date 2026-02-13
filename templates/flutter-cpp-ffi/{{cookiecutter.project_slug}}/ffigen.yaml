@@ -46,15 +46,19 @@ preamble: |
 ignore-source-errors: true
 
 # LLVM path configuration for ffigen
-# ffigen needs libclang to parse C headers. When using Spack-installed LLVM,
-# the library is in .spack-env/view/lib.
-# These paths are searched in order until libclang is found.
+# ffigen needs libclang to parse C headers. The justfile's generate-ffi recipe
+# dynamically finds the Spack LLVM prefix and prepends it to this list.
+# NOTE: ffigen expects the LLVM root directory (containing lib/), not the lib directory itself.
+# It looks for lib/libclang.so inside the specified path.
 llvm-path:
-  - .spack-env/view/lib
-  - /usr/lib/llvm-21/lib
-  - /usr/lib/llvm-20/lib
-  - /usr/lib/llvm-19/lib
-  - /usr/lib/llvm-18/lib
-  - /usr/lib/llvm-17/lib
-  - /opt/homebrew/opt/llvm/lib
-  - /usr/local/opt/llvm/lib
+  # Spack environment view (symlinks to installed packages)
+  - .spack-env/view
+  # System LLVM installations (various versions)
+  - /usr/lib/llvm-21
+  - /usr/lib/llvm-20
+  - /usr/lib/llvm-19
+  - /usr/lib/llvm-18
+  - /usr/lib/llvm-17
+  # macOS Homebrew LLVM
+  - /opt/homebrew/opt/llvm
+  - /usr/local/opt/llvm

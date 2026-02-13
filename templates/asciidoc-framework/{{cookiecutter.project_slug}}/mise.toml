@@ -1,0 +1,17 @@
+# mise.toml - Tool version management for {{ cookiecutter.project_title }}
+# See: https://mise.jdx.dev/configuration.html
+#
+# NOTE: Ruby is managed by mise (not Spack) because Spack's Ruby package
+# doesn't compile with OpenSSL support (missing --with-openssl-dir in configure).
+# This causes "Could not load OpenSSL" errors when running bundler/gem.
+
+[settings]
+# Use precompiled Ruby binaries instead of building from source
+# This avoids needing build dependencies like libyaml-dev, libssl-dev, etc.
+# Precompiled binaries are provided by ruby-lang.org and have full OpenSSL support
+ruby.compile = false
+
+[tools]
+# Ruby runtime for Asciidoctor toolchain
+# mise-installed Ruby has proper OpenSSL support
+ruby = "{{ cookiecutter._ruby_version }}"

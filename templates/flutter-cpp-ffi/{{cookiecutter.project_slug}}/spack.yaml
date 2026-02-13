@@ -27,17 +27,24 @@ spack:
     - valgrind
 
   # Create a unified view with symlinks for easy PATH integration
-  # Using link:roots to only include root specs in the view, avoiding
-  # conflicts from duplicate dependencies built with different compilers
+  # Using link:all to include all files from root specs including libclang.so
+  # which is needed by ffigen for FFI binding generation
+  # NOTE: binutils is excluded because gcc and llvm may depend on different
+  # binutils variants (e.g., +gas vs ~gas) which conflict in the view
   view:
     default:
       root: .spack-env/view
-      link: roots
+      link: all
+      exclude:
+        - binutils
 
-  # Allow duplicate dependencies built with different compilers
-  # This is necessary because gcc and llvm may have been built with different compilers
+  # Force unified dependency resolution to avoid view conflicts
+  # (e.g., two binutils variants with different features)
+  # NOTE: reuse:dependencies avoids reusing root specs but allows reusing deps
   concretizer:
-    unify: when_possible
+    unify: true
+    reuse: dependencies
+    timeout: 180
 
   # Package requirements to avoid broken/future versions
   packages:

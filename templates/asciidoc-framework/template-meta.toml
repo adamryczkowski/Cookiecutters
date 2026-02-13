@@ -15,16 +15,20 @@ dependency_format = "none"
 [environment]
 # List of environment management tools this template uses
 # Values: "spack" | "mise" | "mamba" | "none"
-tools = ["spack"]
+# NOTE: We use mise for Ruby because Spack's Ruby package doesn't compile
+# with OpenSSL support (missing --with-openssl-dir in configure).
+# Spack is still used for Java, Graphviz, PlantUML, and math dependencies.
+tools = ["spack", "mise"]
 
 # Spack-specific configuration
 [environment.spack]
 # Categories of packages this template needs from Spack
-# ruby: Ruby runtime for Asciidoctor toolchain
 # java: OpenJDK for PlantUML and diagram processors
 # documentation-tools: graphviz, plantuml, etc.
-categories = ["ruby", "java", "documentation-tools"]
+# NOTE: Ruby is NOT in this list - it's managed by mise instead
+categories = ["java", "documentation-tools"]
 
-# mise-specific configuration (empty for this template)
+# mise-specific configuration
 [environment.mise]
-categories = []
+# Ruby is managed by mise because it has proper OpenSSL support
+categories = ["ruby"]

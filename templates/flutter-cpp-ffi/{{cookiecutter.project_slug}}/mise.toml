@@ -46,5 +46,8 @@ pre-commit = "latest"
 # Just - command runner (justfile)
 just = "latest"
 
+# KTLint - Kotlin linter/formatter (requires Java)
+ktlint = "latest"
+
 # Note: C++ tools (cmake, ninja, gcc, llvm, clang-format) are managed by Spack
 # See spack.yaml and scripts/spack-ensure.sh

@@ -420,21 +420,50 @@ generate-ffi:
       # shellcheck disable=SC1091
       source .spack-activate.sh
     fi
-    # Set LLVM path for ffigen if using Spack-installed LLVM
-    if [ -d ".spack-env/view/lib" ]; then
+    
+    # Try to find LLVM prefix dynamically from Spack
+    # This is more reliable than using the view, which may not include all shared libs
+    LLVM_PREFIX=""
+    if command -v spack >/dev/null 2>&1; then
+      # Try to get LLVM location from Spack (works if LLVM is installed)
+      LLVM_PREFIX=$(spack -e . location -i llvm 2>/dev/null || true)
+    fi
+    
+    # Set LLVM path for ffigen if we found a Spack-installed LLVM
+    if [ -n "$LLVM_PREFIX" ] && [ -d "$LLVM_PREFIX/lib" ]; then
+      export CPATH="${CPATH:+$CPATH:}$LLVM_PREFIX/include"
+      export LIBRARY_PATH="${LIBRARY_PATH:+$LIBRARY_PATH:}$LLVM_PREFIX/lib"
+      export LD_LIBRARY_PATH="${LD_LIBRARY_PATH:+$LD_LIBRARY_PATH:}$LLVM_PREFIX/lib"
+    # Fallback to Spack view if available
+    elif [ -d ".spack-env/view/lib" ]; then
       export CPATH="${CPATH:+$CPATH:}.spack-env/view/include"
       export LIBRARY_PATH="${LIBRARY_PATH:+$LIBRARY_PATH:}.spack-env/view/lib"
       export LD_LIBRARY_PATH="${LD_LIBRARY_PATH:+$LD_LIBRARY_PATH:}.spack-env/view/lib"
-      # ffigen looks for libclang in specific locations; set LIBCLANG_PATH
-      export LIBCLANG_PATH=".spack-env/view/lib"
     fi
 
     # Check if libclang.so is available before running ffigen
     # ffigen requires libclang shared library which may not be available in all environments
     libclang_found=false
-    for path in ".spack-env/view/lib" "/usr/lib/llvm-21/lib" "/usr/lib/llvm-20/lib" "/usr/lib/llvm-19/lib" "/usr/lib/llvm-18/lib" "/usr/lib/llvm-17/lib" "/opt/homebrew/opt/llvm/lib" "/usr/local/opt/llvm/lib"; do
-      if [ -f "$path/libclang.so" ] || [ -f "$path/libclang.dylib" ]; then
+    libclang_path=""
+    
+    # Build search paths - include Spack LLVM prefix if found
+    # NOTE: ffigen expects the LLVM root directory (containing lib/), not the lib directory itself
+    # It looks for lib/libclang.so inside the specified path
+    search_paths=()
+    if [ -n "$LLVM_PREFIX" ]; then
+      search_paths+=("$LLVM_PREFIX")
+    fi
+    # Convert relative paths to absolute for ffigen
+    if [ -d ".spack-env/view" ]; then
+      search_paths+=("$(cd .spack-env/view && pwd)")
+    fi
+    search_paths+=("/usr/lib/llvm-21" "/usr/lib/llvm-20" "/usr/lib/llvm-19" "/usr/lib/llvm-18" "/usr/lib/llvm-17" "/opt/homebrew/opt/llvm" "/usr/local/opt/llvm")
+    
+    for path in "${search_paths[@]}"; do
+      # ffigen looks for lib/libclang.so inside the path
+      if [ -f "$path/lib/libclang.so" ] || [ -f "$path/lib/libclang.dylib" ]; then
         libclang_found=true
+        libclang_path="$path"
         break
       fi
     done
@@ -454,7 +483,30 @@ generate-ffi:
       fi
     fi
 
-    mise exec -- dart run ffigen --config ffigen.yaml
+    # Create a temporary ffigen config with the discovered LLVM path prepended
+    # This is necessary because ffigen doesn't support LIBCLANG_PATH env var
+    echo "📍 Found libclang at: $libclang_path"
+    
+    # Create temporary config with discovered path at the top of llvm-path list
+    tmp_config=$(mktemp --suffix=.yaml)
+    trap 'rm -f "$tmp_config"' EXIT
+    
+    # Use yq if available, otherwise use awk
+    if command -v yq >/dev/null 2>&1; then
+      # Use yq to prepend the path to llvm-path array
+      yq eval ".\"llvm-path\" = [\"$libclang_path\"] + .\"llvm-path\"" ffigen.yaml > "$tmp_config"
+    else
+      # Fallback: use awk to insert the path after llvm-path:
+      awk -v path="$libclang_path" '
+        /^llvm-path:/ { print; print "  - " path; next }
+        { print }
+      ' ffigen.yaml > "$tmp_config"
+    fi
+    
+    echo "📄 Using ffigen config: $tmp_config"
+    cat "$tmp_config" | grep -A5 "llvm-path:" || true
+    
+    mise exec -- dart run ffigen --config "$tmp_config"
 
 # ---------------------------------------
 # Android Build

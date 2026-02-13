@@ -23,7 +23,6 @@ BUILD_DIR="${BUILD_DIR:-docs/build}"
 mkdir -p "$BUILD_DIR" .asciidoctor/diagram-cache "$DOCS_DIR/images"
 
 # Load machine-specific configuration if present (external tool paths)
-RUBY_EXTERNAL_PREFIX=""
 OPENJDK_EXTERNAL_PREFIX=""
 GRAPHVIZ_EXTERNAL_PREFIX=""
 PLANTUML_EXTERNAL_PREFIX=""
@@ -32,18 +31,21 @@ if [ -f ".project-config" ]; then
   source ./.project-config
 fi
 
-# Activate Spack environment if available (for ruby/java/graphviz/plantuml)
+# Activate mise environment for Ruby (mise has proper OpenSSL support)
+if [ -f "mise.toml" ] && command -v mise >/dev/null 2>&1; then
+  eval "$(mise activate bash)"
+fi
+
+# Activate Spack environment if available (for java/graphviz/plantuml)
 if [ -f ".spack-activate.sh" ]; then
   # shellcheck disable=SC1091
   source ./.spack-activate.sh
 fi
 
 # Build PATH from external prefixes and Spack view
+# NOTE: Ruby is managed by mise (activated above), not Spack externals
 EXTRA_PATH=""
 # Add external tool paths to PATH (external packages are not symlinked into Spack view)
-if [ -n "$RUBY_EXTERNAL_PREFIX" ] && [ -d "$RUBY_EXTERNAL_PREFIX/bin" ]; then
-  EXTRA_PATH="$RUBY_EXTERNAL_PREFIX/bin:$EXTRA_PATH"
-fi
 if [ -n "$OPENJDK_EXTERNAL_PREFIX" ] && [ -d "$OPENJDK_EXTERNAL_PREFIX/bin" ]; then
   EXTRA_PATH="$OPENJDK_EXTERNAL_PREFIX/bin:$EXTRA_PATH"
 fi

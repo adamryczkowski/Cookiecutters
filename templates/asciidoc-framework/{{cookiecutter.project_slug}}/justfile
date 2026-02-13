@@ -38,13 +38,12 @@ setup: install-deps bundle-install install-hooks setup-math-fonts
 {% endif %}
 {% raw %}
 
-# Install dependencies (Spack for Ruby/Java/Graphviz/PlantUML)
+# Install dependencies (mise for Ruby, Spack for Java/Graphviz/PlantUML)
 install-deps:
     #!/usr/bin/env bash
     set -euo pipefail
 
     # Load machine-specific configuration if present (external tool paths)
-    RUBY_EXTERNAL_PREFIX=""
     OPENJDK_EXTERNAL_PREFIX=""
     GRAPHVIZ_EXTERNAL_PREFIX=""
     PLANTUML_EXTERNAL_PREFIX=""
@@ -52,8 +51,24 @@ install-deps:
       source ./.project-config
     fi
 
+    # Install Ruby via mise (mise has proper OpenSSL support, unlike Spack Ruby)
+    # mise.toml specifies the Ruby version
+    if [ -f "mise.toml" ]; then
+      if command -v mise >/dev/null 2>&1; then
+        echo "Installing Ruby via mise..."
+        mise trust -y . 2>/dev/null || true
+        mise install
+        # Activate mise environment
+        eval "$(mise activate bash)"
+      else
+        echo "ERROR: mise is required but not installed." >&2
+        echo "Install mise: https://mise.jdx.dev/getting-started.html" >&2
+        exit 1
+      fi
+    fi
+
     # Bootstrap Spack and install tools if spack.yaml exists
-    # This project uses Spack for toolchain management (no mise)
+    # Spack is used for Java, Graphviz, PlantUML (NOT Ruby - that's via mise)
     if [ -f "spack.yaml" ]; then
       bash ./scripts/spack-ensure.sh
       if [ -f ".spack-activate.sh" ]; then
@@ -64,9 +79,6 @@ install-deps:
     # Build PATH from external prefixes and Spack view
     EXTRA_PATH=""
     # Add external tool paths to PATH (external packages are not symlinked into Spack view)
-    if [ -n "$RUBY_EXTERNAL_PREFIX" ] && [ -d "$RUBY_EXTERNAL_PREFIX/bin" ]; then
-      EXTRA_PATH="$RUBY_EXTERNAL_PREFIX/bin:$EXTRA_PATH"
-    fi
     if [ -n "$OPENJDK_EXTERNAL_PREFIX" ] && [ -d "$OPENJDK_EXTERNAL_PREFIX/bin" ]; then
       EXTRA_PATH="$OPENJDK_EXTERNAL_PREFIX/bin:$EXTRA_PATH"
     fi
@@ -85,17 +97,13 @@ install-deps:
     fi
 
     # Determine which Ruby to use
-    # Priority: External Ruby > Spack view Ruby > system Ruby
+    # Priority: mise Ruby > system Ruby (Spack Ruby removed due to OpenSSL issues)
     RUBY_BIN=""
-    if [ -n "$RUBY_EXTERNAL_PREFIX" ] && [ -x "$RUBY_EXTERNAL_PREFIX/bin/ruby" ]; then
-      RUBY_BIN="$RUBY_EXTERNAL_PREFIX/bin/ruby"
-    elif [ -x ".spack-env/view/bin/ruby" ]; then
-      RUBY_BIN=".spack-env/view/bin/ruby"
-    elif command -v ruby >/dev/null 2>&1; then
+    if command -v ruby >/dev/null 2>&1; then
       RUBY_BIN="$(command -v ruby)"
     else
-      echo "Ruby is not available. Spack environment not set up correctly." >&2
-      echo "Please run 'just setup' to bootstrap Spack and install Ruby." >&2
+      echo "Ruby is not available. mise environment not set up correctly." >&2
+      echo "Please ensure mise is installed and run 'just setup'." >&2
       exit 1
     fi
 
@@ -128,38 +136,39 @@ bundle-install:
     #!/usr/bin/env bash
     set -euo pipefail
 
-    # Load machine-specific configuration if present (external tool paths)
-    RUBY_EXTERNAL_PREFIX=""
-    if [ -f ".project-config" ]; then
-      source ./.project-config
+    # Activate mise environment for Ruby
+    if [ -f "mise.toml" ] && command -v mise >/dev/null 2>&1; then
+      eval "$(mise activate bash)"
     fi
 
-    # Activate Spack environment if available
+    # Activate Spack environment if available (for native extension dependencies)
     if [ -f ".spack-activate.sh" ]; then
       source ./.spack-activate.sh
     fi
 
-    # Build PATH from external Ruby prefix and Spack view
-    EXTRA_PATH=""
-    if [ -n "$RUBY_EXTERNAL_PREFIX" ] && [ -d "$RUBY_EXTERNAL_PREFIX/bin" ]; then
-      EXTRA_PATH="$RUBY_EXTERNAL_PREFIX/bin:$EXTRA_PATH"
-    fi
+    # Add Spack view to PATH (for native extension dependencies like cairo, pango)
     if [ -d ".spack-env/view/bin" ]; then
-      EXTRA_PATH="$(pwd)/.spack-env/view/bin:$EXTRA_PATH"
-    fi
-    if [ -n "$EXTRA_PATH" ]; then
-      export PATH="$EXTRA_PATH$PATH"
+      export PATH="$(pwd)/.spack-env/view/bin:$PATH"
     fi
 
-    # Set LD_LIBRARY_PATH and PKG_CONFIG_PATH for Spack-provided libraries
-    # This is needed for gems with native extensions (e.g., mathematical gem needs libjpeg, cairo, pango)
+    # Set library and include paths for Spack-provided dependencies
+    # This is needed for gems with native extensions (e.g., mathematical gem needs libxml2, cairo, pango)
+    # - LD_LIBRARY_PATH: runtime library loading
+    # - LIBRARY_PATH: linker library search path (for -lxml2 etc.)
+    # - CPATH: compiler include search path
+    # - PKG_CONFIG_PATH: pkg-config .pc files
     if [ -d ".spack-env/view/lib" ]; then
       export LD_LIBRARY_PATH="$(pwd)/.spack-env/view/lib${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
+      export LIBRARY_PATH="$(pwd)/.spack-env/view/lib${LIBRARY_PATH:+:$LIBRARY_PATH}"
       export PKG_CONFIG_PATH="$(pwd)/.spack-env/view/lib/pkgconfig${PKG_CONFIG_PATH:+:$PKG_CONFIG_PATH}"
     fi
     if [ -d ".spack-env/view/lib64" ]; then
       export LD_LIBRARY_PATH="$(pwd)/.spack-env/view/lib64${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
+      export LIBRARY_PATH="$(pwd)/.spack-env/view/lib64${LIBRARY_PATH:+:$LIBRARY_PATH}"
       export PKG_CONFIG_PATH="$(pwd)/.spack-env/view/lib64/pkgconfig${PKG_CONFIG_PATH:+:$PKG_CONFIG_PATH}"
+    fi
+    if [ -d ".spack-env/view/include" ]; then
+      export CPATH="$(pwd)/.spack-env/view/include${CPATH:+:$CPATH}"
     fi
 
     # Install bundler if missing
@@ -277,7 +286,12 @@ format: install-deps
     #!/usr/bin/env bash
     set -euo pipefail
 
-    # Activate Spack environment if available
+    # Activate mise environment for Ruby
+    if [ -f "mise.toml" ] && command -v mise >/dev/null 2>&1; then
+      eval "$(mise activate bash)"
+    fi
+
+    # Activate Spack environment if available (for Java, Graphviz, PlantUML)
     if [ -f ".spack-activate.sh" ]; then
       source ./.spack-activate.sh
     fi
@@ -322,7 +336,12 @@ validate: format
     #!/usr/bin/env bash
     set -euo pipefail
 
-    # Activate Spack environment if available
+    # Activate mise environment for Ruby
+    if [ -f "mise.toml" ] && command -v mise >/dev/null 2>&1; then
+      eval "$(mise activate bash)"
+    fi
+
+    # Activate Spack environment if available (for Java, Graphviz, PlantUML)
     if [ -f ".spack-activate.sh" ]; then
       source ./.spack-activate.sh
     fi
@@ -469,6 +488,7 @@ setup-math-fonts:
     fi
 
 # Deep clean (also removes Bundler install dir and Spack env)
+# Note: mise-installed Ruby is managed globally by mise, not cleaned here
 clean-deep: clean
     #!/usr/bin/env bash
     set -euo pipefail

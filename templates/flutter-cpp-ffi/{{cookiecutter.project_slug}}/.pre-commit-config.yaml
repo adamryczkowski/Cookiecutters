@@ -107,14 +107,6 @@ repos:
         stages: [pre-push]
 
   # =============================================================================
-  # Kotlin
-  # =============================================================================
-  - repo: https://github.com/macisamuele/language-formatters-pre-commit-hooks
-    rev: v2.15.0
-    hooks:
-      - id: pretty-format-kotlin
-        args: [--autofix]
-
   # =============================================================================
   # Local Hooks
   # =============================================================================
@@ -152,6 +144,14 @@ repos:
         files: \.(c|cc|cpp|cxx|h|hpp)$
         exclude: build/
         stages: [pre-push]
+
+      # Kotlin formatting (uses mise-managed Java)
+      - id: ktlint
+        name: KTLint
+        entry: bash -c 'mise exec -- ktlint --format "$@"' --
+        language: system
+        files: \.kt$
+        pass_filenames: true
 
       # Dart/Flutter hooks (use mise exec to access mise-managed tools)
       - id: dart-format
