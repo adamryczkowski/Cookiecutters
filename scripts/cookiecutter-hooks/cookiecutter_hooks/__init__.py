@@ -33,6 +33,16 @@ from cookiecutter_hooks.precommit import (
     get_fragments_for_template,
     merge_fragments,
 )
+from cookiecutter_hooks.shared_templates import (
+    RenderResult,
+    SharedTemplateManager,
+    TemplateInfo,
+)
+from cookiecutter_hooks.template_context import (
+    TemplateContextBuilder,
+    Toolchain,
+    get_default_templates_dir,
+)
 
 __all__ = [
     "run",
@@ -65,4 +75,11 @@ __all__ = [
     "generate_test_recipe",
     # Modular script composition
     "ModularScriptComposer",
+    # Shared templates (Milestone 7)
+    "SharedTemplateManager",
+    "TemplateInfo",
+    "RenderResult",
+    "TemplateContextBuilder",
+    "Toolchain",
+    "get_default_templates_dir",
 ]
