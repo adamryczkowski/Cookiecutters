@@ -1,0 +1,22 @@
+{
+  "version": "1.0.0",
+  "description": "Shared shell scripts for cookiecutter templates",
+  "files": {
+    "check-remote-ahead.sh": {
+      "sha256": "ec256430aad287f6040e94d7cf1646da7e1518131d0c7e710ce8fab448e11108",
+      "description": "Check if remote branch is ahead of local"
+    },
+    "mamba-ensure.sh": {
+      "sha256": "452d9767db5f83fc761b7012b80eeff7de0a2b666f07369f811214f11115984c",
+      "description": "Ensure mamba/micromamba environment is ready"
+    },
+    "run-in-env.sh": {
+      "sha256": "5b9601fde9a5a8b053b5e572aaa1b514e04a0fd1dfb0b538964ae9509aae0d72",
+      "description": "Run command in project environment"
+    },
+    "rust-ensure.sh": {
+      "sha256": "bccb8278c4bd02508afe43e68fc3d8949fb8c04425baa21ed2cd547acce5fa35",
+      "description": "Ensure Rust toolchain is available"
+    }
+  }
+}
