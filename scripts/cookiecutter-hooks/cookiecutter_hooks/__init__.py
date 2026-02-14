@@ -27,6 +27,7 @@ from cookiecutter_hooks.justfile_modules import (
     get_modules_for_template,
 )
 from cookiecutter_hooks.logging import PostGenLogger
+from cookiecutter_hooks.modular_script_composer import ModularScriptComposer
 from cookiecutter_hooks.precommit import (
     PrecommitConfigManager,
     get_fragments_for_template,
@@ -62,4 +63,6 @@ __all__ = [
     "generate_format_recipe",
     "generate_validate_recipe",
     "generate_test_recipe",
+    # Modular script composition
+    "ModularScriptComposer",
 ]
