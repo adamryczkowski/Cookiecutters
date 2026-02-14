@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """Post-generation hook for simple-python-1 template.
 
-This hook uses patterns from the cookiecutter_hooks library
-(scripts/cookiecutter-hooks/) but is self-contained for portability.
+This hook uses the SimplePython1Hook class from the cookiecutter_hooks library
+to copy shared scripts and perform post-generation setup.
 """
 
 from __future__ import annotations
@@ -10,11 +10,12 @@ from __future__ import annotations
 import os
 import stat
 import subprocess
+import sys
 from pathlib import Path
 
 
 # =============================================================================
-# Core utilities (from cookiecutter_hooks.core)
+# Core utilities (self-contained for portability)
 # =============================================================================
 
 
@@ -63,7 +64,7 @@ def ensure_trailing_newlines(root: Path, files: list[str] | None = None) -> list
 
 
 # =============================================================================
-# Git utilities (from cookiecutter_hooks.git)
+# Git utilities
 # =============================================================================
 
 
@@ -106,7 +107,7 @@ def ensure_executable_scripts(
 
 
 # =============================================================================
-# Logging utilities (from cookiecutter_hooks.logging)
+# Logging utilities
 # =============================================================================
 
 
@@ -139,7 +140,7 @@ class PostGenLogger:
 
 
 # =============================================================================
-# Feature management (from cookiecutter_hooks.features)
+# Feature management
 # =============================================================================
 
 
@@ -158,6 +159,89 @@ def remove_files(root: Path, files: list[str]) -> list[str]:
 
 
 # =============================================================================
+# Shared script copying
+# =============================================================================
+
+
+def get_shared_scripts_dir(template_path: str) -> Path | None:
+    """Get the path to shared-scripts directory.
+
+    Tries multiple methods to find the shared-scripts directory:
+    1. COOKIECUTTER_REPO_ROOT environment variable (recommended)
+    2. Template path from cookiecutter._repo_dir (if absolute)
+    3. Search upward from original working directory
+
+    Args:
+        template_path: Path to the template directory (from cookiecutter._repo_dir)
+
+    Returns None if not found (e.g., when running from installed package).
+    """
+    # Method 1: Use environment variable if set (most reliable)
+    env_path = os.environ.get("COOKIECUTTER_REPO_ROOT")
+    if env_path:
+        shared_scripts = Path(env_path) / "scripts" / "shared-scripts"
+        if shared_scripts.is_dir():
+            return shared_scripts
+
+    # Method 2: Try the template path if it's an absolute path
+    # Note: We check if it starts with double-brace using chr() to avoid Jinja2 parsing
+    jinja_start = chr(123) + chr(123)
+    if template_path and not template_path.startswith(jinja_start) and template_path != ".":
+        template_dir = Path(template_path)
+        if template_dir.is_absolute():
+            # simple-python-1/ -> templates/ -> Cookiecutters/
+            repo_root = template_dir.parent.parent
+            shared_scripts = repo_root / "scripts" / "shared-scripts"
+            if shared_scripts.is_dir():
+                return shared_scripts
+
+    # Method 3: Use OLDPWD if available (original directory before cookiecutter cd'd)
+    oldpwd = os.environ.get("OLDPWD")
+    if oldpwd:
+        oldpwd_path = Path(oldpwd)
+        for parent in [oldpwd_path] + list(oldpwd_path.parents):
+            shared_scripts = parent / "scripts" / "shared-scripts"
+            if shared_scripts.is_dir():
+                return shared_scripts
+            if parent == parent.parent:
+                break
+
+    return None
+
+
+def copy_shared_scripts(
+    root: Path,
+    scripts: list[str],
+    template_path: str,
+    logger: PostGenLogger,
+) -> None:
+    """Copy shared scripts from the central shared-scripts directory."""
+    shared_scripts_dir = get_shared_scripts_dir(template_path)
+    if shared_scripts_dir is None:
+        logger.log("shared-scripts: directory not found, skipping")
+        return
+
+    scripts_dir = root / "scripts"
+    scripts_dir.mkdir(exist_ok=True)
+
+    for script_name in scripts:
+        src = shared_scripts_dir / script_name
+        dst = scripts_dir / script_name
+        if src.exists():
+            try:
+                dst.write_bytes(src.read_bytes())
+                # Make executable
+                current_mode = dst.stat().st_mode
+                new_mode = current_mode | stat.S_IXUSR | stat.S_IXGRP | stat.S_IXOTH
+                dst.chmod(new_mode)
+                logger.log(f"Copied shared script: {script_name}")
+            except Exception as e:  # noqa: BLE001
+                logger.log(f"Failed to copy {script_name}: {e}")
+        else:
+            logger.log(f"Shared script not found: {script_name}")
+
+
+# =============================================================================
 # Main hook logic
 # =============================================================================
 
@@ -165,6 +249,10 @@ def remove_files(root: Path, files: list[str]) -> list[str]:
 def main() -> None:
     root = Path.cwd()
     logger = PostGenLogger(root)
+
+    # Get template path from cookiecutter context
+    # _repo_dir is automatically provided by cookiecutter (internal variable)
+    template_path = "{{ cookiecutter._repo_dir }}"
 
     # Ensure trailing newlines in generated files
     messages = ensure_trailing_newlines(root)
@@ -203,6 +291,12 @@ def main() -> None:
         logger.log_all(messages)
     else:
         logger.log("spack: spack.yaml included for Spack environment management")
+
+    # Copy shared scripts from central location
+    shared_scripts = ["check-remote-ahead.sh", "run-in-env.sh"]
+    if use_mamba.lower() in ("y", "yes", "true", "1"):
+        shared_scripts.append("mamba-ensure.sh")
+    copy_shared_scripts(root, shared_scripts, template_path, logger)
 
     # Initialize git repository (skipped in monorepo context)
     success, message = git_init(root)

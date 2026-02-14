@@ -1405,7 +1405,8 @@ apply-the-template template_name project_path:
       extra_args+=("_plantuml_external_prefix=$plantuml_external_prefix")
     fi
     # Generate project using config file for author defaults and extra args for template-specific values
-    cookiecutter --config-file "$tmpcfg" "$tmpl" -o "$parent" project_name="$name" repo_name="$target_basename" "${extra_args[@]}"
+    # Set COOKIECUTTER_REPO_ROOT so hooks can find shared-scripts
+    COOKIECUTTER_REPO_ROOT="$(pwd)" cookiecutter --config-file "$tmpcfg" "$tmpl" -o "$parent" project_name="$name" repo_name="$target_basename" "${extra_args[@]}"
     rm -f "$tmpcfg"
     # Compute newly created directory
     after="$(find "$parent" -mindepth 1 -maxdepth 1 -type d -printf '%f\n' | sort)"
@@ -1544,7 +1545,8 @@ test-the-template template_name:
     fi
 
     # shellcheck disable=SC2086
-    cookiecutter "$tmpl" --no-input -o "$tmp" $extra_context
+    # Set COOKIECUTTER_REPO_ROOT so hooks can find shared-scripts
+    COOKIECUTTER_REPO_ROOT="$(pwd)" cookiecutter "$tmpl" --no-input -o "$tmp" $extra_context
     projdir="$(find "$tmp" -mindepth 1 -maxdepth 1 -type d | head -n1 || true)"
     if [ -z "$projdir" ]; then
       echo "Failed to locate generated project directory under $tmp" >&2

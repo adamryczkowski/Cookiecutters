@@ -10,6 +10,7 @@ from cookiecutter_hooks.env_managers import (
 )
 from cookiecutter_hooks.features import FeatureManager
 from cookiecutter_hooks.git import ensure_executable_scripts, git_init
+from cookiecutter_hooks.hooks import SimplePython1Hook
 from cookiecutter_hooks.justfile_integration import (
     ActivationStrategy,
     JustfileConfig,
@@ -86,4 +87,6 @@ __all__ = [
     # Base hook (Milestone 8)
     "BasePostGenHook",
     "TemplateSpec",
+    # Concrete hooks (Milestone 10+)
+    "SimplePython1Hook",
 ]
