@@ -1,5 +1,6 @@
 """Shared library for cookiecutter post-generation hooks."""
 
+from cookiecutter_hooks.base_hook import BasePostGenHook, TemplateSpec
 from cookiecutter_hooks.core import ensure_trailing_newlines, is_monorepo_context, run
 from cookiecutter_hooks.env_managers import (
     EnvManager,
@@ -82,4 +83,7 @@ __all__ = [
     "TemplateContextBuilder",
     "Toolchain",
     "get_default_templates_dir",
+    # Base hook (Milestone 8)
+    "BasePostGenHook",
+    "TemplateSpec",
 ]
