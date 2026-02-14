@@ -1,0 +1,44 @@
+{#- main_skeleton.sh.j2 - main() function skeleton for spack-ensure.sh -#}
+{#- This template generates the main() function with validation fragments -#}
+{#- validation_fragments: list of rendered fragment strings to include -#}
+# Main entry point
+function main() {
+	local spack_location
+
+	# Fast path: if environment is already fully set up, skip everything
+	if is_environment_ready; then
+		log_info "Spack environment already fully configured, skipping setup"
+		return 0
+	fi
+{% for fragment in validation_fragments %}
+{{ fragment }}
+{% endfor %}
+	# Find or install Spack
+	if spack_location=$(find_spack); then
+		log_info "Found Spack at: $spack_location"
+	else
+		log_info "Spack not found, installing..."
+		install_spack
+		spack_location="$SPACK_USER_DIR"
+	fi
+
+	# Set up Spack environment
+	setup_spack_env "$spack_location"
+{% if toolchain.has_cpp %}
+
+	# Ensure both compilers are available
+	if [[ -n "$GCC_VERSION" ]] && [[ -n "$LLVM_VERSION" ]]; then
+		ensure_compilers "$GCC_VERSION" "$LLVM_VERSION"
+	fi
+
+	# Ensure build tools are available
+	if [[ -n "$CMAKE_VERSION" ]] && [[ -n "$NINJA_VERSION" ]]; then
+		ensure_build_tools "$CMAKE_VERSION" "$NINJA_VERSION"
+	fi
+{% endif %}
+
+	# Ensure project environment
+	ensure_project_env
+}
+
+main "$@"

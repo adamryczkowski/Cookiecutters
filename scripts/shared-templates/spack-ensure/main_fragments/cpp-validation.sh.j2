@@ -1,0 +1,14 @@
+{#- main_fragments/cpp-validation.sh.j2 - C++ validation calls for main() -#}
+{#- This fragment is included in main() when cpp-validation module is enabled -#}
+	# Validate both compiler versions meet C++23 requirements
+	if [[ -n "$GCC_VERSION" ]]; then
+		if ! validate_gcc_version "$GCC_VERSION"; then
+			exit 1
+		fi
+	fi
+
+	if [[ -n "$LLVM_VERSION" ]]; then
+		if ! validate_llvm_version "$LLVM_VERSION"; then
+			exit 1
+		fi
+	fi

@@ -1,0 +1,84 @@
+{# spack.yaml.j2 - Parameterized Spack environment configuration #}
+{# Parameters: #}
+{#   - cookiecutter: dict with cookiecutter variables #}
+{#   - toolchain: Toolchain object with language/version info #}
+{#   - specs: list of additional specs (optional) #}
+---
+# Spack environment for {{ cookiecutter.project_name }}
+# This file defines system-level dependencies managed by Spack.
+{% if toolchain.has_cpp %}
+# Both GCC and LLVM are installed to support the full build matrix (gcc/llvm × Debug/Release).
+{% endif %}
+# See: https://spack.readthedocs.io/en/latest/environments.html
+{% if toolchain.has_cpp %}
+#
+# VERSION MATCHING STRATEGY:
+# - Compilers (gcc, llvm): Use @ (version range) to allow reusing compatible installed versions
+#   For compilers, major version compatibility is sufficient (e.g., llvm@21 can use llvm@21.1.8)
+{% if toolchain.has_python %}
+# - Python: Use @ with major.minor to match any patch version (e.g., 3.12 matches 3.12.12)
+{% endif %}
+# - Build tools (cmake, ninja): Use @= for exact version matching
+# The spack-ensure.sh script pre-checks for compatible versions before concretization
+{% endif %}
+spack:
+  # Root specs for this project
+  specs:
+{% if toolchain.has_python %}
+    # Using @X.Y to match any patch version (e.g., 3.12 matches 3.12.12)
+    # This allows Spack to pick a version with a valid checksum
+    - python@{{ cookiecutter._python_version }}
+{% endif %}
+{% if toolchain.has_cpp %}
+    # Compilers for matrix builds (gcc/llvm × Debug/Release)
+    # Using @ (version range) for compilers to allow reusing compatible installed versions
+    # For compilers, major version compatibility is sufficient (e.g., gcc@15 can use gcc@15.2.0)
+    # The spack-ensure.sh script pre-checks for compatible versions before concretization
+    - gcc@{{ cookiecutter._gcc_version }}
+    - llvm@{{ cookiecutter._llvm_version }}
+    # Build tools - exact version matching with @=
+    - cmake@={{ cookiecutter._cmake_version }}
+    - ninja@={{ cookiecutter._ninja_version }}
+    # Static analysis and debugging tools
+    - cppcheck
+    - valgrind
+{% endif %}
+{% if toolchain.has_node %}
+    # Node.js for frontend tooling
+    - node@{{ cookiecutter._node_version }}
+{% endif %}
+{% if toolchain.has_rust %}
+    # Rust with development tools
+    - rust@{{ cookiecutter._rust_version }}+dev+src
+{% endif %}
+{% for spec in specs | default([]) %}
+    - {{ spec }}
+{% endfor %}
+{% if toolchain.has_cpp %}
+
+  # Create a unified view with symlinks for easy PATH integration
+  # Using link:roots to only include root specs in the view, avoiding
+  # conflicts from duplicate dependencies built with different compilers
+  view:
+    default:
+      root: .spack-env/view
+      link: roots
+
+  # Allow duplicate dependencies built with different compilers
+  # This is necessary because gcc@15.2.0 and llvm@21.1.4 were built with gcc@13.3.0
+  # and their dependencies use gcc@13.3.0, while other packages may use gcc@15.2.0
+  concretizer:
+    unify: when_possible
+{% else %}
+  # Create a unified view with symlinks for easy PATH integration
+  view: true
+  # Prefer to deduplicate dependency trees across root specs
+  concretizer:
+    unify: when_possible
+    reuse: true
+{% endif %}
+  # Package requirements to avoid broken/future versions
+  packages:
+    ncurses:
+      # Require exactly stable 6.5 release (avoid broken "current" snapshots with future dates)
+      require: '@=6.5'

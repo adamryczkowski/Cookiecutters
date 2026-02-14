@@ -1,0 +1,25 @@
+{#- python-validation.sh.j2 - Python version validation module for spack-ensure.sh -#}
+{#- This module is opt-in and provides Python version validation functions -#}
+# Python version from cookiecutter
+PYTHON_VERSION="{{ cookiecutter._python_version }}"
+
+# Minimum Python version
+MIN_PYTHON_VERSION="{{ toolchain.min_python_version | default('3.12') }}"
+
+# Validate Python version meets minimum requirements
+function validate_python_version() {
+	local python_version="$1"
+
+	# Compare versions using sort -V
+	local min_version="$MIN_PYTHON_VERSION"
+	local result
+	result=$(printf '%s\n%s' "$min_version" "$python_version" | sort -V | head -n1)
+
+	if [[ "$result" != "$min_version" ]]; then
+		log_error "Python version $python_version is below minimum required: $min_version"
+		return 1
+	fi
+
+	log_info "Python version $python_version meets requirements"
+	return 0
+}

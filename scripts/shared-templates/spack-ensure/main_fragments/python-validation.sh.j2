@@ -1,0 +1,8 @@
+{#- main_fragments/python-validation.sh.j2 - Python validation calls for main() -#}
+{#- This fragment is included in main() when python-validation module is enabled -#}
+	# Validate Python version
+	if [[ -n "$PYTHON_VERSION" ]]; then
+		if ! validate_python_version "$PYTHON_VERSION"; then
+			exit 1
+		fi
+	fi

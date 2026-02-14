@@ -1,0 +1,19 @@
+{# environment.yml.j2 - Parameterized mamba/conda environment configuration #}
+{# Parameters: #}
+{#   - cookiecutter: dict with cookiecutter variables #}
+{#   - package_name: name of the conda environment (defaults to cookiecutter.package_name) #}
+{#   - python_version: Python version (defaults to cookiecutter._python_version) #}
+{#   - channels: list of conda channels (defaults to [conda-forge]) #}
+{#   - dependencies: list of additional dependencies (optional) #}
+---
+# mamba/micromamba environment for {{ cookiecutter.project_name }}
+# This file defines system-level dependencies managed by mamba.
+# See: https://mamba.readthedocs.io/en/latest/user_guide/micromamba.html
+name: {{ package_name | default(cookiecutter.package_name) }}
+channels: {{ channels | default(['conda-forge']) | tojson }}
+dependencies:
+  - python={{ python_version | default(cookiecutter._python_version) }}
+  - pip
+{% for dep in dependencies | default([]) %}
+  - {{ dep }}
+{% endfor %}
