@@ -21,8 +21,11 @@ from monorepo_builder.templates.discovery import (
     TemplateMetadata,
 )
 from monorepo_builder.templates.generator import (
+    COOKIECUTTER_REPO_ROOT_ENV_VAR,
+    MONOREPO_BUILDER_ENV_VAR,
     GenerationResult,
     TemplateGenerator,
+    monorepo_context,
 )
 from monorepo_builder.templates.source_detector import (
     FALLBACK_TEMPLATES_PATH,
@@ -41,6 +44,7 @@ from monorepo_builder.templates.validation import (
 
 __all__ = [
     "AdapterRegistry",
+    "COOKIECUTTER_REPO_ROOT_ENV_VAR",
     "CppTemplateAdapter",
     "DependencyFormat",
     "DocumentationTemplateAdapter",
@@ -48,6 +52,7 @@ __all__ = [
     "GenerationResult",
     "MixedTemplateAdapter",
     "MobileTemplateAdapter",
+    "MONOREPO_BUILDER_ENV_VAR",
     "PresentationTemplateAdapter",
     "PythonTemplateAdapter",
     "RECOMMENDED_JUSTFILE_ACTIONS",
@@ -67,5 +72,6 @@ __all__ = [
     "ValidationResult",
     "get_adapter_for_category",
     "get_adapter_for_template",
+    "monorepo_context",
     "validate_templates",
 ]

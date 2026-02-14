@@ -27,23 +27,47 @@ logger = logging.getLogger(__name__)
 # in a monorepo context. Hooks should check for this and skip git init.
 MONOREPO_BUILDER_ENV_VAR = "MONOREPO_BUILDER"
 
+# Environment variable that tells template hooks where to find shared scripts.
+# This is the root of the Cookiecutters repository.
+COOKIECUTTER_REPO_ROOT_ENV_VAR = "COOKIECUTTER_REPO_ROOT"
+
 
 @contextmanager
-def monorepo_context() -> Iterator[None]:
-    """Context manager that sets MONOREPO_BUILDER environment variable.
+def monorepo_context(repo_root: Path | None = None) -> Iterator[None]:
+    """Context manager that sets environment variables for monorepo generation.
 
-    Template hooks should check for this variable and skip git initialization
-    when running in a monorepo context.
+    Sets MONOREPO_BUILDER=1 to signal to template hooks that they're running
+    in a monorepo context and should skip git initialization.
+
+    Optionally sets COOKIECUTTER_REPO_ROOT to tell template hooks where to
+    find shared scripts and templates.
+
+    Args:
+        repo_root: Optional path to the Cookiecutters repository root.
+                  If provided, sets COOKIECUTTER_REPO_ROOT environment variable.
     """
-    old_value = os.environ.get(MONOREPO_BUILDER_ENV_VAR)
+    old_monorepo_value = os.environ.get(MONOREPO_BUILDER_ENV_VAR)
+    old_repo_root_value = os.environ.get(COOKIECUTTER_REPO_ROOT_ENV_VAR)
+
     os.environ[MONOREPO_BUILDER_ENV_VAR] = "1"
+    if repo_root is not None:
+        os.environ[COOKIECUTTER_REPO_ROOT_ENV_VAR] = str(repo_root)
+
     try:
         yield
     finally:
-        if old_value is None:
+        # Restore MONOREPO_BUILDER
+        if old_monorepo_value is None:
             os.environ.pop(MONOREPO_BUILDER_ENV_VAR, None)
         else:
-            os.environ[MONOREPO_BUILDER_ENV_VAR] = old_value
+            os.environ[MONOREPO_BUILDER_ENV_VAR] = old_monorepo_value
+
+        # Restore COOKIECUTTER_REPO_ROOT
+        if repo_root is not None:
+            if old_repo_root_value is None:
+                os.environ.pop(COOKIECUTTER_REPO_ROOT_ENV_VAR, None)
+            else:
+                os.environ[COOKIECUTTER_REPO_ROOT_ENV_VAR] = old_repo_root_value
 
 
 @dataclass
@@ -213,6 +237,8 @@ class TemplateGenerator:
 
         The MONOREPO_BUILDER environment variable is set during generation
         to signal to template hooks that they should skip git initialization.
+        The COOKIECUTTER_REPO_ROOT environment variable is also set to tell
+        template hooks where to find shared scripts and templates.
 
         Args:
             config: SubprojectConfig with template and context information
@@ -246,9 +272,15 @@ class TemplateGenerator:
             target_path,
         )
 
-        # Use monorepo_context to set MONOREPO_BUILDER env var
-        # This signals to template hooks to skip git init
-        with monorepo_context():
+        # Determine the Cookiecutters repository root from templates directory
+        # templates_dir is the parent of individual template directories
+        # repo_root is the parent of templates_dir
+        repo_root = self.discovery.templates_dir.parent
+
+        # Use monorepo_context to set environment variables:
+        # - MONOREPO_BUILDER=1: signals to template hooks to skip git init
+        # - COOKIECUTTER_REPO_ROOT: tells hooks where to find shared scripts
+        with monorepo_context(repo_root=repo_root):
             result = self.generate(
                 template=template_info,
                 output_dir=output_dir,

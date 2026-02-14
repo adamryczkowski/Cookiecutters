@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import os
 from pathlib import Path
 
 import pytest
@@ -11,6 +12,11 @@ from monorepo_builder.templates import (
     GenerationResult,
     TemplateDiscovery,
     TemplateGenerator,
+)
+from monorepo_builder.templates.generator import (
+    COOKIECUTTER_REPO_ROOT_ENV_VAR,
+    MONOREPO_BUILDER_ENV_VAR,
+    monorepo_context,
 )
 
 
@@ -518,3 +524,70 @@ class TestTemplateGeneratorWithRealTemplates:
         assert result.output_path is not None
         assert result.output_path.exists()
         assert (result.output_path / "pyproject.toml").exists()
+
+
+class TestMonorepoContext:
+    """Tests for monorepo_context context manager."""
+
+    def test_sets_monorepo_builder_env_var(self) -> None:
+        """Test that MONOREPO_BUILDER is set to '1' inside context."""
+        # Ensure clean state
+        os.environ.pop(MONOREPO_BUILDER_ENV_VAR, None)
+
+        with monorepo_context():
+            assert os.environ.get(MONOREPO_BUILDER_ENV_VAR) == "1"
+
+        # Should be cleaned up after context
+        assert os.environ.get(MONOREPO_BUILDER_ENV_VAR) is None
+
+    def test_sets_cookiecutter_repo_root_when_provided(self, tmp_path: Path) -> None:
+        """Test that COOKIECUTTER_REPO_ROOT is set when repo_root is provided."""
+        # Ensure clean state
+        os.environ.pop(COOKIECUTTER_REPO_ROOT_ENV_VAR, None)
+
+        with monorepo_context(repo_root=tmp_path):
+            assert os.environ.get(COOKIECUTTER_REPO_ROOT_ENV_VAR) == str(tmp_path)
+
+        # Should be cleaned up after context
+        assert os.environ.get(COOKIECUTTER_REPO_ROOT_ENV_VAR) is None
+
+    def test_does_not_set_repo_root_when_not_provided(self) -> None:
+        """Test that COOKIECUTTER_REPO_ROOT is not set when repo_root is None."""
+        # Ensure clean state
+        os.environ.pop(COOKIECUTTER_REPO_ROOT_ENV_VAR, None)
+
+        with monorepo_context():
+            assert os.environ.get(COOKIECUTTER_REPO_ROOT_ENV_VAR) is None
+
+    def test_restores_previous_values(self, tmp_path: Path) -> None:
+        """Test that previous environment values are restored after context."""
+        # Set up previous values
+        os.environ[MONOREPO_BUILDER_ENV_VAR] = "previous"
+        os.environ[COOKIECUTTER_REPO_ROOT_ENV_VAR] = "/previous/path"
+
+        try:
+            with monorepo_context(repo_root=tmp_path):
+                assert os.environ.get(MONOREPO_BUILDER_ENV_VAR) == "1"
+                assert os.environ.get(COOKIECUTTER_REPO_ROOT_ENV_VAR) == str(tmp_path)
+
+            # Previous values should be restored
+            assert os.environ.get(MONOREPO_BUILDER_ENV_VAR) == "previous"
+            assert os.environ.get(COOKIECUTTER_REPO_ROOT_ENV_VAR) == "/previous/path"
+        finally:
+            # Clean up
+            os.environ.pop(MONOREPO_BUILDER_ENV_VAR, None)
+            os.environ.pop(COOKIECUTTER_REPO_ROOT_ENV_VAR, None)
+
+    def test_handles_exception_and_restores_env(self, tmp_path: Path) -> None:
+        """Test that environment is restored even when exception occurs."""
+        os.environ.pop(MONOREPO_BUILDER_ENV_VAR, None)
+        os.environ.pop(COOKIECUTTER_REPO_ROOT_ENV_VAR, None)
+
+        with pytest.raises(ValueError):
+            with monorepo_context(repo_root=tmp_path):
+                assert os.environ.get(MONOREPO_BUILDER_ENV_VAR) == "1"
+                raise ValueError("Test exception")
+
+        # Should still be cleaned up
+        assert os.environ.get(MONOREPO_BUILDER_ENV_VAR) is None
+        assert os.environ.get(COOKIECUTTER_REPO_ROOT_ENV_VAR) is None
