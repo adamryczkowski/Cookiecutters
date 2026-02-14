@@ -194,12 +194,96 @@ def remove_shell_hooks_from_precommit(root: Path) -> list[str]:
 
 
 # =============================================================================
+# Shared script copying
+# =============================================================================
+
+
+def get_shared_scripts_dir(template_path: str) -> Path | None:
+    """Get the path to shared-scripts directory.
+
+    Tries multiple methods to find the shared-scripts directory:
+    1. COOKIECUTTER_REPO_ROOT environment variable (recommended)
+    2. Template path from cookiecutter._repo_dir (if absolute)
+    3. Search upward from original working directory
+
+    Args:
+        template_path: Path to the template directory (from cookiecutter._repo_dir)
+
+    Returns None if not found (e.g., when running from installed package).
+    """
+    # Method 1: Use environment variable if set (most reliable)
+    env_path = os.environ.get("COOKIECUTTER_REPO_ROOT")
+    if env_path:
+        shared_scripts = Path(env_path) / "scripts" / "shared-scripts"
+        if shared_scripts.is_dir():
+            return shared_scripts
+
+    # Method 2: Try the template path if it's an absolute path
+    # Note: We check if it starts with double-brace using chr() to avoid Jinja2 parsing
+    jinja_start = chr(123) + chr(123)
+    if template_path and not template_path.startswith(jinja_start) and template_path != ".":
+        template_dir = Path(template_path)
+        if template_dir.is_absolute():
+            # slidev-presentation/ -> templates/ -> Cookiecutters/
+            repo_root = template_dir.parent.parent
+            shared_scripts = repo_root / "scripts" / "shared-scripts"
+            if shared_scripts.is_dir():
+                return shared_scripts
+
+    # Method 3: Use OLDPWD if available (original directory before cookiecutter cd'd)
+    oldpwd = os.environ.get("OLDPWD")
+    if oldpwd:
+        oldpwd_path = Path(oldpwd)
+        for parent in [oldpwd_path] + list(oldpwd_path.parents):
+            shared_scripts = parent / "scripts" / "shared-scripts"
+            if shared_scripts.is_dir():
+                return shared_scripts
+            if parent == parent.parent:
+                break
+
+    return None
+
+
+def copy_shared_scripts(
+    root: Path,
+    scripts: list[str],
+    template_path: str,
+    logger: PostGenLogger,
+) -> None:
+    """Copy shared scripts from the central shared-scripts directory."""
+    shared_scripts_dir = get_shared_scripts_dir(template_path)
+    if shared_scripts_dir is None:
+        logger.log("shared-scripts: directory not found, skipping")
+        return
+
+    scripts_dir = root / "scripts"
+    scripts_dir.mkdir(exist_ok=True)
+
+    for script_name in scripts:
+        src = shared_scripts_dir / script_name
+        dst = scripts_dir / script_name
+        if src.exists():
+            try:
+                dst.write_bytes(src.read_bytes())
+                # Make executable
+                current_mode = dst.stat().st_mode
+                new_mode = current_mode | stat.S_IXUSR | stat.S_IXGRP | stat.S_IXOTH
+                dst.chmod(new_mode)
+                logger.log(f"Copied shared script: {script_name}")
+            except Exception as e:  # noqa: BLE001
+                logger.log(f"Failed to copy {script_name}: {e}")
+        else:
+            logger.log(f"Shared script not found: {script_name}")
+
+
+# =============================================================================
 # Main hook logic
 # =============================================================================
 
 
 # Cookiecutter context - these are replaced by cookiecutter during generation
 USE_SPACK = "{{ cookiecutter._use_spack }}"
+TEMPLATE_PATH = "{{ cookiecutter._repo_dir }}"
 
 
 def main() -> None:
@@ -219,6 +303,8 @@ def main() -> None:
         # Using Spack - remove mise.toml
         messages = remove_files(root, ["mise.toml"])
         logger.log_all(messages)
+        # Copy shared scripts from central location (only when using Spack)
+        copy_shared_scripts(root, ["check-remote-ahead.sh"], TEMPLATE_PATH, logger)
         logger.log("Using Spack for Node.js management")
     else:
         # Using mise - remove Spack files
