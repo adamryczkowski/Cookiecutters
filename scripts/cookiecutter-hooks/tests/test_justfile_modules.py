@@ -215,3 +215,140 @@ class TestGetModulesForTemplate:
         assert "common" in required
         assert "prek-hooks" in required
         assert len(optional) == 0
+
+
+class TestJustfileModuleManagerSharedFileManagerIntegration:
+    """Tests for SharedFileManager integration."""
+
+    def test_extends_shared_file_manager(self, temp_project: Path, temp_modules: Path) -> None:
+        """Test that JustfileModuleManager extends SharedFileManager."""
+        from cookiecutter_hooks.shared_file_manager import SharedFileManager
+
+        manager = JustfileModuleManager(temp_project, temp_modules)
+        assert isinstance(manager, SharedFileManager)
+
+    def test_get_default_source_dir(self, temp_project: Path) -> None:
+        """Test get_default_source_dir returns the bundled modules directory."""
+        manager = JustfileModuleManager(temp_project)
+        # Should return a path ending with justfile-modules
+        assert manager.get_default_source_dir().name == "justfile-modules"
+
+    def test_get_available_files(self, temp_project: Path, temp_modules: Path) -> None:
+        """Test get_available_files returns AVAILABLE_MODULES."""
+        manager = JustfileModuleManager(temp_project, temp_modules)
+        available = manager.get_available_files()
+        assert "common" in available
+        assert "prek-hooks" in available
+        assert "python-poetry" in available
+
+    def test_copy_module_single(self, temp_project: Path, temp_modules: Path) -> None:
+        """Test copy_module copies a single module."""
+        temp_project.mkdir(parents=True)
+        manager = JustfileModuleManager(temp_project, temp_modules)
+
+        success = manager.copy_module("common")
+
+        assert success is True
+        assert (manager.modules_dir / "common.just").exists()
+        assert "common" in manager.copied_modules
+
+    def test_copy_module_missing(self, temp_project: Path, temp_modules: Path) -> None:
+        """Test copy_module returns False for missing module."""
+        temp_project.mkdir(parents=True)
+        manager = JustfileModuleManager(temp_project, temp_modules)
+
+        success = manager.copy_module("nonexistent")
+
+        assert success is False
+        assert "nonexistent" not in manager.copied_modules
+        assert len(manager.errors) > 0
+
+
+class TestCopyModulesWithResult:
+    """Tests for copy_modules_with_result method."""
+
+    def test_returns_copy_result(self, temp_project: Path, temp_modules: Path) -> None:
+        """Test that copy_modules_with_result returns a CopyResult."""
+        from cookiecutter_hooks.shared_file_manager import CopyResult
+
+        temp_project.mkdir(parents=True)
+        manager = JustfileModuleManager(temp_project, temp_modules)
+
+        result = manager.copy_modules_with_result(["common"])
+
+        assert isinstance(result, CopyResult)
+
+    def test_success_property(self, temp_project: Path, temp_modules: Path) -> None:
+        """Test CopyResult.success is True when no errors."""
+        temp_project.mkdir(parents=True)
+        manager = JustfileModuleManager(temp_project, temp_modules)
+
+        result = manager.copy_modules_with_result(["common", "prek-hooks"])
+
+        assert result.success is True
+        assert len(result.copied) == 2
+        assert len(result.errors) == 0
+
+    def test_copies_multiple_modules(self, temp_project: Path, temp_modules: Path) -> None:
+        """Test copying multiple modules."""
+        temp_project.mkdir(parents=True)
+        manager = JustfileModuleManager(temp_project, temp_modules)
+
+        result = manager.copy_modules_with_result(["common", "prek-hooks"])
+
+        assert len(result.copied) == 2
+        assert (manager.modules_dir / "common.just").exists()
+        assert (manager.modules_dir / "prek-hooks.just").exists()
+
+    def test_handles_missing_module(self, temp_project: Path, temp_modules: Path) -> None:
+        """Test that missing modules are reported in errors."""
+        temp_project.mkdir(parents=True)
+        manager = JustfileModuleManager(temp_project, temp_modules)
+
+        result = manager.copy_modules_with_result(["nonexistent"])
+
+        assert result.success is False
+        assert len(result.errors) == 1
+        assert "Module not found" in result.errors[0]
+
+    def test_partial_success(self, temp_project: Path, temp_modules: Path) -> None:
+        """Test partial success when some modules exist and some don't."""
+        temp_project.mkdir(parents=True)
+        manager = JustfileModuleManager(temp_project, temp_modules)
+
+        result = manager.copy_modules_with_result(["common", "nonexistent"])
+
+        assert result.success is False  # Has errors
+        assert len(result.copied) == 1  # One succeeded
+        assert len(result.errors) == 1  # One failed
+
+    def test_creates_target_directory(self, temp_project: Path, temp_modules: Path) -> None:
+        """Test that target directory is created if it doesn't exist."""
+        temp_project.mkdir(parents=True)
+        manager = JustfileModuleManager(temp_project, temp_modules)
+
+        assert not manager.modules_dir.exists()
+
+        result = manager.copy_modules_with_result(["common"])
+
+        assert manager.modules_dir.exists()
+        assert result.success is True
+
+    def test_tracks_copied_files(self, temp_project: Path, temp_modules: Path) -> None:
+        """Test that copied_files property is updated."""
+        temp_project.mkdir(parents=True)
+        manager = JustfileModuleManager(temp_project, temp_modules)
+
+        manager.copy_modules_with_result(["common", "prek-hooks"])
+
+        assert len(manager.copied_files) == 2
+        assert len(manager.copied_modules) == 2
+
+    def test_tracks_errors(self, temp_project: Path, temp_modules: Path) -> None:
+        """Test that errors property is updated."""
+        temp_project.mkdir(parents=True)
+        manager = JustfileModuleManager(temp_project, temp_modules)
+
+        manager.copy_modules_with_result(["nonexistent"])
+
+        assert len(manager.errors) == 1

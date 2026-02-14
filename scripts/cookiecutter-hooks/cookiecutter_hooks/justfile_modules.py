@@ -9,24 +9,29 @@ from __future__ import annotations
 
 import shutil
 from pathlib import Path
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, ClassVar
+
+from .shared_file_manager import CopyResult, SharedFileManager
 
 if TYPE_CHECKING:
     from collections.abc import Sequence
 
 # Path to justfile modules relative to this package
-MODULES_DIR = Path(__file__).parent.parent.parent.parent / "justfile-modules"
+MODULES_DIR = Path(__file__).parent.parent.parent / "justfile-modules"
 
 
-class JustfileModuleManager:
+class JustfileModuleManager(SharedFileManager):
     """Manages justfile modules for generated projects.
 
     This class handles copying justfile modules to generated projects
     and can optionally inline module content into the main justfile.
+
+    Extends SharedFileManager to follow the same patterns as other
+    file managers (SharedScriptManager, SharedConfigManager, etc.).
     """
 
     # Available modules and their descriptions
-    AVAILABLE_MODULES = {
+    AVAILABLE_MODULES: ClassVar[dict[str, str]] = {
         "common": "Base utilities (pipx, cleanup)",
         "prek-hooks": "Pre-commit/prek hook management",
         "spack-env": "Spack environment management",
@@ -36,6 +41,9 @@ class JustfileModuleManager:
         "cpp-cmake": "CMake/Conan C++ project recipes",
         "rust-cargo": "Cargo Rust project recipes",
     }
+
+    # Default target subdirectory for justfile modules
+    DEFAULT_TARGET_SUBDIR = ".justfile-modules"
 
     def __init__(
         self,
@@ -49,30 +57,33 @@ class JustfileModuleManager:
             modules_source: Source directory containing justfile modules.
                            Defaults to the bundled modules directory.
         """
-        self._project_root = project_root
-        self._modules_source = modules_source or MODULES_DIR
+        # Initialize parent with source_dir parameter
+        super().__init__(project_root, source_dir=modules_source)
+        # Track copied modules by name (for backward compatibility)
         self._copied_modules: list[str] = []
-        self._errors: list[str] = []
+
+    def get_default_source_dir(self) -> Path:
+        """Return default source directory for justfile modules."""
+        return MODULES_DIR
+
+    def get_available_files(self) -> dict[str, str]:
+        """Return dict of available modules and their descriptions."""
+        return self.AVAILABLE_MODULES
 
     @property
     def project_root(self) -> Path:
-        """Return the project root directory."""
+        """Return the project root directory (for backward compatibility)."""
         return self._project_root
 
     @property
     def modules_dir(self) -> Path:
         """Return the target modules directory in the project."""
-        return self._project_root / ".justfile-modules"
+        return self._project_root / self.DEFAULT_TARGET_SUBDIR
 
     @property
     def copied_modules(self) -> list[str]:
-        """Return list of modules that were copied."""
+        """Return list of module names that were copied."""
         return self._copied_modules.copy()
-
-    @property
-    def errors(self) -> list[str]:
-        """Return list of errors encountered during operations."""
-        return self._errors.copy()
 
     def get_module_path(self, module_name: str) -> Path:
         """Get the source path for a module.
@@ -83,7 +94,7 @@ class JustfileModuleManager:
         Returns:
             Path to the module file.
         """
-        return self._modules_source / f"{module_name}.just"
+        return self._source_dir / f"{module_name}.just"
 
     def module_exists(self, module_name: str) -> bool:
         """Check if a module exists in the source directory.
@@ -96,12 +107,33 @@ class JustfileModuleManager:
         """
         return self.get_module_path(module_name).exists()
 
+    def copy_module(self, module_name: str) -> bool:
+        """Copy a single module to the project.
+
+        Uses SharedFileManager.copy_file() internally but handles
+        the .just extension automatically.
+
+        Args:
+            module_name: Name of the module (without .just extension).
+
+        Returns:
+            True if copied successfully, False otherwise.
+        """
+        file_name = f"{module_name}.just"
+        success = self.copy_file(file_name, self.DEFAULT_TARGET_SUBDIR)
+        if success:
+            self._copied_modules.append(module_name)
+        return success
+
     def copy_modules(
         self,
         modules: Sequence[str],
         target_dir: Path | None = None,
     ) -> list[str]:
         """Copy specified modules to the project.
+
+        This method maintains backward compatibility by returning a list
+        of messages. For a more structured result, use copy_modules_with_result().
 
         Args:
             modules: List of module names to copy (without .just extension).
@@ -131,6 +163,7 @@ class JustfileModuleManager:
             try:
                 shutil.copy2(source_path, target_path)
                 self._copied_modules.append(module_name)
+                self._copied_files.append(target_path)
                 messages.append(f"Copied module: {module_name}.just")
             except Exception as e:  # noqa: BLE001
                 error_msg = f"Failed to copy {module_name}: {e}"
@@ -138,6 +171,62 @@ class JustfileModuleManager:
                 messages.append(error_msg)
 
         return messages
+
+    def copy_modules_with_result(
+        self,
+        modules: Sequence[str],
+    ) -> CopyResult:
+        """Copy specified modules and return structured result.
+
+        This method follows the SharedFileManager pattern by returning
+        a CopyResult object with detailed information about the operation.
+
+        Args:
+            modules: List of module names to copy (without .just extension).
+
+        Returns:
+            CopyResult with copied paths, skipped files, and any errors.
+        """
+        copied: list[Path] = []
+        skipped: list[str] = []
+        errors: list[str] = []
+
+        # Ensure target directory exists
+        target = self.modules_dir
+        if not target.exists():
+            try:
+                target.mkdir(parents=True)
+            except PermissionError as e:
+                return CopyResult(
+                    copied=[],
+                    skipped=list(modules),
+                    errors=[f"Permission denied creating directory {target}: {e}"],
+                )
+
+        for module_name in modules:
+            source_path = self.get_module_path(module_name)
+            target_path = target / f"{module_name}.just"
+
+            if not source_path.exists():
+                errors.append(f"Module not found: {module_name}")
+                self._errors.append(f"Module not found: {module_name}")
+                continue
+
+            try:
+                shutil.copy2(source_path, target_path)
+                copied.append(target_path)
+                self._copied_modules.append(module_name)
+                self._copied_files.append(target_path)
+            except PermissionError as e:
+                error_msg = f"Permission denied copying {module_name}: {e}"
+                errors.append(error_msg)
+                self._errors.append(error_msg)
+            except OSError as e:
+                error_msg = f"Error copying {module_name}: {e}"
+                errors.append(error_msg)
+                self._errors.append(error_msg)
+
+        return CopyResult(copied=copied, skipped=skipped, errors=errors)
 
     def generate_imports(
         self,

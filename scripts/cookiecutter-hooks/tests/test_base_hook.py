@@ -214,18 +214,27 @@ class TestBasePostGenHookRun:
 
     def test_run_copies_justfile_modules(self, tmp_path: Path) -> None:
         """run() copies justfile modules."""
+        from cookiecutter_hooks.shared_file_manager import CopyResult
+
         hook = ConcreteHook(
             tmp_path,
             {},
             justfile_modules=["common", "prek-hooks"],
         )
         hook._justfile_manager = MagicMock()
-        hook._justfile_manager.copy_modules.return_value = True
+        # Mock copy_modules_with_result to return a successful CopyResult
+        hook._justfile_manager.copy_modules_with_result.return_value = CopyResult(
+            copied=[tmp_path / ".justfile-modules" / "common.just"],
+            skipped=[],
+            errors=[],
+        )
 
         result = hook.run()
 
         assert result == 0
-        hook._justfile_manager.copy_modules.assert_called_once_with(["common", "prek-hooks"])
+        hook._justfile_manager.copy_modules_with_result.assert_called_once_with(
+            ["common", "prek-hooks"]
+        )
 
     def test_run_renders_simple_templates(self, tmp_path: Path) -> None:
         """run() renders non-modular templates."""

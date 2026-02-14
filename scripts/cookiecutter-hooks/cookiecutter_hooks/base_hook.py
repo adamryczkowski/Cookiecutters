@@ -205,16 +205,15 @@ class BasePostGenHook(ABC):
         if not modules:
             return
 
-        success = self._justfile_manager.copy_modules(modules)
-        if success:
+        result = self._justfile_manager.copy_modules_with_result(modules)
+        if result.success:
             self._logger.log(f"Copied justfile modules: {', '.join(modules)}")
         else:
             error_msg = f"Failed to copy justfile modules: {', '.join(modules)}"
             self._logger.log(error_msg)
             self._errors.append(error_msg)
-            # Include any errors from the manager
-            if self._justfile_manager.errors:
-                self._errors.extend(self._justfile_manager.errors)
+            # Include any errors from the result
+            self._errors.extend(result.errors)
 
     def _render_shared_templates(self) -> None:
         """Render shared templates to the project."""
