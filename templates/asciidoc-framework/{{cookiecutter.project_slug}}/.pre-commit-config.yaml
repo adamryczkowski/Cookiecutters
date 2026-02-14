@@ -75,6 +75,14 @@ repos:
   # =============================================================================
   - repo: local
     hooks:
+      # Check if remote has new commits (prevents committing when behind remote)
+      - id: check-remote-ahead
+        name: Check remote for new commits
+        entry: bash scripts/check-remote-ahead.sh
+        language: system
+        pass_filenames: false
+        always_run: true
+
       # ShellCheck (local installation, no Docker)
       - id: shellcheck
         name: ShellCheck (local)
