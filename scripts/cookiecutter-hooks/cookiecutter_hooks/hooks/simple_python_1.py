@@ -51,3 +51,10 @@ class SimplePython1Hook(BasePostGenHook):
         modules need to be copied.
         """
         return []
+
+    def get_next_steps(self) -> list[str]:
+        """Return list of next step instructions for the user."""
+        return [
+            "just setup",
+            "just test",
+        ]

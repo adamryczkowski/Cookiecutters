@@ -6,7 +6,10 @@ rendering shared templates, and setting up justfile modules.
 
 from __future__ import annotations
 
+import glob
 import os
+import stat
+import subprocess
 from abc import ABC, abstractmethod
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -18,6 +21,13 @@ from cookiecutter_hooks.shared_configs import SharedConfigManager
 from cookiecutter_hooks.shared_scripts import SharedScriptManager
 from cookiecutter_hooks.shared_templates import SharedTemplateManager
 from cookiecutter_hooks.template_context import TemplateContextBuilder, Toolchain
+from cookiecutter_hooks.utils import (
+    create_directory_safe,
+    create_symlink_safe,
+    ensure_trailing_newlines,
+    remove_directory_safe,
+    remove_file_safe,
+)
 
 
 @dataclass
@@ -29,17 +39,19 @@ class TemplateSpec:
         output_path: Relative path within project for output file
         modules: Validation modules for modular templates (e.g., ["python", "cpp-toolchain"])
         extra_context: Additional context variables for template rendering
+        force_modular: Explicit override for modular rendering
     """
 
     template_name: str
     output_path: str
     modules: list[str] = field(default_factory=list)
     extra_context: dict[str, Any] = field(default_factory=dict)
+    force_modular: bool = False
 
     @property
     def is_modular(self) -> bool:
         """Return True if this template uses modular composition."""
-        return len(self.modules) > 0
+        return self.force_modular or len(self.modules) > 0
 
 
 class BasePostGenHook(ABC):
@@ -76,6 +88,10 @@ class BasePostGenHook(ABC):
         self._justfile_manager = JustfileModuleManager(project_root)
         self._context_builder = TemplateContextBuilder(project_root)
         self._errors: list[str] = []
+
+    # ==========================================================================
+    # Abstract methods (required)
+    # ==========================================================================
 
     @abstractmethod
     def get_shared_scripts(self) -> list[str]:
@@ -123,6 +139,74 @@ class BasePostGenHook(ABC):
         """
         ...
 
+    @abstractmethod
+    def get_next_steps(self) -> list[str]:
+        """Return list of next step instructions for the user.
+
+        Returns:
+            List of command suggestions (e.g., ["just setup", "just test"])
+        """
+        ...
+
+    # ==========================================================================
+    # Optional declarative methods with defaults
+    # ==========================================================================
+
+    def get_files_to_remove(self) -> list[str]:
+        """Return list of files to remove based on feature toggles."""
+        return []
+
+    def get_directories_to_remove(self) -> list[str]:
+        """Return list of directories to remove based on feature toggles."""
+        return []
+
+    def get_directories_to_create(self) -> list[tuple[str, bool]]:
+        """Return list of directories to create with optional .gitkeep files.
+
+        Returns:
+            List of (directory_path, add_gitkeep) tuples where:
+            - directory_path: Path to create (relative to project root)
+            - add_gitkeep: Whether to create a .gitkeep file in the directory
+        """
+        return []
+
+    def get_symlinks(self) -> list[tuple[str, str]]:
+        """Return list of symlinks to create as (source, target) tuples."""
+        return []
+
+    def get_executable_patterns(self) -> list[str]:
+        """Return glob patterns for files to make executable.
+
+        Default: ["scripts/*.sh"]
+        Override for templates with different patterns (e.g., bash template).
+        """
+        return ["scripts/*.sh"]
+
+    def get_trailing_newline_files(self) -> list[str]:
+        """Return files to normalize trailing newlines.
+
+        Default: ["justfile", "spack.yaml", ".pre-commit-config.yaml", "pyproject.toml"]
+        Override for templates with different file lists.
+        """
+        return ["justfile", "spack.yaml", ".pre-commit-config.yaml", "pyproject.toml"]
+
+    def post_run(self) -> None:
+        """Hook for template-specific post-processing.
+
+        Called after standard operations but before git init.
+        Override for custom logic that doesn't fit declarative methods.
+        """
+        pass
+
+    # ==========================================================================
+    # Helper methods
+    # ==========================================================================
+
+    def _is_feature_enabled(self, key: str) -> bool:
+        """Check if a feature toggle is enabled in cookiecutter context."""
+        value = self._cookiecutter_context.get(key, "n")
+        return str(value).lower() in ("y", "yes", "true", "1")
+
     def get_toolchain(self) -> Toolchain:
         """Return toolchain configuration for this template.
 
@@ -138,8 +222,12 @@ class BasePostGenHook(ABC):
         """Check if running in monorepo-builder context."""
         return os.environ.get("MONOREPO_BUILDER") == "1"
 
+    # ==========================================================================
+    # Main run method
+    # ==========================================================================
+
     def run(self, skip_shared_scripts: bool = False) -> int:
-        """Execute the post-generation hook.
+        """Execute the post-generation hook with correct operation ordering.
 
         Args:
             skip_shared_scripts: If True, skip copying shared scripts.
@@ -151,26 +239,134 @@ class BasePostGenHook(ABC):
         """
         self._errors = []
 
-        # Copy shared scripts (unless skipped)
+        # 1. Ensure trailing newlines (early, before modifications)
+        self._ensure_trailing_newlines()
+
+        # 2. Remove files based on feature toggles
+        self._remove_files()
+
+        # 3. Remove directories based on feature toggles
+        self._remove_directories()
+
+        # 4. Create directories (with optional .gitkeep files)
+        self._create_directories()
+
+        # 5. Copy shared scripts (unless skipped)
         if not skip_shared_scripts:
             self._copy_shared_scripts()
 
-        # Copy shared configs
+        # 6. Copy shared configs
         self._copy_shared_configs()
 
-        # Copy justfile modules
+        # 7. Copy justfile modules
         self._copy_justfile_modules()
 
-        # Render shared templates
+        # 8. Render shared templates
         self._render_shared_templates()
 
-        # Write log
+        # 9. Create symlinks
+        self._create_symlinks()
+
+        # 10. Template-specific post-processing
+        self.post_run()
+
+        # 11. Initialize git (unless monorepo context)
+        if not self._is_monorepo_context():
+            self._git_init()
+
+        # 12. Make scripts executable
+        self._ensure_executable_scripts()
+
+        # 13. Add next steps
+        self._add_next_steps()
+
+        # 14. Write log
         self._logger.write()
 
-        # Return non-zero if any errors occurred
-        if self._errors:
-            return 1
-        return 0
+        return 1 if self._errors else 0
+
+    # ==========================================================================
+    # Internal operation methods
+    # ==========================================================================
+
+    def _ensure_trailing_newlines(self) -> None:
+        """Ensure files have exactly one trailing newline."""
+        files = self.get_trailing_newline_files()
+        modified = ensure_trailing_newlines(self._root, files)
+        for file_path in modified:
+            self._logger.log(f"Normalized trailing newline: {file_path}")
+
+    def _remove_files(self) -> None:
+        """Remove files specified by get_files_to_remove()."""
+        for file_path in self.get_files_to_remove():
+            success, msg = remove_file_safe(self._root / file_path)
+            self._logger.log(msg)
+            if not success:
+                self._errors.append(msg)
+
+    def _remove_directories(self) -> None:
+        """Remove directories specified by get_directories_to_remove()."""
+        for dir_path in self.get_directories_to_remove():
+            success, msg = remove_directory_safe(self._root / dir_path)
+            self._logger.log(msg)
+            if not success:
+                self._errors.append(msg)
+
+    def _create_directories(self) -> None:
+        """Create directories specified by get_directories_to_create()."""
+        for dir_path, add_gitkeep in self.get_directories_to_create():
+            success, msg = create_directory_safe(self._root / dir_path, add_gitkeep)
+            self._logger.log(msg)
+            if not success:
+                self._errors.append(msg)
+
+    def _create_symlinks(self) -> None:
+        """Create symlinks specified by get_symlinks()."""
+        for source, target in self.get_symlinks():
+            success, msg = create_symlink_safe(self._root / source, target)
+            self._logger.log(msg)
+            if not success:
+                self._errors.append(msg)
+
+    def _git_init(self) -> None:
+        """Initialize git repository."""
+        try:
+            subprocess.run(
+                ["git", "init"],
+                cwd=self._root,
+                capture_output=True,
+                check=True,
+            )
+            self._logger.log("Initialized git repository")
+        except subprocess.CalledProcessError as e:
+            error_msg = f"Failed to initialize git: {e.stderr.decode() if e.stderr else str(e)}"
+            self._logger.log(error_msg)
+            self._errors.append(error_msg)
+        except FileNotFoundError:
+            error_msg = "Git not found, skipping git init"
+            self._logger.log(error_msg)
+
+    def _ensure_executable_scripts(self) -> None:
+        """Make scripts executable using get_executable_patterns()."""
+        patterns = self.get_executable_patterns()
+        for pattern in patterns:
+            for script_path in glob.glob(str(self._root / pattern)):
+                path = Path(script_path)
+                if path.is_file():
+                    current_mode = path.stat().st_mode
+                    # Add execute permission for user, group, and others
+                    new_mode = current_mode | stat.S_IXUSR | stat.S_IXGRP | stat.S_IXOTH
+                    path.chmod(new_mode)
+                    self._logger.log(f"Made executable: {path.relative_to(self._root)}")
+
+    def _add_next_steps(self) -> None:
+        """Add next steps to log using get_next_steps()."""
+        steps = self.get_next_steps()
+        if steps:
+            self._logger.log("")
+            self._logger.log("Next steps:")
+            for step in steps:
+                self._logger.log(f"  {step}")
 
     def _copy_shared_scripts(self) -> None:
         """Copy shared scripts to the project."""
