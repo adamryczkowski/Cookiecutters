@@ -1,4 +1,10 @@
-"""Tests for concrete hook implementations (Milestone 2: Low-Complexity Templates)."""
+"""Tests for concrete hook implementations.
+
+Milestone 2: Low-Complexity Templates
+    SimpleCpp23Hook, SimpleRustHook, BashHook, McpServerPythonHook
+Milestone 3: Medium-Complexity Templates
+    AsciidocFrameworkHook, FlutterCppFfiHook, NanobindCpp23PoetryHook, SlidevPresentationHook
+"""
 
 from __future__ import annotations
 
@@ -7,10 +13,14 @@ from typing import Any
 
 import pytest
 from cookiecutter_hooks.hooks import (
+    AsciidocFrameworkHook,
     BashHook,
+    FlutterCppFfiHook,
     McpServerPythonHook,
+    NanobindCpp23PoetryHook,
     SimpleCpp23Hook,
     SimpleRustHook,
+    SlidevPresentationHook,
 )
 
 
@@ -291,11 +301,15 @@ class TestHookImports:
     def test_all_hooks_importable_from_hooks_package(self) -> None:
         """All hook classes can be imported from cookiecutter_hooks.hooks."""
         from cookiecutter_hooks.hooks import (
+            AsciidocFrameworkHook,
             BashHook,
+            FlutterCppFfiHook,
             McpServerPythonHook,
+            NanobindCpp23PoetryHook,
             SimpleCpp23Hook,
             SimplePython1Hook,
             SimpleRustHook,
+            SlidevPresentationHook,
         )
 
         # Verify they are the correct classes
@@ -304,3 +318,362 @@ class TestHookImports:
         assert BashHook.__name__ == "BashHook"
         assert McpServerPythonHook.__name__ == "McpServerPythonHook"
         assert SimplePython1Hook.__name__ == "SimplePython1Hook"
+        # Milestone 3: Medium-Complexity Templates
+        assert AsciidocFrameworkHook.__name__ == "AsciidocFrameworkHook"
+        assert FlutterCppFfiHook.__name__ == "FlutterCppFfiHook"
+        assert NanobindCpp23PoetryHook.__name__ == "NanobindCpp23PoetryHook"
+        assert SlidevPresentationHook.__name__ == "SlidevPresentationHook"
+
+
+# =============================================================================
+# Milestone 3: Medium-Complexity Templates
+# =============================================================================
+
+
+class TestAsciidocFrameworkHook:
+    """Tests for AsciidocFrameworkHook."""
+
+    def test_get_shared_scripts(self, tmp_project: Path) -> None:
+        """AsciidocFrameworkHook returns check-remote-ahead.sh."""
+        context: dict[str, Any] = {}
+        hook = AsciidocFrameworkHook(tmp_project, context)
+
+        scripts = hook.get_shared_scripts()
+
+        assert scripts == ["check-remote-ahead.sh"]
+
+    def test_get_files_to_remove_math_disabled(self, tmp_project: Path) -> None:
+        """AsciidocFrameworkHook removes math files when enable_math=n."""
+        context: dict[str, Any] = {"enable_math": "n", "enable_python_plots": "n"}
+        hook = AsciidocFrameworkHook(tmp_project, context)
+
+        files = hook.get_files_to_remove()
+
+        assert "scripts/setup-math-fonts.sh" in files
+
+    def test_get_files_to_remove_math_enabled(self, tmp_project: Path) -> None:
+        """AsciidocFrameworkHook keeps math files when enable_math=y."""
+        context: dict[str, Any] = {"enable_math": "y", "enable_python_plots": "n"}
+        hook = AsciidocFrameworkHook(tmp_project, context)
+
+        files = hook.get_files_to_remove()
+
+        assert "scripts/setup-math-fonts.sh" not in files
+
+    def test_get_files_to_remove_plots_disabled(self, tmp_project: Path) -> None:
+        """AsciidocFrameworkHook removes plots files when enable_python_plots=n."""
+        context: dict[str, Any] = {"enable_math": "y", "enable_python_plots": "n"}
+        hook = AsciidocFrameworkHook(tmp_project, context)
+
+        files = hook.get_files_to_remove()
+
+        assert "pixi.toml" in files
+        assert "dodo.py" in files
+        assert "scripts/pixi-ensure.sh" in files
+
+    def test_get_files_to_remove_plots_enabled(self, tmp_project: Path) -> None:
+        """AsciidocFrameworkHook keeps plots files when enable_python_plots=y."""
+        context: dict[str, Any] = {"enable_math": "y", "enable_python_plots": "y"}
+        hook = AsciidocFrameworkHook(tmp_project, context)
+
+        files = hook.get_files_to_remove()
+
+        assert "pixi.toml" not in files
+        assert "dodo.py" not in files
+        assert "scripts/pixi-ensure.sh" not in files
+
+    def test_get_directories_to_remove_plots_disabled(self, tmp_project: Path) -> None:
+        """AsciidocFrameworkHook removes plots directory when enable_python_plots=n."""
+        context: dict[str, Any] = {"enable_python_plots": "n"}
+        hook = AsciidocFrameworkHook(tmp_project, context)
+
+        dirs = hook.get_directories_to_remove()
+
+        assert "plots" in dirs
+
+    def test_get_directories_to_remove_plots_enabled(self, tmp_project: Path) -> None:
+        """AsciidocFrameworkHook keeps plots directory when enable_python_plots=y."""
+        context: dict[str, Any] = {"enable_python_plots": "y"}
+        hook = AsciidocFrameworkHook(tmp_project, context)
+
+        dirs = hook.get_directories_to_remove()
+
+        assert "plots" not in dirs
+
+    def test_get_directories_to_create_plots_enabled(self, tmp_project: Path) -> None:
+        """AsciidocFrameworkHook creates docs/images/plots with .gitkeep when plots enabled."""
+        context: dict[str, Any] = {"enable_python_plots": "y"}
+        hook = AsciidocFrameworkHook(tmp_project, context)
+
+        dirs = hook.get_directories_to_create()
+
+        assert ("docs/images/plots", True) in dirs
+
+    def test_get_directories_to_create_plots_disabled(self, tmp_project: Path) -> None:
+        """AsciidocFrameworkHook does not create plots output dir when plots disabled."""
+        context: dict[str, Any] = {"enable_python_plots": "n"}
+        hook = AsciidocFrameworkHook(tmp_project, context)
+
+        dirs = hook.get_directories_to_create()
+
+        assert dirs == []
+
+    def test_get_trailing_newline_files(self, tmp_project: Path) -> None:
+        """AsciidocFrameworkHook has custom trailing newline files including Gemfile."""
+        context: dict[str, Any] = {}
+        hook = AsciidocFrameworkHook(tmp_project, context)
+
+        files = hook.get_trailing_newline_files()
+
+        assert "Gemfile" in files
+        assert "justfile" in files
+
+    def test_get_next_steps_with_plots(self, tmp_project: Path) -> None:
+        """AsciidocFrameworkHook includes plots step when enabled."""
+        context: dict[str, Any] = {"enable_python_plots": "y"}
+        hook = AsciidocFrameworkHook(tmp_project, context)
+
+        steps = hook.get_next_steps()
+
+        assert "just setup" in steps
+        assert "just plots" in steps
+        assert "just build-pdf" in steps
+        assert "just build-html" in steps
+
+    def test_get_next_steps_without_plots(self, tmp_project: Path) -> None:
+        """AsciidocFrameworkHook excludes plots step when disabled."""
+        context: dict[str, Any] = {"enable_python_plots": "n"}
+        hook = AsciidocFrameworkHook(tmp_project, context)
+
+        steps = hook.get_next_steps()
+
+        assert "just setup" in steps
+        assert "just plots" not in steps
+        assert "just build-pdf" in steps
+        assert "just build-html" in steps
+
+
+class TestFlutterCppFfiHook:
+    """Tests for FlutterCppFfiHook."""
+
+    def test_get_shared_scripts(self, tmp_project: Path) -> None:
+        """FlutterCppFfiHook returns check-remote-ahead.sh."""
+        context: dict[str, Any] = {}
+        hook = FlutterCppFfiHook(tmp_project, context)
+
+        scripts = hook.get_shared_scripts()
+
+        assert scripts == ["check-remote-ahead.sh"]
+
+    def test_get_files_to_remove_go_router_disabled(self, tmp_project: Path) -> None:
+        """FlutterCppFfiHook removes go_router files when use_go_router=n."""
+        context: dict[str, Any] = {"use_go_router": "n"}
+        hook = FlutterCppFfiHook(tmp_project, context)
+
+        files = hook.get_files_to_remove()
+
+        assert "lib/src/routing/app_router.dart" in files
+
+    def test_get_files_to_remove_go_router_enabled(self, tmp_project: Path) -> None:
+        """FlutterCppFfiHook keeps go_router files when use_go_router=y."""
+        context: dict[str, Any] = {"use_go_router": "y"}
+        hook = FlutterCppFfiHook(tmp_project, context)
+
+        files = hook.get_files_to_remove()
+
+        assert files == []
+
+    def test_get_directories_to_remove_go_router_disabled(self, tmp_project: Path) -> None:
+        """FlutterCppFfiHook removes routing directory when use_go_router=n."""
+        context: dict[str, Any] = {"use_go_router": "n"}
+        hook = FlutterCppFfiHook(tmp_project, context)
+
+        dirs = hook.get_directories_to_remove()
+
+        assert "lib/src/routing" in dirs
+
+    def test_get_directories_to_remove_go_router_enabled(self, tmp_project: Path) -> None:
+        """FlutterCppFfiHook keeps routing directory when use_go_router=y."""
+        context: dict[str, Any] = {"use_go_router": "y"}
+        hook = FlutterCppFfiHook(tmp_project, context)
+
+        dirs = hook.get_directories_to_remove()
+
+        assert dirs == []
+
+    def test_get_directories_to_create(self, tmp_project: Path) -> None:
+        """FlutterCppFfiHook creates asset and test directories with .gitkeep."""
+        context: dict[str, Any] = {}
+        hook = FlutterCppFfiHook(tmp_project, context)
+
+        dirs = hook.get_directories_to_create()
+
+        # Asset directories
+        assert ("assets/images", True) in dirs
+        assert ("assets/icons", True) in dirs
+        assert ("assets/fonts", True) in dirs
+        # Test directories
+        assert ("test/unit", True) in dirs
+        assert ("test/widget", True) in dirs
+        assert ("golden_test", True) in dirs
+        assert ("integration_test", True) in dirs
+
+    def test_get_trailing_newline_files(self, tmp_project: Path) -> None:
+        """FlutterCppFfiHook has custom trailing newline files for Flutter."""
+        context: dict[str, Any] = {}
+        hook = FlutterCppFfiHook(tmp_project, context)
+
+        files = hook.get_trailing_newline_files()
+
+        assert "pubspec.yaml" in files
+        assert "CMakeLists.txt" in files
+        assert "mise.toml" in files
+
+    def test_get_next_steps(self, tmp_project: Path) -> None:
+        """FlutterCppFfiHook returns setup, run, test steps."""
+        context: dict[str, Any] = {}
+        hook = FlutterCppFfiHook(tmp_project, context)
+
+        steps = hook.get_next_steps()
+
+        assert "just setup" in steps
+        assert "just run" in steps
+        assert "just test" in steps
+
+
+class TestNanobindCpp23PoetryHook:
+    """Tests for NanobindCpp23PoetryHook."""
+
+    def test_get_shared_scripts(self, tmp_project: Path) -> None:
+        """NanobindCpp23PoetryHook returns check-remote-ahead.sh and run-in-env.sh."""
+        context: dict[str, Any] = {}
+        hook = NanobindCpp23PoetryHook(tmp_project, context)
+
+        scripts = hook.get_shared_scripts()
+
+        assert "check-remote-ahead.sh" in scripts
+        assert "run-in-env.sh" in scripts
+
+    def test_get_files_to_remove_direnv_disabled(self, tmp_project: Path) -> None:
+        """NanobindCpp23PoetryHook removes .envrc when _use_direnv=n."""
+        context: dict[str, Any] = {"_use_direnv": "n"}
+        hook = NanobindCpp23PoetryHook(tmp_project, context)
+
+        files = hook.get_files_to_remove()
+
+        assert ".envrc" in files
+
+    def test_get_files_to_remove_direnv_enabled(self, tmp_project: Path) -> None:
+        """NanobindCpp23PoetryHook keeps .envrc when _use_direnv=y."""
+        context: dict[str, Any] = {"_use_direnv": "y"}
+        hook = NanobindCpp23PoetryHook(tmp_project, context)
+
+        files = hook.get_files_to_remove()
+
+        assert files == []
+
+    def test_get_trailing_newline_files(self, tmp_project: Path) -> None:
+        """NanobindCpp23PoetryHook has custom trailing newline files for C++/Python."""
+        context: dict[str, Any] = {}
+        hook = NanobindCpp23PoetryHook(tmp_project, context)
+
+        files = hook.get_trailing_newline_files()
+
+        assert "CMakeLists.txt" in files
+        assert "conanfile.txt" in files
+        assert "pyproject.toml" in files
+
+    def test_get_next_steps(self, tmp_project: Path) -> None:
+        """NanobindCpp23PoetryHook returns setup, build, test steps."""
+        context: dict[str, Any] = {}
+        hook = NanobindCpp23PoetryHook(tmp_project, context)
+
+        steps = hook.get_next_steps()
+
+        assert "just setup" in steps
+        assert "just build" in steps
+        assert "just test" in steps
+
+
+class TestSlidevPresentationHook:
+    """Tests for SlidevPresentationHook."""
+
+    def test_get_shared_scripts_with_spack(self, tmp_project: Path) -> None:
+        """SlidevPresentationHook returns check-remote-ahead.sh when _use_spack=true."""
+        context: dict[str, Any] = {"_use_spack": "true"}
+        hook = SlidevPresentationHook(tmp_project, context)
+
+        scripts = hook.get_shared_scripts()
+
+        assert scripts == ["check-remote-ahead.sh"]
+
+    def test_get_shared_scripts_without_spack(self, tmp_project: Path) -> None:
+        """SlidevPresentationHook returns no scripts when _use_spack=false."""
+        context: dict[str, Any] = {"_use_spack": "false"}
+        hook = SlidevPresentationHook(tmp_project, context)
+
+        scripts = hook.get_shared_scripts()
+
+        assert scripts == []
+
+    def test_get_files_to_remove_with_spack(self, tmp_project: Path) -> None:
+        """SlidevPresentationHook removes mise.toml when _use_spack=true."""
+        context: dict[str, Any] = {"_use_spack": "true"}
+        hook = SlidevPresentationHook(tmp_project, context)
+
+        files = hook.get_files_to_remove()
+
+        assert "mise.toml" in files
+        assert "spack.yaml" not in files
+
+    def test_get_files_to_remove_without_spack(self, tmp_project: Path) -> None:
+        """SlidevPresentationHook removes spack files when _use_spack=false."""
+        context: dict[str, Any] = {"_use_spack": "false"}
+        hook = SlidevPresentationHook(tmp_project, context)
+
+        files = hook.get_files_to_remove()
+
+        assert "spack.yaml" in files
+        assert "scripts/spack-ensure.sh" in files
+        assert "mise.toml" not in files
+
+    def test_get_directories_to_remove_without_spack(self, tmp_project: Path) -> None:
+        """SlidevPresentationHook removes scripts directory when _use_spack=false."""
+        context: dict[str, Any] = {"_use_spack": "false"}
+        hook = SlidevPresentationHook(tmp_project, context)
+
+        dirs = hook.get_directories_to_remove()
+
+        assert "scripts" in dirs
+
+    def test_get_directories_to_remove_with_spack(self, tmp_project: Path) -> None:
+        """SlidevPresentationHook keeps scripts directory when _use_spack=true."""
+        context: dict[str, Any] = {"_use_spack": "true"}
+        hook = SlidevPresentationHook(tmp_project, context)
+
+        dirs = hook.get_directories_to_remove()
+
+        assert dirs == []
+
+    def test_get_trailing_newline_files(self, tmp_project: Path) -> None:
+        """SlidevPresentationHook has custom trailing newline files for Node.js."""
+        context: dict[str, Any] = {}
+        hook = SlidevPresentationHook(tmp_project, context)
+
+        files = hook.get_trailing_newline_files()
+
+        assert "package.json" in files
+        assert "justfile" in files
+        # No spack.yaml since it might be removed
+        assert "spack.yaml" not in files
+
+    def test_get_next_steps(self, tmp_project: Path) -> None:
+        """SlidevPresentationHook returns setup, dev, build steps."""
+        context: dict[str, Any] = {}
+        hook = SlidevPresentationHook(tmp_project, context)
+
+        steps = hook.get_next_steps()
+
+        assert "just setup" in steps
+        assert "just dev" in steps
+        assert "just build" in steps
