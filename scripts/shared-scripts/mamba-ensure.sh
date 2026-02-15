@@ -32,6 +32,65 @@ function log_error() {
 	echo -e "${RED}[mamba-ensure]${NC} $*" >&2
 }
 
+# Detect OS platform for micromamba download URL
+function detect_platform() {
+	case "$(uname)" in
+	Linux) echo "linux" ;;
+	Darwin) echo "osx" ;;
+	*NT* | MINGW* | CYGWIN*)
+		log_error "Windows detected. Please use the official installer:"
+		log_error "  https://mamba.readthedocs.io/en/latest/installation/micromamba-installation.html#windows"
+		exit 1
+		;;
+	*)
+		log_error "Unsupported platform: $(uname)"
+		exit 1
+		;;
+	esac
+}
+
+# Detect CPU architecture for micromamba download URL
+function detect_architecture() {
+	local arch
+	arch="$(uname -m)"
+	case "$arch" in
+	aarch64 | ppc64le | arm64) echo "$arch" ;;
+	x86_64) echo "64" ;;
+	*)
+		log_error "Unsupported architecture: $arch"
+		exit 1
+		;;
+	esac
+}
+
+# Verify SHA256 checksum of downloaded binary (cross-platform)
+function verify_checksum() {
+	local file="$1"
+	local expected_checksum="$2"
+	local computed
+
+	# Use platform-appropriate SHA256 command
+	# Linux: sha256sum (GNU coreutils)
+	# macOS: shasum -a 256 (BSD, ships with macOS)
+	if command -v sha256sum >/dev/null 2>&1; then
+		computed=$(sha256sum "$file" | cut -d' ' -f1)
+	elif command -v shasum >/dev/null 2>&1; then
+		computed=$(shasum -a 256 "$file" | cut -d' ' -f1)
+	else
+		log_error "No SHA256 tool found (need sha256sum or shasum)"
+		return 1
+	fi
+
+	if [ "$computed" != "$expected_checksum" ]; then
+		log_error "Checksum verification failed!"
+		log_error "  Expected: $expected_checksum"
+		log_error "  Computed: $computed"
+		return 1
+	fi
+	log_info "Checksum verified successfully"
+	return 0
+}
+
 # Find mamba or micromamba
 function find_mamba() {
 	if command -v micromamba >/dev/null 2>&1; then
@@ -56,16 +115,75 @@ function install_micromamba() {
 	local install_dir="$HOME/.local/bin"
 	mkdir -p "$install_dir"
 
-	# Download and install micromamba
+	# Detect platform and architecture
+	local platform arch
+	platform=$(detect_platform)
+	arch=$(detect_architecture)
+
+	# Build download URLs using GitHub releases
+	local version="${MICROMAMBA_VERSION:-latest}"
+	local binary_url checksum_url
+
+	if [ "$version" = "latest" ]; then
+		binary_url="https://github.com/mamba-org/micromamba-releases/releases/latest/download/micromamba-${platform}-${arch}"
+		checksum_url="https://github.com/mamba-org/micromamba-releases/releases/latest/download/micromamba-${platform}-${arch}.sha256"
+	else
+		binary_url="https://github.com/mamba-org/micromamba-releases/releases/download/${version}/micromamba-${platform}-${arch}"
+		checksum_url="https://github.com/mamba-org/micromamba-releases/releases/download/${version}/micromamba-${platform}-${arch}.sha256"
+	fi
+
+	log_info "Downloading micromamba for ${platform}-${arch}..."
+	log_info "Binary URL: $binary_url"
+
+	local tmp_binary tmp_checksum
+	tmp_binary=$(mktemp)
+	tmp_checksum=$(mktemp)
+
+	# Download binary and checksum
 	if command -v curl >/dev/null 2>&1; then
-		curl -Ls https://micro.mamba.pm/api/micromamba/linux-64/latest | tar -xvj -C "$install_dir" --strip-components=1 bin/micromamba
+		curl -fsSL "$binary_url" -o "$tmp_binary" || {
+			log_error "Failed to download micromamba binary"
+			rm -f "$tmp_binary" "$tmp_checksum"
+			return 1
+		}
+		curl -fsSL "$checksum_url" -o "$tmp_checksum" || {
+			log_error "Failed to download checksum file"
+			rm -f "$tmp_binary" "$tmp_checksum"
+			return 1
+		}
 	elif command -v wget >/dev/null 2>&1; then
-		wget -qO- https://micro.mamba.pm/api/micromamba/linux-64/latest | tar -xvj -C "$install_dir" --strip-components=1 bin/micromamba
+		wget -q "$binary_url" -O "$tmp_binary" || {
+			log_error "Failed to download micromamba binary"
+			rm -f "$tmp_binary" "$tmp_checksum"
+			return 1
+		}
+		wget -q "$checksum_url" -O "$tmp_checksum" || {
+			log_error "Failed to download checksum file"
+			rm -f "$tmp_binary" "$tmp_checksum"
+			return 1
+		}
 	else
 		log_error "Neither curl nor wget found. Please install micromamba manually:"
 		log_error "  https://mamba.readthedocs.io/en/latest/installation/micromamba-installation.html"
+		rm -f "$tmp_binary" "$tmp_checksum"
 		return 1
 	fi
+
+	# Extract expected checksum (first field of the checksum file)
+	local expected_checksum
+	expected_checksum=$(cut -d' ' -f1 <"$tmp_checksum")
+
+	# Verify checksum
+	if ! verify_checksum "$tmp_binary" "$expected_checksum"; then
+		log_error "Checksum verification failed. Aborting installation."
+		rm -f "$tmp_binary" "$tmp_checksum"
+		return 1
+	fi
+
+	# Install the binary
+	mv "$tmp_binary" "$install_dir/micromamba"
+	chmod +x "$install_dir/micromamba"
+	rm -f "$tmp_checksum"
 
 	# Add to PATH for this session
 	export PATH="$install_dir:$PATH"
@@ -206,4 +324,7 @@ function main() {
 	ensure_project_env
 }
 
-main "$@"
+# Only run main when script is executed directly, not when sourced
+if [[ "${BASH_SOURCE[0]}" == "${0}" ]]; then
+	main "$@"
+fi

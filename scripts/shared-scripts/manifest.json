@@ -7,7 +7,7 @@
       "description": "Check if remote branch is ahead of local"
     },
     "mamba-ensure.sh": {
-      "sha256": "452d9767db5f83fc761b7012b80eeff7de0a2b666f07369f811214f11115984c",
+      "sha256": "976833e8627df9c1782454ff8b1fd5d6edd733b578a65b4ce1644a0c0263b5a6",
       "description": "Ensure mamba/micromamba environment is ready"
     },
     "run-in-env.sh": {
