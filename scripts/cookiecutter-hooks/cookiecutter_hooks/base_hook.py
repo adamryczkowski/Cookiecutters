@@ -321,9 +321,14 @@ class BasePostGenHook(ABC):
                 self._errors.append(msg)
 
     def _create_symlinks(self) -> None:
-        """Create symlinks specified by get_symlinks()."""
+        """Create symlinks specified by get_symlinks().
+
+        Uses force=True to handle cookiecutter's symlink dereferencing behavior,
+        where template symlinks are copied as regular files that need to be
+        replaced with actual symlinks.
+        """
         for source, target in self.get_symlinks():
-            success, msg = create_symlink_safe(self._root / source, target)
+            success, msg = create_symlink_safe(self._root / source, target, force=True)
             self._logger.log(msg)
             if not success:
                 self._errors.append(msg)

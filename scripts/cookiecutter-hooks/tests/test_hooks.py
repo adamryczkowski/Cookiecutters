@@ -4,6 +4,8 @@ Milestone 2: Low-Complexity Templates
     SimpleCpp23Hook, SimpleRustHook, BashHook, McpServerPythonHook
 Milestone 3: Medium-Complexity Templates
     AsciidocFrameworkHook, FlutterCppFfiHook, NanobindCpp23PoetryHook, SlidevPresentationHook
+Milestone 4: High-Complexity Templates
+    ComplexPython1Hook, StreamlitComponentHook
 """
 
 from __future__ import annotations
@@ -15,12 +17,14 @@ import pytest
 from cookiecutter_hooks.hooks import (
     AsciidocFrameworkHook,
     BashHook,
+    ComplexPython1Hook,
     FlutterCppFfiHook,
     McpServerPythonHook,
     NanobindCpp23PoetryHook,
     SimpleCpp23Hook,
     SimpleRustHook,
     SlidevPresentationHook,
+    StreamlitComponentHook,
 )
 
 
@@ -677,3 +681,282 @@ class TestSlidevPresentationHook:
         assert "just setup" in steps
         assert "just dev" in steps
         assert "just build" in steps
+
+
+# =============================================================================
+# Milestone 4: High-Complexity Templates
+# =============================================================================
+
+
+class TestComplexPython1Hook:
+    """Tests for ComplexPython1Hook."""
+
+    def test_get_shared_scripts(self, tmp_project: Path) -> None:
+        """ComplexPython1Hook returns check-remote-ahead.sh and run-in-env.sh."""
+        context: dict[str, Any] = {}
+        hook = ComplexPython1Hook(tmp_project, context)
+
+        scripts = hook.get_shared_scripts()
+
+        assert "check-remote-ahead.sh" in scripts
+        assert "run-in-env.sh" in scripts
+
+    def test_get_shared_configs_empty(self, tmp_project: Path) -> None:
+        """ComplexPython1Hook has no shared configs."""
+        context: dict[str, Any] = {}
+        hook = ComplexPython1Hook(tmp_project, context)
+
+        configs = hook.get_shared_configs()
+
+        assert configs == []
+
+    def test_get_shared_templates_empty(self, tmp_project: Path) -> None:
+        """ComplexPython1Hook has no shared templates."""
+        context: dict[str, Any] = {}
+        hook = ComplexPython1Hook(tmp_project, context)
+
+        templates = hook.get_shared_templates()
+
+        assert templates == []
+
+    def test_get_justfile_modules_empty(self, tmp_project: Path) -> None:
+        """ComplexPython1Hook has no justfile modules."""
+        context: dict[str, Any] = {}
+        hook = ComplexPython1Hook(tmp_project, context)
+
+        modules = hook.get_justfile_modules()
+
+        assert modules == []
+
+    def test_get_files_to_remove_with_direnv(self, tmp_project: Path) -> None:
+        """ComplexPython1Hook keeps .envrc when _use_direnv=true."""
+        context: dict[str, Any] = {"_use_direnv": "true"}
+        hook = ComplexPython1Hook(tmp_project, context)
+
+        files = hook.get_files_to_remove()
+
+        assert files == []
+
+    def test_get_files_to_remove_without_direnv(self, tmp_project: Path) -> None:
+        """ComplexPython1Hook removes .envrc when _use_direnv=false."""
+        context: dict[str, Any] = {"_use_direnv": "n"}
+        hook = ComplexPython1Hook(tmp_project, context)
+
+        files = hook.get_files_to_remove()
+
+        assert ".envrc" in files
+
+    def test_get_symlinks_default_subprojects(self, tmp_project: Path) -> None:
+        """ComplexPython1Hook creates symlinks for default lib and app subprojects."""
+        context: dict[str, Any] = {}
+        hook = ComplexPython1Hook(tmp_project, context)
+
+        symlinks = hook.get_symlinks()
+
+        # Default subproject names
+        assert ("project_lib/.env", "../.env") in symlinks
+        assert (
+            "project_lib/justfile-common-subproject.just",
+            "../justfile-common-subproject.just",
+        ) in symlinks
+        assert ("project_app/.env", "../.env") in symlinks
+        assert (
+            "project_app/justfile-common-subproject.just",
+            "../justfile-common-subproject.just",
+        ) in symlinks
+
+    def test_get_symlinks_custom_subprojects(self, tmp_project: Path) -> None:
+        """ComplexPython1Hook creates symlinks for custom lib and app names."""
+        context: dict[str, Any] = {
+            "project_lib_name": "my_lib",
+            "project_app_name": "my_app",
+        }
+        hook = ComplexPython1Hook(tmp_project, context)
+
+        symlinks = hook.get_symlinks()
+
+        assert ("my_lib/.env", "../.env") in symlinks
+        assert (
+            "my_lib/justfile-common-subproject.just",
+            "../justfile-common-subproject.just",
+        ) in symlinks
+        assert ("my_app/.env", "../.env") in symlinks
+        assert (
+            "my_app/justfile-common-subproject.just",
+            "../justfile-common-subproject.just",
+        ) in symlinks
+
+    def test_get_next_steps(self, tmp_project: Path) -> None:
+        """ComplexPython1Hook returns setup, test steps."""
+        context: dict[str, Any] = {}
+        hook = ComplexPython1Hook(tmp_project, context)
+
+        steps = hook.get_next_steps()
+
+        assert "just setup" in steps
+        assert "just test" in steps
+
+
+class TestStreamlitComponentHook:
+    """Tests for StreamlitComponentHook."""
+
+    def test_get_shared_scripts_without_mamba(self, tmp_project: Path) -> None:
+        """StreamlitComponentHook returns base scripts when _use_mamba=false."""
+        context: dict[str, Any] = {"_use_mamba": "n"}
+        hook = StreamlitComponentHook(tmp_project, context)
+
+        scripts = hook.get_shared_scripts()
+
+        assert "check-remote-ahead.sh" in scripts
+        assert "run-in-env.sh" in scripts
+        assert "mamba-ensure.sh" not in scripts
+
+    def test_get_shared_scripts_with_mamba(self, tmp_project: Path) -> None:
+        """StreamlitComponentHook includes mamba-ensure.sh when _use_mamba=true."""
+        context: dict[str, Any] = {"_use_mamba": "true"}
+        hook = StreamlitComponentHook(tmp_project, context)
+
+        scripts = hook.get_shared_scripts()
+
+        assert "check-remote-ahead.sh" in scripts
+        assert "run-in-env.sh" in scripts
+        assert "mamba-ensure.sh" in scripts
+
+    def test_get_shared_configs_empty(self, tmp_project: Path) -> None:
+        """StreamlitComponentHook has no shared configs."""
+        context: dict[str, Any] = {}
+        hook = StreamlitComponentHook(tmp_project, context)
+
+        configs = hook.get_shared_configs()
+
+        assert configs == []
+
+    def test_get_shared_templates_empty(self, tmp_project: Path) -> None:
+        """StreamlitComponentHook has no shared templates."""
+        context: dict[str, Any] = {}
+        hook = StreamlitComponentHook(tmp_project, context)
+
+        templates = hook.get_shared_templates()
+
+        assert templates == []
+
+    def test_get_justfile_modules_empty(self, tmp_project: Path) -> None:
+        """StreamlitComponentHook has no justfile modules."""
+        context: dict[str, Any] = {}
+        hook = StreamlitComponentHook(tmp_project, context)
+
+        modules = hook.get_justfile_modules()
+
+        assert modules == []
+
+    def test_get_files_to_remove_all_features_enabled(self, tmp_project: Path) -> None:
+        """StreamlitComponentHook removes nothing when all features enabled."""
+        context: dict[str, Any] = {
+            "_use_direnv": "true",
+            "_use_mamba": "true",
+            "_use_mise": "true",
+            "_use_spack": "true",
+        }
+        hook = StreamlitComponentHook(tmp_project, context)
+
+        files = hook.get_files_to_remove()
+
+        assert files == []
+
+    def test_get_files_to_remove_all_features_disabled(self, tmp_project: Path) -> None:
+        """StreamlitComponentHook removes all optional files when features disabled."""
+        context: dict[str, Any] = {
+            "_use_direnv": "n",
+            "_use_mamba": "n",
+            "_use_mise": "n",
+            "_use_spack": "n",
+        }
+        hook = StreamlitComponentHook(tmp_project, context)
+
+        files = hook.get_files_to_remove()
+
+        assert ".envrc" in files
+        assert "environment.yml" in files
+        assert "mise.toml" in files
+        assert "spack.yaml" in files
+
+    def test_get_files_to_remove_partial_features(self, tmp_project: Path) -> None:
+        """StreamlitComponentHook removes only disabled feature files."""
+        context: dict[str, Any] = {
+            "_use_direnv": "true",
+            "_use_mamba": "n",
+            "_use_mise": "true",
+            "_use_spack": "n",
+        }
+        hook = StreamlitComponentHook(tmp_project, context)
+
+        files = hook.get_files_to_remove()
+
+        assert ".envrc" not in files
+        assert "environment.yml" in files
+        assert "mise.toml" not in files
+        assert "spack.yaml" in files
+
+    def test_get_directories_to_remove_all_tests_enabled(self, tmp_project: Path) -> None:
+        """StreamlitComponentHook keeps test dirs when tests enabled."""
+        context: dict[str, Any] = {
+            "include_visual_tests": "true",
+            "include_animation_tests": "true",
+        }
+        hook = StreamlitComponentHook(tmp_project, context)
+
+        dirs = hook.get_directories_to_remove()
+
+        assert dirs == []
+
+    def test_get_directories_to_remove_all_tests_disabled(self, tmp_project: Path) -> None:
+        """StreamlitComponentHook removes test dirs when tests disabled."""
+        context: dict[str, Any] = {
+            "include_visual_tests": "n",
+            "include_animation_tests": "n",
+        }
+        hook = StreamlitComponentHook(tmp_project, context)
+
+        dirs = hook.get_directories_to_remove()
+
+        assert "visual_tests" in dirs
+        assert "animation_tests" in dirs
+
+    def test_get_directories_to_remove_partial_tests(self, tmp_project: Path) -> None:
+        """StreamlitComponentHook removes only disabled test dirs."""
+        context: dict[str, Any] = {
+            "include_visual_tests": "true",
+            "include_animation_tests": "n",
+        }
+        hook = StreamlitComponentHook(tmp_project, context)
+
+        dirs = hook.get_directories_to_remove()
+
+        assert "visual_tests" not in dirs
+        assert "animation_tests" in dirs
+
+    def test_get_trailing_newline_files(self, tmp_project: Path) -> None:
+        """StreamlitComponentHook has custom trailing newline files."""
+        context: dict[str, Any] = {}
+        hook = StreamlitComponentHook(tmp_project, context)
+
+        files = hook.get_trailing_newline_files()
+
+        assert "justfile" in files
+        assert "spack.yaml" in files
+        assert ".pre-commit-config.yaml" in files
+        assert "pyproject.toml" in files
+        assert "mise.toml" in files
+        assert "environment.yml" in files
+        assert ".project-config" in files
+
+    def test_get_next_steps(self, tmp_project: Path) -> None:
+        """StreamlitComponentHook returns setup, dev, test steps."""
+        context: dict[str, Any] = {}
+        hook = StreamlitComponentHook(tmp_project, context)
+
+        steps = hook.get_next_steps()
+
+        assert "just setup" in steps
+        assert "just dev" in steps
+        assert "just test" in steps

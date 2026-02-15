@@ -68,12 +68,15 @@ def create_directory_safe(path: Path, add_gitkeep: bool = False) -> tuple[bool, 
         return False, f"Failed to create directory {path}: {e}"
 
 
-def create_symlink_safe(source: Path, target: str) -> tuple[bool, str]:
+def create_symlink_safe(source: Path, target: str, force: bool = False) -> tuple[bool, str]:
     """Create symlink with error handling.
 
     Args:
         source: Path where symlink will be created
         target: Target path (relative or absolute) the symlink points to
+        force: If True, remove existing file/directory before creating symlink.
+               This is useful when cookiecutter dereferences template symlinks
+               into regular files that need to be replaced with actual symlinks.
 
     Returns:
         Tuple of (success, message)
@@ -83,7 +86,16 @@ def create_symlink_safe(source: Path, target: str) -> tuple[bool, str]:
         if source.is_symlink():
             source.unlink()
         elif source.exists():
-            return False, f"Cannot create symlink, path exists and is not a symlink: {source}"
+            if force:
+                # Remove existing file or directory to replace with symlink
+                if source.is_dir():
+                    import shutil
+
+                    shutil.rmtree(source)
+                else:
+                    source.unlink()
+            else:
+                return False, f"Cannot create symlink, path exists and is not a symlink: {source}"
 
         source.symlink_to(target)
         return True, f"Created symlink: {source} -> {target}"
