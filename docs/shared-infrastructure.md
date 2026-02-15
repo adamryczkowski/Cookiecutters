@@ -496,3 +496,51 @@ Ensure the hook's `post_gen_project.py` adds the correct path to `sys.path`:
 HOOKS_DIR = Path(__file__).resolve().parent.parent.parent.parent / "scripts" / "cookiecutter-hooks"
 sys.path.insert(0, str(HOOKS_DIR))
 ```
+
+## Environment Variables
+
+The shared infrastructure uses several environment variables to configure hook behavior:
+
+| Variable | Description | Default |
+|----------|-------------|---------|
+| `COOKIECUTTER_REPO_ROOT` | Root of Cookiecutters repository | Auto-detected from hook path |
+| `SHARED_TEMPLATES_DIR` | Override shared templates location | `{repo_root}/scripts/shared-templates` |
+| `MONOREPO_BUILDER` | Set to "1" in monorepo context | Not set |
+
+### COOKIECUTTER_REPO_ROOT
+
+Set by the justfile when running cookiecutter commands. Allows hooks to locate shared scripts and templates.
+
+```bash
+# From justfile - automatically set when using `just new <template>`
+export COOKIECUTTER_REPO_ROOT := justfile_directory()
+```
+
+When running cookiecutter directly (not via justfile), set this manually:
+
+```bash
+COOKIECUTTER_REPO_ROOT="$(pwd)" cookiecutter templates/simple-python-1
+```
+
+### SHARED_TEMPLATES_DIR
+
+Optional override for the shared templates directory location. Defaults to `{COOKIECUTTER_REPO_ROOT}/scripts/shared-templates`. Useful for:
+
+- Testing hooks with mock templates
+- Running hooks outside the standard repository structure
+- CI/CD environments with different directory layouts
+
+```bash
+# Override templates location for testing
+SHARED_TEMPLATES_DIR="/path/to/test/templates" cookiecutter templates/simple-python-1
+```
+
+### MONOREPO_BUILDER
+
+Set to "1" when templates are invoked via the monorepo builder. Hooks check this to skip shared script copying (since the monorepo builder handles this at the root level).
+
+```python
+# In BasePostGenHook
+def _is_monorepo_context(self) -> bool:
+    return os.environ.get("MONOREPO_BUILDER") == "1"
+```
