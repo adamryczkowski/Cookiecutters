@@ -21,9 +21,8 @@ class SimplePython1Hook(BasePostGenHook):
         """
         scripts = ["check-remote-ahead.sh", "run-in-env.sh"]
 
-        # Add mamba-ensure.sh if mamba is enabled
-        use_mamba = self._cookiecutter_context.get("_use_mamba", "n")
-        if use_mamba.lower() in ("y", "yes", "true", "1"):
+        # Add mamba-ensure.sh only when using mamba
+        if self._is_feature_enabled("_use_mamba"):
             scripts.append("mamba-ensure.sh")
 
         return scripts
@@ -51,6 +50,21 @@ class SimplePython1Hook(BasePostGenHook):
         modules need to be copied.
         """
         return []
+
+    def get_files_to_remove(self) -> list[str]:
+        """Return list of files to remove based on feature toggles."""
+        files_to_remove = []
+
+        if not self._is_feature_enabled("_use_direnv"):
+            files_to_remove.append(".envrc")
+
+        if not self._is_feature_enabled("_use_mamba"):
+            files_to_remove.extend(["environment.yml", "scripts/mamba-ensure.sh"])
+
+        if not self._is_feature_enabled("_use_spack"):
+            files_to_remove.extend(["spack.yaml", "scripts/spack-ensure.sh"])
+
+        return files_to_remove
 
     def get_next_steps(self) -> list[str]:
         """Return list of next step instructions for the user."""
