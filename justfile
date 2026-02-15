@@ -1546,7 +1546,8 @@ test-the-template template_name:
 
     # shellcheck disable=SC2086
     # Set COOKIECUTTER_REPO_ROOT so hooks can find shared-scripts
-    COOKIECUTTER_REPO_ROOT="$(pwd)" cookiecutter "$tmpl" --no-input -o "$tmp" $extra_context
+    # Set PYTHONPATH so hooks can import cookiecutter_hooks
+    COOKIECUTTER_REPO_ROOT="$(pwd)" PYTHONPATH="$(pwd)/scripts/cookiecutter-hooks:${PYTHONPATH:-}" cookiecutter "$tmpl" --no-input -o "$tmp" $extra_context
     projdir="$(find "$tmp" -mindepth 1 -maxdepth 1 -type d | head -n1 || true)"
     if [ -z "$projdir" ]; then
       echo "Failed to locate generated project directory under $tmp" >&2

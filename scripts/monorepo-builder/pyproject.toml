@@ -29,6 +29,9 @@ ruamel-yaml = "^0.18.0"
 tomlkit = "^0.13.0"
 rich = "^14.2.0"
 typer = "^0.20.0"
+# Required for cookiecutter_hooks integration (template hooks import these)
+tomli = "^2.0.0"
+jinja2 = "^3.1.0"
 
 [tool.poetry.group.dev.dependencies]
 prek = "^0.2.27"
