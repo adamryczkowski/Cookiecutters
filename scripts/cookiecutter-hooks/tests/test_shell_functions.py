@@ -15,6 +15,7 @@ import pytest
 # Path to the shared-scripts directory
 SHARED_SCRIPTS_DIR = Path(__file__).parent.parent.parent / "shared-scripts"
 MAMBA_SCRIPT = SHARED_SCRIPTS_DIR / "mamba-ensure.sh"
+RUST_SCRIPT = SHARED_SCRIPTS_DIR / "rust-ensure.sh"
 
 
 class TestDetectPlatform:
@@ -152,6 +153,126 @@ class TestGuardPattern:
             f"source {MAMBA_SCRIPT} && "
             "type detect_platform && type detect_architecture && type verify_checksum"
         )
+        result = subprocess.run(
+            ["bash", "-c", cmd],
+            capture_output=True,
+            text=True,
+        )
+        assert result.returncode == 0
+        assert "function" in result.stdout.lower()
+
+
+class TestGetRustVersion:
+    """Tests for get_rust_version() function in rust-ensure.sh."""
+
+    def test_version_from_spack_yaml(self, tmp_path: Path) -> None:
+        """Test Rust version parsing from spack.yaml."""
+        spack_yaml = tmp_path / "spack.yaml"
+        spack_yaml.write_text("  - rust@1.75.0\n")
+
+        result = subprocess.run(
+            ["bash", "-c", f"cd {tmp_path} && source {RUST_SCRIPT} && get_rust_version"],
+            capture_output=True,
+            text=True,
+        )
+        assert result.returncode == 0
+        assert result.stdout.strip() == "1.75.0"
+
+    def test_version_from_mise_toml_fallback(self, tmp_path: Path) -> None:
+        """Test Rust version parsing from mise.toml when spack.yaml is absent."""
+        mise_toml = tmp_path / "mise.toml"
+        mise_toml.write_text('[tools]\nrust = "1.75.0"\n')
+
+        result = subprocess.run(
+            ["bash", "-c", f"cd {tmp_path} && source {RUST_SCRIPT} && get_rust_version"],
+            capture_output=True,
+            text=True,
+        )
+        assert result.returncode == 0
+        assert result.stdout.strip() == "1.75.0"
+
+    def test_version_from_mise_toml_with_version_key(self, tmp_path: Path) -> None:
+        """Test Rust version parsing from mise.toml with version = syntax."""
+        mise_toml = tmp_path / "mise.toml"
+        mise_toml.write_text('[tools.rust]\nversion = "1.82.0"\n')
+
+        result = subprocess.run(
+            ["bash", "-c", f"cd {tmp_path} && source {RUST_SCRIPT} && get_rust_version"],
+            capture_output=True,
+            text=True,
+        )
+        assert result.returncode == 0
+        assert result.stdout.strip() == "1.82.0"
+
+    def test_no_version_file_returns_empty(self, tmp_path: Path) -> None:
+        """Test graceful fallback when no version file exists."""
+        result = subprocess.run(
+            ["bash", "-c", f"cd {tmp_path} && source {RUST_SCRIPT} && get_rust_version"],
+            capture_output=True,
+            text=True,
+        )
+        assert result.returncode == 0
+        assert result.stdout.strip() == ""
+
+    def test_spack_yaml_takes_priority_over_mise_toml(self, tmp_path: Path) -> None:
+        """Test that spack.yaml is preferred over mise.toml."""
+        spack_yaml = tmp_path / "spack.yaml"
+        spack_yaml.write_text("  - rust@1.75.0\n")
+        mise_toml = tmp_path / "mise.toml"
+        mise_toml.write_text('[tools]\nrust = "1.80.0"\n')
+
+        result = subprocess.run(
+            ["bash", "-c", f"cd {tmp_path} && source {RUST_SCRIPT} && get_rust_version"],
+            capture_output=True,
+            text=True,
+        )
+        assert result.returncode == 0
+        assert result.stdout.strip() == "1.75.0"
+
+
+class TestRustScriptNoJinja2:
+    """Tests to verify no Jinja2 templates remain in rust-ensure.sh."""
+
+    def test_no_jinja2_templates_in_script(self) -> None:
+        """Test that no {{ cookiecutter templates remain in the script."""
+        content = RUST_SCRIPT.read_text()
+        assert "{{" not in content, "Jinja2 template syntax found in rust-ensure.sh"
+        assert "}}" not in content, "Jinja2 template syntax found in rust-ensure.sh"
+
+    def test_no_grep_p_usage(self) -> None:
+        """Test that grep -P (PCRE) is not used (not available on macOS)."""
+        content = RUST_SCRIPT.read_text()
+        # Check for grep -P or grep --perl-regexp in actual code (not comments)
+        # Filter out comment lines (starting with #)
+        code_lines = [line for line in content.split("\n") if not line.strip().startswith("#")]
+        code_content = "\n".join(code_lines)
+        assert "grep -P" not in code_content, (
+            "grep -P found in rust-ensure.sh code (not cross-platform)"
+        )
+        assert "grep --perl-regexp" not in code_content, (
+            "grep --perl-regexp found in code (not cross-platform)"
+        )
+
+
+class TestRustGuardPattern:
+    """Tests for the guard pattern in rust-ensure.sh."""
+
+    def test_sourcing_does_not_execute_main(self) -> None:
+        """Test that sourcing the script does not execute main function."""
+        result = subprocess.run(
+            ["bash", "-c", f"source {RUST_SCRIPT} && echo 'SOURCE_SUCCESS'"],
+            capture_output=True,
+            text=True,
+        )
+        assert result.returncode == 0
+        assert "SOURCE_SUCCESS" in result.stdout
+        # Should NOT contain provisioning messages
+        assert "Provisioning" not in result.stdout
+        assert "Provisioning" not in result.stderr
+
+    def test_functions_available_when_sourced(self) -> None:
+        """Test that functions are available after sourcing."""
+        cmd = f"source {RUST_SCRIPT} && type get_rust_version"
         result = subprocess.run(
             ["bash", "-c", cmd],
             capture_output=True,

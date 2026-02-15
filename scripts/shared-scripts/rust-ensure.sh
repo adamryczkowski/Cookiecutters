@@ -4,9 +4,6 @@
 
 set -euo pipefail
 
-REQUIRED_RUST_VERSION="{{ cookiecutter._rust_version }}"
-REQUIRED_MAJOR_MINOR="${REQUIRED_RUST_VERSION%.*}"
-
 # Colors for output
 if [[ -t 1 ]]; then
 	GREEN='\033[0;32m'
@@ -21,17 +18,49 @@ log_info() { echo -e "${GREEN}[rust-ensure]${NC} $*"; }
 log_warn() { echo -e "${YELLOW}[rust-ensure]${NC} $*" >&2; }
 log_error() { echo -e "${RED}[rust-ensure]${NC} $*" >&2; }
 
+get_rust_version() {
+	# Tries spack.yaml first: grep for rust@X.Y.Z pattern
+	# Falls back to mise.toml: grep for rust = "X.Y.Z" or version = "X.Y.Z" pattern
+	# Returns: version string (e.g., "1.75.0") or empty string
+	# Note: Uses grep -E (extended regex) for cross-platform compatibility
+	#       (grep -P is GNU-only, not available on macOS BSD grep)
+	local version=""
+	if [ -f "spack.yaml" ]; then
+		version=$(grep -oE 'rust@[0-9]+\.[0-9]+\.[0-9]+' spack.yaml 2>/dev/null | head -1 | sed 's/rust@//' || true)
+	fi
+	if [ -z "$version" ] && [ -f "mise.toml" ]; then
+		# Try rust = "X.Y.Z" format first (e.g., [tools] section)
+		version=$(grep -E 'rust.*=.*"[0-9]+\.[0-9]+\.[0-9]+"' mise.toml 2>/dev/null | head -1 | grep -oE '[0-9]+\.[0-9]+\.[0-9]+' || true)
+		if [ -z "$version" ]; then
+			# Try version = "X.Y.Z" format (e.g., [tools.rust] section)
+			version=$(grep -E 'version.*=.*"[0-9]+\.[0-9]+\.[0-9]+"' mise.toml 2>/dev/null | head -1 | grep -oE '[0-9]+\.[0-9]+\.[0-9]+' || true)
+		fi
+	fi
+	echo "$version"
+}
+
 check_rust_version() {
+	local required_version
+	required_version=$(get_rust_version)
+
+	# If no version specified, skip version check
+	if [[ -z "$required_version" ]]; then
+		log_warn "No Rust version specified in spack.yaml or mise.toml"
+		return 1
+	fi
+
+	local required_major_minor="${required_version%.*}"
+
 	if command -v rustc >/dev/null 2>&1; then
 		local version
 		version=$(rustc --version | grep -oE '[0-9]+\.[0-9]+\.[0-9]+')
 		local major_minor="${version%.*}"
 
-		if [[ "$major_minor" == "$REQUIRED_MAJOR_MINOR" ]]; then
+		if [[ "$major_minor" == "$required_major_minor" ]]; then
 			log_info "Found compatible Rust: $version"
 			return 0
 		else
-			log_warn "Found Rust $version, but $REQUIRED_RUST_VERSION required"
+			log_warn "Found Rust $version, but $required_version required"
 		fi
 	fi
 	return 1
@@ -163,4 +192,7 @@ main() {
 	fi
 }
 
-main "$@"
+# Only run main when script is executed directly, not when sourced
+if [[ "${BASH_SOURCE[0]}" == "${0}" ]]; then
+	main "$@"
+fi
