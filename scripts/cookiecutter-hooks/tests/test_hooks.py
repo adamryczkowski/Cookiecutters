@@ -22,6 +22,7 @@ from cookiecutter_hooks.hooks import (
     McpServerPythonHook,
     NanobindCpp23PoetryHook,
     SimpleCpp23Hook,
+    SimplePython1Hook,
     SimpleRustHook,
     SlidevPresentationHook,
     StreamlitComponentHook,
@@ -297,6 +298,116 @@ class TestMcpServerPythonHook:
 
         assert "just setup" in steps
         assert "just test" in steps
+
+
+class TestSimplePython1Hook:
+    """Tests for SimplePython1Hook."""
+
+    def test_get_shared_scripts_with_mamba(self, tmp_project: Path) -> None:
+        """SimplePython1Hook includes mamba-ensure.sh when _use_mamba is enabled."""
+        context: dict[str, Any] = {"_use_mamba": "y"}
+        hook = SimplePython1Hook(tmp_project, context)
+
+        scripts = hook.get_shared_scripts()
+
+        assert "check-remote-ahead.sh" in scripts
+        assert "run-in-env.sh" in scripts
+        assert "mamba-ensure.sh" in scripts
+
+    def test_get_shared_scripts_without_mamba(self, tmp_project: Path) -> None:
+        """SimplePython1Hook excludes mamba-ensure.sh when _use_mamba is disabled."""
+        context: dict[str, Any] = {"_use_mamba": "n"}
+        hook = SimplePython1Hook(tmp_project, context)
+
+        scripts = hook.get_shared_scripts()
+
+        assert "check-remote-ahead.sh" in scripts
+        assert "run-in-env.sh" in scripts
+        assert "mamba-ensure.sh" not in scripts
+
+    def test_get_shared_configs_empty(self, tmp_project: Path) -> None:
+        """SimplePython1Hook has no shared configs."""
+        context: dict[str, Any] = {}
+        hook = SimplePython1Hook(tmp_project, context)
+
+        configs = hook.get_shared_configs()
+
+        assert configs == []
+
+    def test_get_shared_templates_empty(self, tmp_project: Path) -> None:
+        """SimplePython1Hook has no shared templates."""
+        context: dict[str, Any] = {}
+        hook = SimplePython1Hook(tmp_project, context)
+
+        templates = hook.get_shared_templates()
+
+        assert templates == []
+
+    def test_get_justfile_modules_empty(self, tmp_project: Path) -> None:
+        """SimplePython1Hook has no justfile modules."""
+        context: dict[str, Any] = {}
+        hook = SimplePython1Hook(tmp_project, context)
+
+        modules = hook.get_justfile_modules()
+
+        assert modules == []
+
+    def test_get_next_steps(self, tmp_project: Path) -> None:
+        """SimplePython1Hook returns setup, test steps."""
+        context: dict[str, Any] = {}
+        hook = SimplePython1Hook(tmp_project, context)
+
+        steps = hook.get_next_steps()
+
+        assert "just setup" in steps
+        assert "just test" in steps
+
+    def test_get_files_to_remove_all_disabled(self, tmp_project: Path) -> None:
+        """SimplePython1Hook removes all optional files when features are disabled."""
+        context: dict[str, Any] = {
+            "_use_mamba": "n",
+            "_use_direnv": "n",
+            "_use_spack": "n",
+        }
+        hook = SimplePython1Hook(tmp_project, context)
+
+        files = hook.get_files_to_remove()
+
+        assert ".envrc" in files
+        assert "environment.yml" in files
+        assert "scripts/mamba-ensure.sh" in files
+        assert "spack.yaml" in files
+        assert "scripts/spack-ensure.sh" in files
+
+    def test_get_files_to_remove_all_enabled(self, tmp_project: Path) -> None:
+        """SimplePython1Hook keeps all optional files when features are enabled."""
+        context: dict[str, Any] = {
+            "_use_mamba": "y",
+            "_use_direnv": "y",
+            "_use_spack": "y",
+        }
+        hook = SimplePython1Hook(tmp_project, context)
+
+        files = hook.get_files_to_remove()
+
+        assert files == []
+
+    def test_get_files_to_remove_partial(self, tmp_project: Path) -> None:
+        """SimplePython1Hook handles partial feature enablement."""
+        context: dict[str, Any] = {
+            "_use_mamba": "y",
+            "_use_direnv": "n",
+            "_use_spack": "y",
+        }
+        hook = SimplePython1Hook(tmp_project, context)
+
+        files = hook.get_files_to_remove()
+
+        assert ".envrc" in files
+        assert "environment.yml" not in files
+        assert "scripts/mamba-ensure.sh" not in files
+        assert "spack.yaml" not in files
+        assert "scripts/spack-ensure.sh" not in files
 
 
 class TestHookImports:
