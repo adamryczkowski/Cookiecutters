@@ -59,14 +59,11 @@ class NanobindCpp23PoetryHook(BasePostGenHook):
         """Run poetry install and pre-commit install after generation."""
         # Disable keyring to prevent hangs when D-Bus/SecretService is unavailable
         # See: https://github.com/python-poetry/poetry/issues/9416
-        import os
-
-        env = os.environ.copy()
-        env["PYTHON_KEYRING_BACKEND"] = "keyring.backends.null.Keyring"
+        env = {"PYTHON_KEYRING_BACKEND": "keyring.backends.null.Keyring"}
 
         # Run poetry install if poetry is available
         if shutil.which("poetry") is not None:
-            exit_code, output = run_command_safe(["poetry", "install"], cwd=self._root)
+            exit_code, output = run_command_safe(["poetry", "install"], cwd=self._root, env=env)
             status = "OK" if exit_code == 0 else "FAILED"
             self._logger.log(f"poetry install: {status}")
             if output:

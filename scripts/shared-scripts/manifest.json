@@ -15,7 +15,7 @@
       "description": "Run command in project environment"
     },
     "rust-ensure.sh": {
-      "sha256": "bccb8278c4bd02508afe43e68fc3d8949fb8c04425baa21ed2cd547acce5fa35",
+      "sha256": "7eeb22d677360f82123e34d79cc0b02de4c87e27d91c100d189f0181ef57bedb",
       "description": "Ensure Rust toolchain is available"
     }
   }

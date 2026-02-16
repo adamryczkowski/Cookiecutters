@@ -163,20 +163,36 @@ def ensure_trailing_newlines(root: Path, files: list[str]) -> list[str]:
     return modified
 
 
-def run_command_safe(cmd: list[str], cwd: Path | None = None) -> tuple[int, str]:
+def run_command_safe(
+    cmd: list[str],
+    cwd: Path | None = None,
+    env: dict[str, str] | None = None,
+) -> tuple[int, str]:
     """Run external command with error handling.
 
     Args:
         cmd: Command and arguments as list
         cwd: Working directory for command execution
+        env: Additional environment variables to merge with os.environ.
+             When provided, creates a copy of os.environ and updates with
+             these values. When None, passes env=None to subprocess.run
+             (uses os.environ unchanged).
 
     Returns:
         Tuple of (exit_code, output)
     """
+    import os
+
+    effective_env = None
+    if env is not None:
+        effective_env = os.environ.copy()
+        effective_env.update(env)
+
     try:
         result = subprocess.run(
             cmd,
             cwd=cwd,
+            env=effective_env,
             capture_output=True,
             text=True,
             timeout=60,

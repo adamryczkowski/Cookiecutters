@@ -298,6 +298,50 @@ class TestRunCommandSafe:
         assert exit_code == 0
         assert str(tmp_path) in output
 
+    def test_passes_env_to_subprocess(self, tmp_path: Path) -> None:
+        """Verifies env parameter is correctly passed to subprocess."""
+        from unittest.mock import MagicMock
+
+        with patch("subprocess.run") as mock_run:
+            mock_run.return_value = MagicMock(returncode=0, stdout="", stderr="")
+
+            run_command_safe(
+                ["echo"],
+                env={"PYTHON_KEYRING_BACKEND": "keyring.backends.null.Keyring"},
+            )
+
+            call_kwargs = mock_run.call_args.kwargs
+            assert "env" in call_kwargs
+            assert call_kwargs["env"] is not None
+            assert "PYTHON_KEYRING_BACKEND" in call_kwargs["env"]
+            assert call_kwargs["env"]["PYTHON_KEYRING_BACKEND"] == "keyring.backends.null.Keyring"
+
+    def test_env_none_passes_none_to_subprocess(self, tmp_path: Path) -> None:
+        """Verifies env=None passes env=None to subprocess (backward compatible)."""
+        from unittest.mock import MagicMock
+
+        with patch("subprocess.run") as mock_run:
+            mock_run.return_value = MagicMock(returncode=0, stdout="", stderr="")
+
+            run_command_safe(["echo"], env=None)
+
+            call_kwargs = mock_run.call_args.kwargs
+            assert call_kwargs.get("env") is None
+
+    def test_env_empty_dict_creates_environ_copy(self, tmp_path: Path) -> None:
+        """Verifies env={} creates a copy of os.environ."""
+        from unittest.mock import MagicMock
+
+        with patch("subprocess.run") as mock_run:
+            mock_run.return_value = MagicMock(returncode=0, stdout="", stderr="")
+
+            run_command_safe(["echo"], env={})
+
+            call_kwargs = mock_run.call_args.kwargs
+            assert call_kwargs.get("env") is not None
+            # Should contain PATH from os.environ
+            assert "PATH" in call_kwargs["env"]
+
 
 class TestRemoveShellHooksFromPrecommit:
     """Tests for remove_shell_hooks_from_precommit function."""
