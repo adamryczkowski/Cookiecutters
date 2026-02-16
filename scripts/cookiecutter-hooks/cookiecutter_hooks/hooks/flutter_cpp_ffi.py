@@ -9,7 +9,8 @@ class FlutterCppFfiHook(BasePostGenHook):
     """Post-generation hook for flutter-cpp-ffi template.
 
     This is a medium-complexity template with:
-    - Feature toggles: use_riverpod, use_go_router
+    - Feature toggles handled by this hook: use_go_router
+    - Template-level toggles handled by Jinja2: use_riverpod
     - Shared scripts: check-remote-ahead.sh
     - Files to remove when use_go_router=n: lib/src/routing/app_router.dart
     - Directories to remove when use_go_router=n: lib/src/routing (if empty)
