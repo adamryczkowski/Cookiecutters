@@ -12,7 +12,16 @@ TEMPLATE_DIR = Path("{{ cookiecutter._repo_dir }}")
 HOOKS_DIR = TEMPLATE_DIR.parent.parent / "scripts" / "cookiecutter-hooks"
 sys.path.insert(0, str(HOOKS_DIR))
 
-from cookiecutter_hooks.hooks.complex_python_1 import ComplexPython1Hook
+try:
+    from cookiecutter_hooks.hooks.complex_python_1 import ComplexPython1Hook
+except ImportError as e:
+    print(
+        "ERROR: cookiecutter-hooks package not installed.\n"
+        "Install with: pip install -e scripts/cookiecutter-hooks\n"
+        f"Original error: {e}",
+        file=sys.stderr,
+    )
+    sys.exit(1)
 
 COOKIECUTTER_CONTEXT = {
     "repo_name": "{{ cookiecutter.repo_name }}",
