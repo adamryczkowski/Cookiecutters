@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from cookiecutter_hooks.base_hook import BasePostGenHook, TemplateSpec
+from cookiecutter_hooks.base_hook import BasePostGenHook
 
 
 class BashHook(BasePostGenHook):
@@ -17,18 +17,6 @@ class BashHook(BasePostGenHook):
     def get_shared_scripts(self) -> list[str]:
         """Return list of shared scripts to copy."""
         return ["check-remote-ahead.sh"]
-
-    def get_shared_configs(self) -> list[str]:
-        """Return list of shared configs to copy."""
-        return []
-
-    def get_shared_templates(self) -> list[TemplateSpec]:
-        """Return list of shared templates to render."""
-        return []
-
-    def get_justfile_modules(self) -> list[str]:
-        """Return list of justfile modules to copy."""
-        return []
 
     def get_executable_patterns(self) -> list[str]:
         """Return glob patterns for files to make executable.

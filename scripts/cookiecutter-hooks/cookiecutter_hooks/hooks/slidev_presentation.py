@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from cookiecutter_hooks.base_hook import BasePostGenHook, TemplateSpec
+from cookiecutter_hooks.base_hook import BasePostGenHook
 from cookiecutter_hooks.utils import remove_shell_hooks_from_precommit
 
 
@@ -21,18 +21,6 @@ class SlidevPresentationHook(BasePostGenHook):
         # Only copy check-remote-ahead.sh when using Spack
         if self._is_feature_enabled("_use_spack"):
             return ["check-remote-ahead.sh"]
-        return []
-
-    def get_shared_configs(self) -> list[str]:
-        """Return list of shared configs to copy."""
-        return []
-
-    def get_shared_templates(self) -> list[TemplateSpec]:
-        """Return list of shared templates to render."""
-        return []
-
-    def get_justfile_modules(self) -> list[str]:
-        """Return list of justfile modules to copy."""
         return []
 
     def get_files_to_remove(self) -> list[str]:

@@ -103,19 +103,27 @@ class BasePostGenHook(ABC):
         """
         ...
 
-    @abstractmethod
+    # ==========================================================================
+    # Optional resource methods with defaults (override if needed)
+    # ==========================================================================
+
     def get_shared_configs(self) -> list[str]:
         """Return list of shared configs to copy.
+
+        Override in subclass if template needs shared configs.
+        Default: empty list (no shared configs).
 
         Returns:
             List of config names from shared-configs directory.
             Example: ["poetry.toml"]
         """
-        ...
+        return []
 
-    @abstractmethod
     def get_shared_templates(self) -> list[TemplateSpec]:
         """Return list of shared templates to render.
+
+        Override in subclass if template needs shared templates.
+        Default: empty list (no shared templates).
 
         Returns:
             List of TemplateSpec with template name, output path, and modules.
@@ -127,17 +135,23 @@ class BasePostGenHook(ABC):
                                 "scripts/ensure-environment.sh"),
                 ]
         """
-        ...
+        return []
 
-    @abstractmethod
     def get_justfile_modules(self) -> list[str]:
         """Return list of justfile modules to copy.
+
+        Override in subclass if template needs justfile modules.
+        Default: empty list (no justfile modules).
 
         Returns:
             List of module names (without .just extension).
             Example: ["common", "prek-hooks", "spack-env", "python-poetry"]
         """
-        ...
+        return []
+
+    # ==========================================================================
+    # Abstract methods (required) - continued
+    # ==========================================================================
 
     @abstractmethod
     def get_next_steps(self) -> list[str]:
