@@ -451,6 +451,13 @@ def select(
             help="Auto-select highest matching version (non-interactive mode).",
         ),
     ] = False,
+    strict: Annotated[
+        bool,
+        typer.Option(
+            "--strict",
+            help="Fail on any source errors (for CI). Default: warn and continue.",
+        ),
+    ] = False,
 ) -> None:
     """Interactively select a tool version.
 
@@ -461,6 +468,7 @@ def select(
     Use --blacklist to exclude sources (e.g., --blacklist spack_repository).
     Use --prefer to prioritize sources (e.g., --prefer mise --prefer pyenv).
     Use --auto to automatically select the highest matching version without prompting.
+    Use --strict to fail on any source errors (useful for CI).
     """
     # Determine if we should run in non-interactive mode
     effective_auto = auto or not is_interactive()
@@ -476,7 +484,18 @@ def select(
     )
 
     with stderr_console.status(f"[bold green]Discovering {tool} versions..."):
-        versions, _errors = service.discover_versions(requirement)
+        versions, errors = service.discover_versions(requirement)
+
+    # Display errors as warnings (or fail in strict mode)
+    if errors:
+        for error in errors:
+            if strict:
+                stderr_console.print(f"[red]ERROR:[/red] {error}")
+            else:
+                stderr_console.print(f"[yellow]WARNING:[/yellow] {error}")
+
+        if strict:
+            raise typer.Exit(code=1)
 
     if not versions:
         stderr_console.print(

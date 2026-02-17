@@ -74,9 +74,28 @@ fi
 result_file=$(mktemp)
 trap 'rm -f "$result_file"' EXIT
 
+# Capture exit code - don't fail immediately on error (graceful degradation)
+set +e
 (cd "$REPO_ROOT/version-discovery" && poetry run "${SELECT_ARGS[@]}") | tail -1 >"$result_file"
+select_exit_code=$?
+set -e
+
 result=$(cat "$result_file")
 rm -f "$result_file"
+
+# Handle version discovery failure gracefully
+if [[ $select_exit_code -ne 0 ]] && [[ -z "$result" ]]; then
+	echo ""
+	echo "⚠️  WARNING: No shellcheck versions found."
+	echo "   Pre-commit hooks that use shellcheck will fail until it's installed."
+	echo "   You can install shellcheck manually:"
+	echo "     - Ubuntu/Debian: sudo apt install shellcheck"
+	echo "     - macOS: brew install shellcheck"
+	echo "     - mise: mise use -g shellcheck"
+	echo ""
+	# Graceful degradation: exit 0 to allow setup to continue
+	exit 0
+fi
 
 if [[ -z "$result" ]] || [[ "$result" == *"Cancelled"* ]]; then
 	echo ""
@@ -107,10 +126,17 @@ mise)
 mise-install | mise_remote)
 	echo ""
 	echo "Installing ShellCheck $shellcheck_version via mise..."
-	mise use -g "shellcheck@$shellcheck_version"
-	echo ""
-	echo "ShellCheck installed successfully!"
-	echo "You may need to restart your shell or run 'eval \$(mise activate bash)' to use it."
+	if mise use -g "shellcheck@$shellcheck_version"; then
+		echo ""
+		echo "ShellCheck installed successfully!"
+		echo "You may need to restart your shell or run 'eval \$(mise activate bash)' to use it."
+	else
+		echo ""
+		echo "⚠️  WARNING: Failed to install ShellCheck via mise."
+		echo "   Pre-commit hooks that use shellcheck will fail until it's installed."
+		echo "   You can try again later with: mise use -g shellcheck@$shellcheck_version"
+		# Graceful degradation: continue without failing
+	fi
 	;;
 spack_installed)
 	echo "ShellCheck $shellcheck_version is installed via Spack."
@@ -132,22 +158,32 @@ spack-install | spack_repository | spack_buildcache)
 	if [ -x "$SPACK_DIR/bin/spack" ]; then
 		# shellcheck source=/dev/null
 		. "$SPACK_DIR/share/spack/setup-env.sh"
-		spack install "shellcheck@$shellcheck_version"
-		echo ""
-		echo "ShellCheck installed successfully!"
-		# Find the installed shellcheck binary and create symlink
-		installed_path=$(spack location -i shellcheck 2>/dev/null)/bin/shellcheck
-		if [[ -x "$installed_path" ]]; then
-			mkdir -p "${HOME}/.local/bin"
-			ln -sf "$installed_path" "${HOME}/.local/bin/shellcheck"
-			echo "Created symlink: ~/.local/bin/shellcheck -> $installed_path"
+		if spack install "shellcheck@$shellcheck_version"; then
+			echo ""
+			echo "ShellCheck installed successfully!"
+			# Find the installed shellcheck binary and create symlink
+			installed_path=$(spack location -i shellcheck 2>/dev/null)/bin/shellcheck
+			if [[ -x "$installed_path" ]]; then
+				mkdir -p "${HOME}/.local/bin"
+				ln -sf "$installed_path" "${HOME}/.local/bin/shellcheck"
+				echo "Created symlink: ~/.local/bin/shellcheck -> $installed_path"
+			else
+				echo "Note: Run 'spack load shellcheck' to use it, or create a symlink manually."
+			fi
 		else
-			echo "Note: Run 'spack load shellcheck' to use it, or create a symlink manually."
+			echo ""
+			echo "⚠️  WARNING: Failed to install ShellCheck via Spack."
+			echo "   Pre-commit hooks that use shellcheck will fail until it's installed."
+			echo "   You can try again later with: spack install shellcheck@$shellcheck_version"
+			# Graceful degradation: exit 0 to allow setup to continue
 		fi
 	else
-		echo "ERROR: Spack is not installed at $SPACK_DIR" >&2
-		echo "Run 'just setup' first to install Spack." >&2
-		exit 1
+		echo ""
+		echo "⚠️  WARNING: Spack is not installed at $SPACK_DIR"
+		echo "   ShellCheck cannot be installed via Spack."
+		echo "   Pre-commit hooks that use shellcheck will fail until it's installed."
+		echo "   Run 'just setup' to install Spack, then try again."
+		# Graceful degradation: exit 0 to allow setup to continue
 	fi
 	;;
 system_path)
