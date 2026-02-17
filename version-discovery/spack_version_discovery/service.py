@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-import asyncio
+import sys
 from pathlib import Path
 from typing import TYPE_CHECKING
 
@@ -85,31 +85,34 @@ class VersionDiscoveryService:
             SpackRepositorySource(),
         ]
 
-    async def discover_versions(
+    def discover_versions(
         self,
         requirement: ToolRequirement,
-    ) -> list[VersionInfo]:
+    ) -> tuple[list[VersionInfo], list[str]]:
         """Discover all available versions for a tool requirement.
+
+        Queries all sources sequentially. Collects errors from any
+        source failures but continues with whatever versions
+        were successfully discovered.
 
         Args:
             requirement: The tool requirement
 
         Returns:
-            List of discovered versions from all sources (deduplicated)
+            Tuple of (versions, error_messages) where versions is
+            deduplicated list from all sources
         """
         all_versions: list[VersionInfo] = []
+        all_errors: list[str] = []
 
-        # Query all sources in parallel
-        tasks = []
         for source in self.sources:
-            tasks.append(self._discover_from_source(source, requirement))
+            if not source.is_available():
+                continue
 
-        results = await asyncio.gather(*tasks, return_exceptions=True)
-
-        for result in results:
-            if isinstance(result, list):
-                all_versions.extend(result)
-            # Silently ignore exceptions from individual sources
+            result = source.discover_safe(requirement)
+            all_versions.extend(result.versions)
+            if result.error_message:
+                all_errors.append(result.error_message)
 
         # Normalize versions for tools with multiple versioning schemes
         # (e.g., protobuf 3.29.3 -> 29.3)
@@ -117,7 +120,9 @@ class VersionDiscoveryService:
 
         # Deduplicate versions by (version, source) tuple
         # When duplicates exist, prefer the one with a valid path
-        return self._deduplicate_versions(normalized_versions)
+        deduplicated = self._deduplicate_versions(normalized_versions)
+
+        return deduplicated, all_errors
 
     def _normalize_versions(
         self,
@@ -180,24 +185,10 @@ class VersionDiscoveryService:
                 seen[key] = v
         return list(seen.values())
 
-    async def _discover_from_source(
-        self,
-        source: VersionSourceBase,
-        requirement: ToolRequirement,
-    ) -> list[VersionInfo]:
-        """Discover versions from a single source.
-
-        Args:
-            source: The version source
-            requirement: The tool requirement
-
-        Returns:
-            List of discovered versions
-        """
-        if not await source.is_available():
-            return []
-
-        return await source.discover(requirement)
+    def _log_errors(self, errors: list[str]) -> None:
+        """Log source errors to stderr."""
+        for error in errors:
+            print(f"Warning: {error}", file=sys.stderr)
 
     def select_version(
         self,
@@ -231,53 +222,53 @@ class VersionDiscoveryService:
         """
         return self.selector.get_sorted_versions(versions, requirement, sorting_config)
 
-    async def discover_and_select(
+    def discover_and_select(
         self,
         requirement: ToolRequirement,
-    ) -> DiscoveryResult:
+    ) -> tuple[DiscoveryResult, list[str]]:
         """Discover versions and select the best one.
 
         Args:
             requirement: The tool requirement
 
         Returns:
-            Discovery result with versions and selection
+            Tuple of (DiscoveryResult, error_messages)
         """
         try:
-            versions = await self.discover_versions(requirement)
+            versions, errors = self.discover_versions(requirement)
             selected = self.select_version(versions, requirement)
 
             return DiscoveryResult(
                 requirement=requirement,
                 versions=versions,
                 selected=selected,
-            )
+            ), errors
         except Exception as e:
             return DiscoveryResult(
                 requirement=requirement,
                 error=str(e),
-            )
+            ), [str(e)]
 
-    async def process_metafile(
+    def process_metafile(
         self,
         metafile_path: Path,
-    ) -> DiscoveryReport:
+    ) -> tuple[DiscoveryReport, list[str]]:
         """Process a template metafile and discover all tool versions.
 
         Args:
             metafile_path: Path to the template metafile
 
         Returns:
-            Complete discovery report
+            Tuple of (DiscoveryReport, all_error_messages)
         """
         metafile = self.parser.parse_file(metafile_path)
-        return await self.process_metafile_object(metafile, metafile_path)
+        return self.process_metafile_object(metafile, metafile_path)
 
-    async def process_metafile_object(
+    def process_metafile_object(
         self,
         metafile: TemplateMetafile,
         metafile_path: Path | None = None,
-    ) -> DiscoveryReport:
+    ) -> tuple[DiscoveryReport, list[str]]:
         """Process a parsed metafile and discover all tool versions.
 
         Args:
@@ -285,29 +276,23 @@ class VersionDiscoveryService:
             metafile_path: Optional path for reporting
 
         Returns:
-            Complete discovery report
+            Tuple of (DiscoveryReport, all_error_messages)
         """
         results: dict[str, DiscoveryResult] = {}
+        all_errors: list[str] = []
 
-        # Process all tools in parallel
-        tasks = []
-        tool_names = []
-
+        # Process all tools sequentially
         for name, requirement in metafile.tools.items():
-            tasks.append(self.discover_and_select(requirement))
-            tool_names.append(name)
-
-        task_results = await asyncio.gather(*tasks)
-
-        for name, result in zip(tool_names, task_results):
+            result, errors = self.discover_and_select(requirement)
             results[name] = result
+            all_errors.extend(errors)
 
         return DiscoveryReport(
             metafile_path=metafile_path,
             results=results,
-        )
+        ), all_errors
 
-    async def get_available_sources(self) -> list[VersionSourceBase]:
+    def get_available_sources(self) -> list[VersionSourceBase]:
         """Get list of currently available sources.
 
         Returns:
@@ -315,6 +300,6 @@ class VersionDiscoveryService:
         """
         available = []
         for source in self.sources:
-            if await source.is_available():
+            if source.is_available():
                 available.append(source)
         return available
