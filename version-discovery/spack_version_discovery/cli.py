@@ -1,7 +1,8 @@
 """Command-line interface for spack-version-discovery."""
 
-import asyncio
+import os
 import re
+import sys
 from pathlib import Path
 from typing import Annotated
 
@@ -15,6 +16,28 @@ from spack_version_discovery.major_version import get_major_version
 from spack_version_discovery.models import ToolRequirement, VersionInfo, VersionSource
 from spack_version_discovery.service import VersionDiscoveryService
 from spack_version_discovery.sorter import SortingConfig
+
+
+def is_interactive() -> bool:
+    """Check if running in an interactive environment.
+
+    Returns False if:
+    - CI environment variable is set
+    - GITHUB_ACTIONS environment variable is set
+    - GITLAB_CI environment variable is set
+    - stdin is not a TTY
+    - stdout is not a TTY
+    """
+    # Check for CI environment variables
+    if os.environ.get("CI"):
+        return False
+    if os.environ.get("GITHUB_ACTIONS"):
+        return False
+    if os.environ.get("GITLAB_CI"):
+        return False
+
+    # Check for TTY
+    return sys.stdin.isatty() and sys.stdout.isatty()
 
 
 def format_version_for_output(version_str: str, tool_name: str, source: str = "") -> str:
@@ -236,7 +259,7 @@ def discover(
     service = VersionDiscoveryService()
 
     with console.status("[bold green]Discovering versions..."):
-        report = asyncio.run(service.process_metafile(metafile))
+        report, _errors = service.process_metafile(metafile)
 
     # Display results
     table = Table(title=f"Version Discovery Report: {metafile.name}")
@@ -325,7 +348,7 @@ def show(
     requirement = ToolRequirement(name=tool, version_constraint=constraint)
 
     with console.status(f"[bold green]Discovering versions for {tool}..."):
-        versions = asyncio.run(service.discover_versions(requirement))
+        versions, _errors = service.discover_versions(requirement)
 
     if constraint:
         versions = service.selector.filter_by_constraint(versions, constraint)
@@ -360,7 +383,7 @@ def sources() -> None:
     service = VersionDiscoveryService()
 
     with console.status("[bold green]Checking sources..."):
-        available = asyncio.run(service.get_available_sources())
+        available = service.get_available_sources()
 
     table = Table(title="Version Sources")
     table.add_column("Source", style="cyan")
@@ -421,6 +444,13 @@ def select(
             help="Show all minor versions (disable major version filtering).",
         ),
     ] = False,
+    auto: Annotated[
+        bool,
+        typer.Option(
+            "--auto",
+            help="Auto-select highest matching version (non-interactive mode).",
+        ),
+    ] = False,
 ) -> None:
     """Interactively select a tool version.
 
@@ -430,8 +460,10 @@ def select(
 
     Use --blacklist to exclude sources (e.g., --blacklist spack_repository).
     Use --prefer to prioritize sources (e.g., --prefer mise --prefer pyenv).
+    Use --auto to automatically select the highest matching version without prompting.
     """
-    import sys
+    # Determine if we should run in non-interactive mode
+    effective_auto = auto or not is_interactive()
 
     service = VersionDiscoveryService()
     requirement = ToolRequirement(name=tool, version_constraint=constraint)
@@ -444,7 +476,7 @@ def select(
     )
 
     with stderr_console.status(f"[bold green]Discovering {tool} versions..."):
-        versions = asyncio.run(service.discover_versions(requirement))
+        versions, _errors = service.discover_versions(requirement)
 
     if not versions:
         stderr_console.print(
@@ -467,6 +499,30 @@ def select(
             msg += "Use --allow-install to see installable versions.[/red]"
             stderr_console.print(msg)
             raise typer.Exit(1)
+
+    # Auto-select mode: pick the first (highest priority) version
+    if effective_auto:
+        selected = versions[0]
+
+        # Output in parseable format: path:source:version
+        path = str(selected.path) if selected.path else ""
+        source = selected.source.value
+
+        # For spack_repository, indicate it needs installation
+        if selected.source.value == "spack_repository":
+            source = "spack-install"
+
+        # Print to stderr for human-readable output
+        stderr_console.print(
+            f"[green]Auto-selected:[/green] {selected.version} from {source}",
+            highlight=False,
+        )
+        if path:
+            stderr_console.print(f"[green]Path:[/green] {path}", highlight=False)
+
+        # Print to stdout in parseable format (for shell scripts)
+        print(f"{path}:{source}:{selected.version}")
+        return
 
     # Pagination settings
     page_size = 20
@@ -583,7 +639,7 @@ def check(
     requirement = ToolRequirement(name=tool, version_constraint=constraint)
 
     with console.status(f"[bold green]Checking {tool}..."):
-        result = asyncio.run(service.discover_and_select(requirement))
+        result, _errors = service.discover_and_select(requirement)
 
     if result.selected:
         console.print(
@@ -633,7 +689,7 @@ def find_compatible(
     requirement = ToolRequirement(name=tool, version_constraint=f">={requested_version}")
 
     with stderr_console.status(f"[bold green]Finding compatible {tool} version..."):
-        versions = asyncio.run(service.discover_versions(requirement))
+        versions, _errors = service.discover_versions(requirement)
 
     # Filter to installed versions only if requested
     if installed_only:
@@ -722,7 +778,7 @@ def auto_select(
     requirement = ToolRequirement(name=tool, version_constraint=constraint)
 
     with stderr_console.status(f"[bold green]Auto-selecting {tool} version..."):
-        versions = asyncio.run(service.discover_versions(requirement))
+        versions, _errors = service.discover_versions(requirement)
 
     if constraint:
         versions = service.selector.filter_by_constraint(versions, constraint)
@@ -1113,7 +1169,7 @@ def template_versions(
         )
 
         try:
-            versions = asyncio.run(service.discover_versions(requirement))
+            versions, _errors = service.discover_versions(requirement)
             versions = service.selector.filter_by_constraint(versions, constraint)
 
             if versions:

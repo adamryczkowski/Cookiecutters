@@ -1,10 +1,43 @@
 #!/usr/bin/env bash
 # Ensure shellcheck is available for pre-commit hooks.
 # Uses the version-discovery Python tool to detect and select shellcheck.
+#
+# Usage: ./scripts/ensure-shellcheck.sh [--auto]
+#
+# --auto: Auto-select highest matching version without prompting
+#         Also auto-detects non-interactive environment (no TTY, CI)
 set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 REPO_ROOT="$(dirname "$SCRIPT_DIR")"
+
+# Parse arguments
+AUTO_MODE=false
+while [[ $# -gt 0 ]]; do
+	case $1 in
+	--auto)
+		AUTO_MODE=true
+		shift
+		;;
+	*)
+		shift
+		;;
+	esac
+done
+
+# TTY detection - auto mode if stdin/stdout not TTY
+if [[ ! -t 0 ]] || [[ ! -t 1 ]]; then
+	AUTO_MODE=true
+fi
+
+# CI environment detection
+if [[ -n "${CI:-}" ]] || [[ -n "${GITHUB_ACTIONS:-}" ]] || [[ -n "${GITLAB_CI:-}" ]]; then
+	AUTO_MODE=true
+fi
+
+if [[ "$AUTO_MODE" == "true" ]]; then
+	echo "[ensure-shellcheck] Running in non-interactive mode"
+fi
 
 # Check if shellcheck is already available in PATH
 if command -v shellcheck >/dev/null 2>&1; then
@@ -25,16 +58,23 @@ if [ ! -d "$REPO_ROOT/version-discovery/.venv" ]; then
 	(cd "$REPO_ROOT/version-discovery" && poetry install --quiet)
 fi
 
-# Use the Python version selector to interactively select shellcheck
+# Use the Python version selector to select shellcheck
 echo "Searching for available shellcheck versions..."
 echo ""
 
+# Build the select command with optional --auto flag
+SELECT_ARGS=("spack-version-discovery" "select" "shellcheck" "-c" ">=0.9")
+if [[ "$AUTO_MODE" == "true" ]]; then
+	SELECT_ARGS+=("--auto")
+fi
+
 # Run the select command - it will show available versions and prompt for selection
+# (or auto-select in non-interactive mode)
 # The output format is: path:source:version
 result_file=$(mktemp)
 trap 'rm -f "$result_file"' EXIT
 
-(cd "$REPO_ROOT/version-discovery" && poetry run spack-version-discovery select shellcheck -c ">=0.9") | tail -1 >"$result_file"
+(cd "$REPO_ROOT/version-discovery" && poetry run "${SELECT_ARGS[@]}") | tail -1 >"$result_file"
 result=$(cat "$result_file")
 rm -f "$result_file"
 

@@ -1,9 +1,9 @@
 """Tests for the CLI module."""
 
 from pathlib import Path
-from unittest.mock import AsyncMock, patch
+from unittest.mock import Mock, patch
 
-from spack_version_discovery.cli import app
+from spack_version_discovery.cli import app, is_interactive
 from spack_version_discovery.models import (
     DiscoveryReport,
     DiscoveryResult,
@@ -47,7 +47,7 @@ class TestCLI:
         """Test sources command lists available sources."""
         with patch("spack_version_discovery.cli.VersionDiscoveryService") as mock_service:
             mock_instance = mock_service.return_value
-            mock_instance.get_available_sources = AsyncMock(return_value=[])
+            mock_instance.get_available_sources = Mock(return_value=[])
             mock_instance.sources = []
 
             result = runner.invoke(app, ["sources"])
@@ -80,7 +80,7 @@ class TestCLI:
                 selected=version,
             )
 
-            mock_instance.discover_and_select = AsyncMock(return_value=result)
+            mock_instance.discover_and_select = Mock(return_value=(result, []))
 
             cli_result = runner.invoke(app, ["check", "python", "-c", ">=3.10"])
             assert cli_result.exit_code == 0
@@ -99,7 +99,7 @@ class TestCLI:
                 selected=None,
             )
 
-            mock_instance.discover_and_select = AsyncMock(return_value=result)
+            mock_instance.discover_and_select = Mock(return_value=(result, []))
 
             cli_result = runner.invoke(app, ["check", "python", "-c", ">=4.0"])
             assert cli_result.exit_code == 1
@@ -137,7 +137,7 @@ version = ">=3.10"
                 results={"python": disc_result},
             )
 
-            mock_instance.process_metafile = AsyncMock(return_value=report)
+            mock_instance.process_metafile = Mock(return_value=(report, []))
 
             cli_result = runner.invoke(app, ["discover", str(metafile)])
             assert cli_result.exit_code == 0
@@ -194,7 +194,7 @@ version_constraint = ">=3.12,<3.14"
                 priority=100,
             )
 
-            mock_instance.discover_versions = AsyncMock(return_value=[version])
+            mock_instance.discover_versions = Mock(return_value=([version], []))
             mock_instance.selector.filter_by_constraint.return_value = [version]
             mock_instance.selector.auto_select.return_value = version
 
@@ -223,7 +223,7 @@ version_constraint = ">=3.12,<3.14"
                 priority=100,
             )
 
-            mock_instance.discover_versions = AsyncMock(return_value=[version])
+            mock_instance.discover_versions = Mock(return_value=([version], []))
             mock_instance.selector.filter_by_constraint.return_value = [version]
             mock_instance.selector.auto_select.return_value = version
 
@@ -247,7 +247,7 @@ version_constraint = ">=3.12,<3.14"
                 priority=100,
             )
 
-            mock_instance.discover_versions = AsyncMock(return_value=[version])
+            mock_instance.discover_versions = Mock(return_value=([version], []))
             mock_instance.selector.filter_by_constraint.return_value = [version]
             mock_instance.selector.auto_select.return_value = version
 
@@ -277,7 +277,7 @@ version_constraint = ">=3.12,<3.14"
                 priority=100,
             )
 
-            mock_instance.discover_versions = AsyncMock(return_value=[version])
+            mock_instance.discover_versions = Mock(return_value=([version], []))
             mock_instance.selector.filter_by_constraint.return_value = [version]
             mock_instance.selector.auto_select.return_value = version
 
@@ -312,7 +312,7 @@ version_constraint = ">=3.12,<3.14"
                 priority=100,
             )
 
-            mock_instance.discover_versions = AsyncMock(return_value=[version_313])
+            mock_instance.discover_versions = Mock(return_value=([version_313], []))
             mock_instance.selector.filter_by_constraint.return_value = [version_313]
             mock_instance.selector.auto_select.return_value = version_313
 
@@ -322,3 +322,90 @@ version_constraint = ">=3.12,<3.14"
             # Should select 3.13, not 3.14
             # Note: Python versions are formatted as major.minor (e.g., 3.13.0 -> 3.13)
             assert "_python_version=3.13" in result.stdout
+
+
+class TestIsInteractive:
+    """Tests for the is_interactive() function."""
+
+    def test_is_interactive_returns_false_when_ci_env_set(self) -> None:
+        """Test that is_interactive returns False when CI env var is set."""
+        with patch.dict("os.environ", {"CI": "true"}, clear=False):
+            assert is_interactive() is False
+
+    def test_is_interactive_returns_false_when_github_actions_set(self) -> None:
+        """Test that is_interactive returns False when GITHUB_ACTIONS is set."""
+        with patch.dict("os.environ", {"GITHUB_ACTIONS": "true"}, clear=False):
+            assert is_interactive() is False
+
+    def test_is_interactive_returns_false_when_gitlab_ci_set(self) -> None:
+        """Test that is_interactive returns False when GITLAB_CI is set."""
+        with patch.dict("os.environ", {"GITLAB_CI": "true"}, clear=False):
+            assert is_interactive() is False
+
+    def test_is_interactive_returns_false_when_stdin_not_tty(self) -> None:
+        """Test that is_interactive returns False when stdin is not a TTY."""
+        with (
+            patch.dict("os.environ", {}, clear=False),
+            patch("sys.stdin.isatty", return_value=False),
+            patch("sys.stdout.isatty", return_value=True),
+        ):
+            # Remove CI vars if present
+            import os
+
+            for var in ["CI", "GITHUB_ACTIONS", "GITLAB_CI"]:
+                os.environ.pop(var, None)
+            assert is_interactive() is False
+
+    def test_is_interactive_returns_false_when_stdout_not_tty(self) -> None:
+        """Test that is_interactive returns False when stdout is not a TTY."""
+        with (
+            patch.dict("os.environ", {}, clear=False),
+            patch("sys.stdin.isatty", return_value=True),
+            patch("sys.stdout.isatty", return_value=False),
+        ):
+            # Remove CI vars if present
+            import os
+
+            for var in ["CI", "GITHUB_ACTIONS", "GITLAB_CI"]:
+                os.environ.pop(var, None)
+            assert is_interactive() is False
+
+
+class TestSelectAutoFlag:
+    """Tests for the select command --auto flag."""
+
+    def test_select_auto_flag_help(self) -> None:
+        """Test that --auto flag is documented in help."""
+        result = runner.invoke(app, ["select", "--help"])
+        assert result.exit_code == 0
+        assert "--auto" in result.stdout
+        assert "non-interactive" in result.stdout.lower()
+
+    def test_select_auto_selects_first_version(self) -> None:
+        """Test that --auto flag auto-selects the first version."""
+        with patch("spack_version_discovery.cli.VersionDiscoveryService") as mock_service:
+            mock_instance = mock_service.return_value
+
+            version1 = VersionInfo(
+                version="3.12.0",
+                source=VersionSource.SPACK_INSTALLED,
+                path=Path("/opt/spack/python/3.12.0"),
+                is_installed=True,
+                priority=90,
+            )
+            version2 = VersionInfo(
+                version="3.11.0",
+                source=VersionSource.SYSTEM_PATH,
+                is_installed=True,
+                priority=100,
+            )
+
+            mock_instance.discover_versions = Mock(return_value=([version1, version2], []))
+            mock_instance.get_sorted_versions = Mock(return_value=[version1, version2])
+
+            result = runner.invoke(app, ["select", "python", "--auto"])
+
+            assert result.exit_code == 0
+            # Should output the first version in parseable format
+            assert "3.12.0" in result.stdout
+            assert "spack_installed" in result.stdout
