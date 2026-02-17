@@ -10,7 +10,6 @@ References:
     - https://learn.microsoft.com/en-us/vcpkg/commands/common-options
 """
 
-import asyncio
 import os
 import re
 import shutil
@@ -18,6 +17,7 @@ from pathlib import Path
 
 from spack_version_discovery.models import ToolRequirement, VersionInfo, VersionSource
 from spack_version_discovery.sources.base import VersionSourceBase
+from spack_version_discovery.sync_subprocess import run_command
 
 # vcpkg uses date-based versions for some packages. This mapping normalizes
 # them to semantic versions for consistency with other sources.
@@ -51,7 +51,7 @@ class VcpkgSource(VersionSourceBase):
         # Medium-high priority - pre-built binaries
         return 80
 
-    async def is_available(self) -> bool:
+    def is_available(self) -> bool:
         """Check if vcpkg is installed."""
         return self._find_vcpkg() is not None
 
@@ -178,7 +178,7 @@ class VcpkgSource(VersionSourceBase):
 
         return f"{arch}-{os_name}"
 
-    async def discover(self, requirement: ToolRequirement) -> list[VersionInfo]:
+    def discover(self, requirement: ToolRequirement) -> list[VersionInfo]:
         """Discover versions of a tool from vcpkg installed packages.
 
         Uses `vcpkg list` to list installed packages.
@@ -205,25 +205,19 @@ class VcpkgSource(VersionSourceBase):
 
         try:
             # Run vcpkg list
-            process = await asyncio.create_subprocess_exec(
-                vcpkg_path,
-                "list",
-                stdout=asyncio.subprocess.PIPE,
-                stderr=asyncio.subprocess.PIPE,
+            result = run_command(
+                [vcpkg_path, "list"],
+                timeout=30.0,
                 env={**os.environ, "LC_ALL": "C"},
             )
-            stdout, _ = await asyncio.wait_for(
-                process.communicate(),
-                timeout=30.0,
-            )
 
-            if process.returncode != 0:
+            if result.returncode != 0:
                 return []
 
             # Parse tabular output
             # Format: package:triplet version description
             # Example: vcpkg-tool-ninja:x64-linux 2022-03-31#2 Ninja is a small...
-            output = stdout.decode("utf-8", errors="replace")
+            output = result.stdout
 
             for line in output.strip().split("\n"):
                 if not line.strip():
@@ -234,7 +228,7 @@ class VcpkgSource(VersionSourceBase):
                 if version_info:
                     versions.append(version_info)
 
-        except (asyncio.TimeoutError, OSError):
+        except OSError:
             pass
 
         return versions
@@ -348,6 +342,13 @@ class VcpkgSource(VersionSourceBase):
 
         return None
 
+    def _get_remediation_hint(self, error: Exception) -> str | None:
+        """Get a remediation hint for common vcpkg errors."""
+        error_str = str(error).lower()
+        if "vcpkg" in error_str and "not found" in error_str:
+            return "Install vcpkg from https://github.com/microsoft/vcpkg"
+        return None
+
 
 class VcpkgRemoteSource(VersionSourceBase):
     """Discover versions available for download from vcpkg.
@@ -370,7 +371,7 @@ class VcpkgRemoteSource(VersionSourceBase):
         # Lower priority than installed - requires download/build
         return 70
 
-    async def is_available(self) -> bool:
+    def is_available(self) -> bool:
         """Check if vcpkg is installed."""
         return self._find_vcpkg() is not None
 
@@ -443,7 +444,7 @@ class VcpkgRemoteSource(VersionSourceBase):
         }
         return name_map.get(tool_name)
 
-    async def discover(self, requirement: ToolRequirement) -> list[VersionInfo]:
+    def discover(self, requirement: ToolRequirement) -> list[VersionInfo]:
         """Discover versions available for download from vcpkg.
 
         Uses `vcpkg search <package>` to list available versions.
@@ -470,26 +471,19 @@ class VcpkgRemoteSource(VersionSourceBase):
 
         try:
             # Run vcpkg search <package>
-            process = await asyncio.create_subprocess_exec(
-                vcpkg_path,
-                "search",
-                package_name,
-                stdout=asyncio.subprocess.PIPE,
-                stderr=asyncio.subprocess.PIPE,
+            result = run_command(
+                [vcpkg_path, "search", package_name],
+                timeout=60.0,  # Search can take a while
                 env={**os.environ, "LC_ALL": "C"},
             )
-            stdout, _ = await asyncio.wait_for(
-                process.communicate(),
-                timeout=60.0,  # Search can take a while
-            )
 
-            if process.returncode != 0:
+            if result.returncode != 0:
                 return []
 
             # Parse tabular output
             # Format: package version description
             # Example: vcpkg-tool-ninja 2022-03-31#2 Ninja is a small build...
-            output = stdout.decode("utf-8", errors="replace")
+            output = result.stdout
 
             for line in output.strip().split("\n"):
                 if not line.strip():
@@ -506,7 +500,7 @@ class VcpkgRemoteSource(VersionSourceBase):
                 if version_info:
                     versions.append(version_info)
 
-        except (asyncio.TimeoutError, OSError):
+        except OSError:
             pass
 
         return versions
@@ -568,3 +562,10 @@ class VcpkgRemoteSource(VersionSourceBase):
             is_installed=False,
             priority=self.priority,
         )
+
+    def _get_remediation_hint(self, error: Exception) -> str | None:
+        """Get a remediation hint for common vcpkg errors."""
+        error_str = str(error).lower()
+        if "vcpkg" in error_str and "not found" in error_str:
+            return "Install vcpkg from https://github.com/microsoft/vcpkg"
+        return None

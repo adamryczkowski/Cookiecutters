@@ -1,13 +1,14 @@
 """Mise-en-place version source."""
 
-import asyncio
 import json
 import os
+import re
 import shutil
 from pathlib import Path
 
 from spack_version_discovery.models import ToolRequirement, VersionInfo, VersionSource
 from spack_version_discovery.sources.base import VersionSourceBase
+from spack_version_discovery.sync_subprocess import run_command
 
 
 class MiseSource(VersionSourceBase):
@@ -30,20 +31,12 @@ class MiseSource(VersionSourceBase):
         # High priority - pre-built binaries, fast to install
         return 85
 
-    async def is_available(self) -> bool:
+    def is_available(self) -> bool:
         """Check if mise is installed."""
         return self._find_mise() is not None
 
     def _find_mise(self) -> str | None:
-        """Find the mise executable.
-
-        Checks:
-        1. System PATH
-        2. ~/.local/bin/mise (common install location)
-
-        Returns:
-            Path to mise executable, or None if not found
-        """
+        """Find the mise executable."""
         # Check PATH first
         mise_path = shutil.which("mise")
         if mise_path:
@@ -56,16 +49,10 @@ class MiseSource(VersionSourceBase):
 
         return None
 
-    async def discover(self, requirement: ToolRequirement) -> list[VersionInfo]:
+    def discover(self, requirement: ToolRequirement) -> list[VersionInfo]:
         """Discover versions of a tool from mise.
 
         Uses `mise ls --json` to list installed versions.
-
-        Args:
-            requirement: The tool requirement
-
-        Returns:
-            List of VersionInfo for all discovered versions
         """
         mise_path = self._find_mise()
         if not mise_path:
@@ -76,26 +63,21 @@ class MiseSource(VersionSourceBase):
 
         try:
             # Run mise ls --json --installed to get installed versions
-            process = await asyncio.create_subprocess_exec(
+            result = run_command(
                 mise_path,
                 "ls",
                 "--json",
                 "--installed",
-                stdout=asyncio.subprocess.PIPE,
-                stderr=asyncio.subprocess.PIPE,
+                timeout=10.0,
                 env={**os.environ, "LC_ALL": "C"},
             )
-            stdout, _ = await asyncio.wait_for(
-                process.communicate(),
-                timeout=10.0,
-            )
 
-            if process.returncode != 0:
+            if result.returncode != 0:
                 return []
 
             # Parse JSON output
             # Format: {"node": [{"version": "20.0.0", "install_path": "...", ...}], ...}
-            data = json.loads(stdout.decode("utf-8", errors="replace"))
+            data = json.loads(result.stdout)
 
             # Normalize tool name for mise (e.g., python3 -> python)
             mise_tool_name = self._normalize_tool_name(tool_name)
@@ -130,20 +112,13 @@ class MiseSource(VersionSourceBase):
                     )
                 )
 
-        except (asyncio.TimeoutError, OSError, json.JSONDecodeError, ValueError):
+        except (OSError, json.JSONDecodeError, ValueError):
             pass
 
         return versions
 
     def _normalize_tool_name(self, tool_name: str) -> str:
-        """Normalize tool name for mise.
-
-        Args:
-            tool_name: The tool name from the requirement
-
-        Returns:
-            Normalized tool name for mise
-        """
+        """Normalize tool name for mise."""
         # Map common tool names to mise tool names
         name_map = {
             "python3": "python",
@@ -166,16 +141,7 @@ class MiseSource(VersionSourceBase):
         Mise uses different version formats than Spack for some tools:
         - Java/OpenJDK: "temurin-21.0.9+10.0.LTS" -> "21.0.9_10"
         - Other tools: usually already compatible
-
-        Args:
-            version_str: The version string from mise
-            tool_name: The tool name (for tool-specific normalization)
-
-        Returns:
-            Normalized version string, or None if version should be skipped
         """
-        import re
-
         # Handle Java/OpenJDK versions from mise
         # Formats seen:
         # - "temurin-21.0.9+10.0.LTS" (Adoptium Temurin)
@@ -221,15 +187,7 @@ class MiseSource(VersionSourceBase):
         return None
 
     def _find_executable_in_install_path(self, install_path: str, tool_name: str) -> Path | None:
-        """Find the executable for a tool in the mise install path.
-
-        Args:
-            install_path: The mise install path (e.g., ~/.mise/installs/python/3.12.0)
-            tool_name: The tool name
-
-        Returns:
-            Path to the executable, or None if not found
-        """
+        """Find the executable for a tool in the mise install path."""
         install_dir = Path(install_path)
         if not install_dir.exists():
             return None
@@ -261,6 +219,15 @@ class MiseSource(VersionSourceBase):
 
         return None
 
+    def _get_remediation_hint(self, error: Exception) -> str | None:
+        """Get remediation hint for mise errors."""
+        error_str = str(error).lower()
+        if "not trusted" in error_str:
+            return "Run 'mise trust' in the project directory to trust the config file"
+        if "not found" in error_str or "no such" in error_str:
+            return "Install mise: https://mise.jdx.dev/getting-started.html"
+        return None
+
 
 class MiseRemoteSource(VersionSourceBase):
     """Discover versions available for download from mise-en-place.
@@ -280,20 +247,12 @@ class MiseRemoteSource(VersionSourceBase):
         # Lower priority than installed - requires download
         return 75
 
-    async def is_available(self) -> bool:
+    def is_available(self) -> bool:
         """Check if mise is installed."""
         return self._find_mise() is not None
 
     def _find_mise(self) -> str | None:
-        """Find the mise executable.
-
-        Checks:
-        1. System PATH
-        2. ~/.local/bin/mise (common install location)
-
-        Returns:
-            Path to mise executable, or None if not found
-        """
+        """Find the mise executable."""
         # Check PATH first
         mise_path = shutil.which("mise")
         if mise_path:
@@ -307,14 +266,7 @@ class MiseRemoteSource(VersionSourceBase):
         return None
 
     def _normalize_tool_name(self, tool_name: str) -> str:
-        """Normalize tool name for mise.
-
-        Args:
-            tool_name: The tool name from the requirement
-
-        Returns:
-            Normalized tool name for mise
-        """
+        """Normalize tool name for mise."""
         # Map common tool names to mise tool names
         name_map = {
             "python3": "python",
@@ -331,17 +283,11 @@ class MiseRemoteSource(VersionSourceBase):
         }
         return name_map.get(tool_name, tool_name)
 
-    async def discover(self, requirement: ToolRequirement) -> list[VersionInfo]:
+    def discover(self, requirement: ToolRequirement) -> list[VersionInfo]:
         """Discover versions available for download from mise.
 
         Uses `mise ls-remote <tool>` to list available versions.
         The output is plain text, one version per line.
-
-        Args:
-            requirement: The tool requirement
-
-        Returns:
-            List of VersionInfo for all available versions
         """
         mise_path = self._find_mise()
         if not mise_path:
@@ -354,24 +300,19 @@ class MiseRemoteSource(VersionSourceBase):
         try:
             # Run mise ls-remote <tool> to get available versions
             # Output is plain text, one version per line
-            process = await asyncio.create_subprocess_exec(
+            result = run_command(
                 mise_path,
                 "ls-remote",
                 mise_tool_name,
-                stdout=asyncio.subprocess.PIPE,
-                stderr=asyncio.subprocess.PIPE,
+                timeout=30.0,  # Remote queries can take longer
                 env={**os.environ, "LC_ALL": "C"},
             )
-            stdout, _ = await asyncio.wait_for(
-                process.communicate(),
-                timeout=30.0,  # Remote queries can take longer
-            )
 
-            if process.returncode != 0:
+            if result.returncode != 0:
                 return []
 
             # Parse plain text output - one version per line
-            output = stdout.decode("utf-8", errors="replace")
+            output = result.stdout
             for line in output.splitlines():
                 version_str = line.strip()
                 if not version_str:
@@ -392,22 +333,22 @@ class MiseRemoteSource(VersionSourceBase):
                     )
                 )
 
-        except (asyncio.TimeoutError, OSError, ValueError):
+        except (OSError, ValueError):
             pass
 
         return versions
 
     def _is_standard_version(self, version_str: str) -> bool:
-        """Check if a version string looks like a standard semantic version.
-
-        Args:
-            version_str: The version string to check
-
-        Returns:
-            True if it looks like a standard version (e.g., 3.12.0)
-        """
-        import re
-
+        """Check if a version string looks like a standard semantic version."""
         # Match versions like 3.12.0, 3.12, 20.0.0, etc.
         # Exclude versions with prefixes like pypy-, anaconda-, etc.
         return bool(re.match(r"^\d+\.\d+(\.\d+)?$", version_str))
+
+    def _get_remediation_hint(self, error: Exception) -> str | None:
+        """Get remediation hint for mise errors."""
+        error_str = str(error).lower()
+        if "not trusted" in error_str:
+            return "Run 'mise trust' in the project directory to trust the config file"
+        if "not found" in error_str or "no such" in error_str:
+            return "Install mise: https://mise.jdx.dev/getting-started.html"
+        return None

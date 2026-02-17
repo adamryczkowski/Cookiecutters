@@ -1,6 +1,5 @@
 """Spack installed packages version source."""
 
-import asyncio
 import json
 import os
 import shutil
@@ -8,14 +7,11 @@ from pathlib import Path
 
 from spack_version_discovery.models import ToolRequirement, VersionInfo, VersionSource
 from spack_version_discovery.sources.base import VersionSourceBase
+from spack_version_discovery.sync_subprocess import run_command
 
 
 def find_spack_command() -> str | None:
-    """Find the spack command in PATH or common locations.
-
-    Returns:
-        Path to spack command or None if not found
-    """
+    """Find the spack command in PATH or common locations."""
     # First check PATH
     spack_in_path = shutil.which("spack")
     if spack_in_path:
@@ -65,52 +61,36 @@ class SpackInstalledSource(VersionSourceBase):
             self._spack_cmd = find_spack_command()
         return self._spack_cmd
 
-    async def is_available(self) -> bool:
+    def is_available(self) -> bool:
         """Check if Spack is available."""
         return self.spack_cmd is not None
 
-    async def _get_install_prefix(self, package_spec: str) -> str | None:
-        """Get the installation prefix for a Spack package.
+    def _get_install_prefix(self, package_spec: str) -> str | None:
+        """Get the installation prefix for a Spack package."""
+        if not self.spack_cmd:
+            return None
 
-        Args:
-            package_spec: The package spec (e.g., "python@3.12.12")
-
-        Returns:
-            The installation prefix path or None
-        """
         try:
-            process = await asyncio.create_subprocess_exec(
-                self.spack_cmd,  # type: ignore[arg-type]
+            result = run_command(
+                self.spack_cmd,
                 "location",
                 "-i",
                 package_spec,
-                stdout=asyncio.subprocess.PIPE,
-                stderr=asyncio.subprocess.PIPE,
+                timeout=10.0,
                 env={**os.environ, "LC_ALL": "C"},
             )
-            stdout, _ = await asyncio.wait_for(
-                process.communicate(),
-                timeout=10.0,
-            )
 
-            if process.returncode != 0:
+            if result.returncode != 0:
                 return None
 
-            prefix = stdout.decode("utf-8", errors="replace").strip()
+            prefix = result.stdout.strip()
             return prefix if prefix else None
 
-        except (asyncio.TimeoutError, OSError):
+        except OSError:
             return None
 
     def _get_spack_package_name(self, tool_name: str) -> str:
-        """Map tool name to Spack package name.
-
-        Args:
-            tool_name: The tool name from the requirement
-
-        Returns:
-            Spack package name
-        """
+        """Map tool name to Spack package name."""
         # Map common tool names to Spack package names
         name_map = {
             "protoc": "protobuf",
@@ -118,16 +98,16 @@ class SpackInstalledSource(VersionSourceBase):
         }
         return name_map.get(tool_name, tool_name)
 
-    async def discover(self, requirement: ToolRequirement) -> list[VersionInfo]:
-        """Discover installed Spack packages.
+    def _get_executable_alternatives(self, tool_name: str) -> list[str]:
+        """Get alternative executable names for a tool."""
+        return [
+            f"{tool_name}3",
+            f"{tool_name}++",
+        ]
 
-        Args:
-            requirement: The tool requirement
-
-        Returns:
-            List of installed versions
-        """
-        if not await self.is_available():
+    def discover(self, requirement: ToolRequirement) -> list[VersionInfo]:
+        """Discover installed Spack packages."""
+        if not self.is_available():
             return []
 
         # Use explicit spack_package if provided, otherwise map tool name
@@ -137,27 +117,25 @@ class SpackInstalledSource(VersionSourceBase):
             else self._get_spack_package_name(requirement.name)
         )
 
+        if not self.spack_cmd:
+            return []
+
         try:
             # Run spack find --json to get installed packages
-            process = await asyncio.create_subprocess_exec(
-                self.spack_cmd,  # type: ignore[arg-type]
+            result = run_command(
+                self.spack_cmd,
                 "find",
                 "--json",
                 package_name,
-                stdout=asyncio.subprocess.PIPE,
-                stderr=asyncio.subprocess.PIPE,
+                timeout=30.0,
                 env={**os.environ, "LC_ALL": "C"},
             )
-            stdout, _ = await asyncio.wait_for(
-                process.communicate(),
-                timeout=30.0,
-            )
 
-            if process.returncode != 0:
+            if result.returncode != 0:
                 return []
 
             # Parse JSON output
-            output = stdout.decode("utf-8", errors="replace")
+            output = result.stdout
             if not output.strip():
                 return []
 
@@ -184,7 +162,7 @@ class SpackInstalledSource(VersionSourceBase):
                 # Get the installation prefix using spack location
                 spec_name = spec.get("name", package_name)
                 package_spec = f"{spec_name}@{version}"
-                prefix = await self._get_install_prefix(package_spec)
+                prefix = self._get_install_prefix(package_spec)
 
                 # For spack packages, the executable is in bin/ under the prefix
                 # We construct the path as {prefix}/bin/{tool_name}
@@ -199,11 +177,7 @@ class SpackInstalledSource(VersionSourceBase):
                         executable_path = str(executable)
                     else:
                         # Try common variations (e.g., python3 for python)
-                        for variant in [
-                            f"{tool_name}3",
-                            f"{tool_name}++",
-                            f"{tool_name}-{version}",
-                        ]:
+                        for variant in self._get_executable_alternatives(tool_name):
                             variant_exec = bin_dir / variant
                             if variant_exec.exists() and os.access(variant_exec, os.X_OK):
                                 executable_path = str(variant_exec)
@@ -227,5 +201,12 @@ class SpackInstalledSource(VersionSourceBase):
 
             return versions
 
-        except (asyncio.TimeoutError, OSError, json.JSONDecodeError):
+        except (OSError, json.JSONDecodeError):
             return []
+
+    def _get_remediation_hint(self, error: Exception) -> str | None:
+        """Get remediation hint for Spack errors."""
+        error_str = str(error).lower()
+        if "not found" in error_str or "no such" in error_str:
+            return "Install Spack: https://spack.readthedocs.io/en/latest/getting_started.html"
+        return None

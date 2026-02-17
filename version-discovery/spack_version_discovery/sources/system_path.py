@@ -1,12 +1,12 @@
 """System PATH version source."""
 
-import asyncio
 import os
 import re
 from pathlib import Path
 
 from spack_version_discovery.models import ToolRequirement, VersionInfo, VersionSource
 from spack_version_discovery.sources.base import VersionSourceBase
+from spack_version_discovery.sync_subprocess import run_command
 
 # Mapping of tool names to their version extraction commands and patterns
 TOOL_VERSION_COMMANDS: dict[str, tuple[list[str], str]] = {
@@ -72,19 +72,12 @@ class SystemPathSource(VersionSourceBase):
         # Highest priority - already installed and available
         return 100
 
-    async def is_available(self) -> bool:
+    def is_available(self) -> bool:
         """System PATH is always available."""
         return True
 
     def _is_venv_path(self, path: str) -> bool:
-        """Check if a path is inside a virtual environment.
-
-        Args:
-            path: The path to check
-
-        Returns:
-            True if the path is inside a venv/virtualenv
-        """
+        """Check if a path is inside a virtual environment."""
         path_obj = Path(path).resolve()
         path_parts = path_obj.parts
 
@@ -108,11 +101,7 @@ class SystemPathSource(VersionSourceBase):
         return False
 
     def _get_path_without_venv(self) -> str:
-        """Get PATH with virtual environment paths removed.
-
-        Returns:
-            Modified PATH string without venv directories
-        """
+        """Get PATH with virtual environment paths removed."""
         current_path = os.environ.get("PATH", "")
         path_dirs = current_path.split(os.pathsep)
 
@@ -121,37 +110,26 @@ class SystemPathSource(VersionSourceBase):
 
         return os.pathsep.join(filtered_dirs)
 
-    async def _check_ruby_dev_headers(self, ruby_path: str) -> bool:
+    def _check_ruby_dev_headers(self, ruby_path: str) -> bool:
         """Check if Ruby has development headers available.
 
         System Ruby (from apt/yum) typically requires a separate ruby-dev package
         for native extension compilation. This method checks if the headers exist.
-
-        Args:
-            ruby_path: Path to the Ruby executable
-
-        Returns:
-            True if development headers are available, False otherwise
         """
         try:
             # Query Ruby for its header directory
-            process = await asyncio.create_subprocess_exec(
+            result = run_command(
                 ruby_path,
                 "-e",
                 "require 'rbconfig'; puts RbConfig::CONFIG['rubyhdrdir']",
-                stdout=asyncio.subprocess.PIPE,
-                stderr=asyncio.subprocess.PIPE,
+                timeout=5.0,
                 env={**os.environ, "LC_ALL": "C"},
             )
-            stdout, _ = await asyncio.wait_for(
-                process.communicate(),
-                timeout=5.0,
-            )
 
-            if process.returncode != 0:
+            if result.returncode != 0:
                 return False
 
-            header_dir = stdout.decode("utf-8", errors="replace").strip()
+            header_dir = result.stdout.strip()
             if not header_dir:
                 return False
 
@@ -159,7 +137,7 @@ class SystemPathSource(VersionSourceBase):
             ruby_h_path = Path(header_dir) / "ruby.h"
             return ruby_h_path.exists()
 
-        except (asyncio.TimeoutError, OSError, ValueError):
+        except (OSError, ValueError):
             return False
 
     def _find_versioned_executables(self, base_name: str, path_dirs: list[str]) -> list[str]:
@@ -169,13 +147,6 @@ class SystemPathSource(VersionSourceBase):
         - gcc, gcc-13, gcc-14
         - clang, clang-18, clang-21
         - python3, python3.12, python3.13
-
-        Args:
-            base_name: Base tool name (e.g., "gcc", "clang", "python3")
-            path_dirs: List of PATH directories to search
-
-        Returns:
-            List of full paths to matching executables
         """
         executables = []
         seen_paths = set()
@@ -216,17 +187,11 @@ class SystemPathSource(VersionSourceBase):
 
         return executables
 
-    async def discover(self, requirement: ToolRequirement) -> list[VersionInfo]:
+    def discover(self, requirement: ToolRequirement) -> list[VersionInfo]:
         """Discover versions of a tool from system PATH.
 
         For Python, excludes virtual environment paths to find the real system Python.
         Dynamically discovers versioned variants by scanning PATH directories.
-
-        Args:
-            requirement: The tool requirement
-
-        Returns:
-            List of VersionInfo for all discovered versions
         """
         tool_name = requirement.name
         versions = []
@@ -257,7 +222,7 @@ class SystemPathSource(VersionSourceBase):
         # Get version information for each executable
         for tool_path in all_executables:
             # Use the base tool name for version extraction pattern
-            version = await self._get_version(tool_name, tool_path)
+            version = self._get_version(tool_name, tool_path)
             if not version:
                 continue
 
@@ -268,7 +233,7 @@ class SystemPathSource(VersionSourceBase):
             # For Ruby, check if development headers are available
             # System Ruby without ruby-dev cannot compile native extensions
             if tool_name == "ruby":
-                has_dev_headers = await self._check_ruby_dev_headers(tool_path)
+                has_dev_headers = self._check_ruby_dev_headers(tool_path)
                 if not has_dev_headers:
                     # Skip this Ruby - it lacks development headers
                     continue
@@ -287,16 +252,8 @@ class SystemPathSource(VersionSourceBase):
 
         return versions
 
-    async def _get_version(self, tool_name: str, tool_path: str) -> str | None:
-        """Extract version from a tool.
-
-        Args:
-            tool_name: Name of the tool
-            tool_path: Path to the tool executable
-
-        Returns:
-            Version string or None if extraction failed
-        """
+    def _get_version(self, tool_name: str, tool_path: str) -> str | None:
+        """Extract version from a tool."""
         # Get version command and pattern
         if tool_name in TOOL_VERSION_COMMANDS:
             args, pattern = TOOL_VERSION_COMMANDS[tool_name]
@@ -307,28 +264,23 @@ class SystemPathSource(VersionSourceBase):
 
         try:
             # Run the version command
-            process = await asyncio.create_subprocess_exec(
+            result = run_command(
                 tool_path,
                 *args,
-                stdout=asyncio.subprocess.PIPE,
-                stderr=asyncio.subprocess.PIPE,
-                env={**os.environ, "LC_ALL": "C"},
-            )
-            stdout, stderr = await asyncio.wait_for(
-                process.communicate(),
                 timeout=5.0,
+                env={**os.environ, "LC_ALL": "C"},
             )
 
             # Try to extract version from stdout or stderr
-            output = stdout.decode("utf-8", errors="replace")
+            output = result.stdout
             if not output.strip():
-                output = stderr.decode("utf-8", errors="replace")
+                output = result.stderr
 
             match = re.search(pattern, output, re.IGNORECASE)
             if match:
                 return match.group(1)
 
-        except (asyncio.TimeoutError, OSError, ValueError):
+        except (OSError, ValueError):
             pass
 
         return None

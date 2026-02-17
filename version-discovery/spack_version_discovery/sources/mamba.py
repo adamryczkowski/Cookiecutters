@@ -1,6 +1,5 @@
 """Mamba/Conda version source."""
 
-import asyncio
 import json
 import os
 import re
@@ -9,6 +8,7 @@ from pathlib import Path
 
 from spack_version_discovery.models import ToolRequirement, VersionInfo, VersionSource
 from spack_version_discovery.sources.base import VersionSourceBase
+from spack_version_discovery.sync_subprocess import run_command
 
 
 class MambaSource(VersionSourceBase):
@@ -31,24 +31,12 @@ class MambaSource(VersionSourceBase):
         # High priority - pre-built packages
         return 85
 
-    async def is_available(self) -> bool:
+    def is_available(self) -> bool:
         """Check if mamba, micromamba, or conda is installed."""
         return self._find_mamba_or_conda() is not None
 
     def _find_mamba_or_conda(self) -> str | None:
-        """Find the mamba, micromamba, or conda executable.
-
-        Checks:
-        1. micromamba in PATH (standalone, fast)
-        2. mamba in PATH
-        3. conda in PATH
-        4. Common install locations (miniforge3, mambaforge, miniconda3, anaconda3)
-        5. ~/.local/bin/micromamba (common user install location)
-        6. ~/.local/share/mamba/bin/micromamba (installed via install-mamba.sh)
-
-        Returns:
-            Path to mamba/micromamba/conda executable, or None if not found
-        """
+        """Find the mamba, micromamba, or conda executable."""
         # Check PATH first - prefer micromamba (standalone, fast) over mamba over conda
         for cmd in ("micromamba", "mamba", "conda"):
             cmd_path = shutil.which(cmd)
@@ -77,14 +65,7 @@ class MambaSource(VersionSourceBase):
         return None
 
     def _get_mamba_env(self) -> dict[str, str]:
-        """Get environment variables for running mamba/micromamba commands.
-
-        micromamba requires MAMBA_ROOT_PREFIX to be set. This method ensures
-        the environment is properly configured.
-
-        Returns:
-            Environment dict with required variables set
-        """
+        """Get environment variables for running mamba/micromamba commands."""
         env = {**os.environ, "LC_ALL": "C"}
 
         # If MAMBA_ROOT_PREFIX is not set, try common locations
@@ -106,17 +87,8 @@ class MambaSource(VersionSourceBase):
 
         return env
 
-    async def discover(self, requirement: ToolRequirement) -> list[VersionInfo]:
-        """Discover versions of a tool from mamba/conda environments.
-
-        Scans all conda environments for the requested tool.
-
-        Args:
-            requirement: The tool requirement
-
-        Returns:
-            List of VersionInfo for all discovered versions
-        """
+    def discover(self, requirement: ToolRequirement) -> list[VersionInfo]:
+        """Discover versions of a tool from mamba/conda environments."""
         cmd_path = self._find_mamba_or_conda()
         if not cmd_path:
             return []
@@ -126,89 +98,63 @@ class MambaSource(VersionSourceBase):
         seen_versions: set[str] = set()
 
         # Get list of all environments
-        envs = await self._get_environments(cmd_path)
+        envs = self._get_environments(cmd_path)
 
         # Check each environment for the tool
         for env_path in envs:
-            version_info = await self._check_environment_for_tool(cmd_path, env_path, tool_name)
+            version_info = self._check_environment_for_tool(cmd_path, env_path, tool_name)
             if version_info and version_info.version not in seen_versions:
                 seen_versions.add(version_info.version)
                 versions.append(version_info)
 
         return versions
 
-    async def _get_environments(self, cmd_path: str) -> list[str]:
-        """Get list of all conda/mamba environments.
-
-        Args:
-            cmd_path: Path to mamba/conda executable
-
-        Returns:
-            List of environment paths
-        """
+    def _get_environments(self, cmd_path: str) -> list[str]:
+        """Get list of all conda/mamba environments."""
         try:
-            process = await asyncio.create_subprocess_exec(
+            result = run_command(
                 cmd_path,
                 "env",
                 "list",
                 "--json",
-                stdout=asyncio.subprocess.PIPE,
-                stderr=asyncio.subprocess.PIPE,
+                timeout=10.0,
                 env=self._get_mamba_env(),
             )
-            stdout, _ = await asyncio.wait_for(
-                process.communicate(),
-                timeout=10.0,
-            )
 
-            if process.returncode != 0:
+            if result.returncode != 0:
                 return []
 
-            data = json.loads(stdout.decode("utf-8", errors="replace"))
+            data = json.loads(result.stdout)
             return data.get("envs", [])
 
-        except (asyncio.TimeoutError, OSError, json.JSONDecodeError, ValueError):
+        except (OSError, json.JSONDecodeError, ValueError):
             return []
 
-    async def _check_environment_for_tool(
+    def _check_environment_for_tool(
         self, cmd_path: str, env_path: str, tool_name: str
     ) -> VersionInfo | None:
-        """Check if a tool is installed in a conda environment.
-
-        Args:
-            cmd_path: Path to mamba/conda executable
-            env_path: Path to the environment
-            tool_name: Name of the tool to check
-
-        Returns:
-            VersionInfo if tool is found, None otherwise
-        """
+        """Check if a tool is installed in a conda environment."""
         # Map tool names to conda package names
         package_name = self._get_package_name(tool_name)
         if not package_name:
             return None
 
         try:
-            process = await asyncio.create_subprocess_exec(
+            result = run_command(
                 cmd_path,
                 "list",
                 "--prefix",
                 env_path,
                 "--json",
                 package_name,
-                stdout=asyncio.subprocess.PIPE,
-                stderr=asyncio.subprocess.PIPE,
+                timeout=10.0,
                 env=self._get_mamba_env(),
             )
-            stdout, _ = await asyncio.wait_for(
-                process.communicate(),
-                timeout=10.0,
-            )
 
-            if process.returncode != 0:
+            if result.returncode != 0:
                 return None
 
-            data = json.loads(stdout.decode("utf-8", errors="replace"))
+            data = json.loads(result.stdout)
             if not data:
                 return None
 
@@ -230,20 +176,13 @@ class MambaSource(VersionSourceBase):
                         priority=self.priority,
                     )
 
-        except (asyncio.TimeoutError, OSError, json.JSONDecodeError, ValueError):
+        except (OSError, json.JSONDecodeError, ValueError):
             pass
 
         return None
 
     def _get_package_name(self, tool_name: str) -> str | None:
-        """Map tool name to conda package name.
-
-        Args:
-            tool_name: The tool name from the requirement
-
-        Returns:
-            Conda package name, or None if not supported
-        """
+        """Map tool name to conda package name."""
         # Map common tool names to conda package names
         name_map = {
             "python": "python",
@@ -270,15 +209,7 @@ class MambaSource(VersionSourceBase):
         return name_map.get(tool_name)
 
     def _find_executable_in_env(self, env_path: str, tool_name: str) -> Path | None:
-        """Find the executable for a tool in a conda environment.
-
-        Args:
-            env_path: Path to the conda environment
-            tool_name: The tool name
-
-        Returns:
-            Path to the executable, or None if not found
-        """
+        """Find the executable for a tool in a conda environment."""
         env_dir = Path(env_path)
         bin_dir = env_dir / "bin"
 
@@ -309,15 +240,7 @@ class MambaSource(VersionSourceBase):
         return None
 
     def _find_versioned_executables(self, bin_dir: Path, base_name: str) -> list[str]:
-        """Find versioned executables in a directory.
-
-        Args:
-            bin_dir: Directory to search
-            base_name: Base name of the executable (e.g., "gcc", "g++")
-
-        Returns:
-            List of executable names found
-        """
+        """Find versioned executables in a directory."""
         exe_names = [base_name]
         try:
             for entry in bin_dir.iterdir():
@@ -329,6 +252,13 @@ class MambaSource(VersionSourceBase):
         except OSError:
             pass
         return exe_names
+
+    def _get_remediation_hint(self, error: Exception) -> str | None:
+        """Get remediation hint for mamba/conda errors."""
+        error_str = str(error).lower()
+        if "not found" in error_str or "no such" in error_str:
+            return "Install mamba: https://mamba.readthedocs.io/en/latest/installation.html"
+        return None
 
 
 class MambaRemoteSource(VersionSourceBase):
@@ -351,24 +281,12 @@ class MambaRemoteSource(VersionSourceBase):
         # Lower priority than installed - requires download
         return 75
 
-    async def is_available(self) -> bool:
+    def is_available(self) -> bool:
         """Check if mamba, micromamba, or conda is installed."""
         return self._find_mamba_or_conda() is not None
 
     def _find_mamba_or_conda(self) -> str | None:
-        """Find the mamba, micromamba, or conda executable.
-
-        Checks:
-        1. micromamba in PATH (standalone, fast)
-        2. mamba in PATH
-        3. conda in PATH
-        4. Common install locations (miniforge3, mambaforge, miniconda3, anaconda3)
-        5. ~/.local/bin/micromamba (common user install location)
-        6. ~/.local/share/mamba/bin/micromamba (installed via install-mamba.sh)
-
-        Returns:
-            Path to mamba/micromamba/conda executable, or None if not found
-        """
+        """Find the mamba, micromamba, or conda executable."""
         # Check PATH first - prefer micromamba (standalone, fast) over mamba over conda
         for cmd in ("micromamba", "mamba", "conda"):
             cmd_path = shutil.which(cmd)
@@ -397,14 +315,7 @@ class MambaRemoteSource(VersionSourceBase):
         return None
 
     def _get_mamba_env(self) -> dict[str, str]:
-        """Get environment variables for running mamba/micromamba commands.
-
-        micromamba requires MAMBA_ROOT_PREFIX to be set. This method ensures
-        the environment is properly configured.
-
-        Returns:
-            Environment dict with required variables set
-        """
+        """Get environment variables for running mamba/micromamba commands."""
         env = {**os.environ, "LC_ALL": "C"}
 
         # If MAMBA_ROOT_PREFIX is not set, try common locations
@@ -427,14 +338,7 @@ class MambaRemoteSource(VersionSourceBase):
         return env
 
     def _get_package_name(self, tool_name: str) -> str | None:
-        """Map tool name to conda package name.
-
-        Args:
-            tool_name: The tool name from the requirement
-
-        Returns:
-            Conda package name, or None if not supported
-        """
+        """Map tool name to conda package name."""
         # Map common tool names to conda package names
         name_map = {
             "python": "python",
@@ -460,17 +364,8 @@ class MambaRemoteSource(VersionSourceBase):
         }
         return name_map.get(tool_name)
 
-    async def discover(self, requirement: ToolRequirement) -> list[VersionInfo]:
-        """Discover versions available for download from mamba/conda channels.
-
-        Uses `mamba search <package> --json` to list available versions.
-
-        Args:
-            requirement: The tool requirement
-
-        Returns:
-            List of VersionInfo for all available versions
-        """
+    def discover(self, requirement: ToolRequirement) -> list[VersionInfo]:
+        """Discover versions available for download from mamba/conda channels."""
         cmd_path = self._find_mamba_or_conda()
         if not cmd_path:
             return []
@@ -485,27 +380,22 @@ class MambaRemoteSource(VersionSourceBase):
 
         try:
             # Run mamba/conda search <package> --json
-            process = await asyncio.create_subprocess_exec(
+            result = run_command(
                 cmd_path,
                 "search",
                 package_name,
                 "--json",
-                stdout=asyncio.subprocess.PIPE,
-                stderr=asyncio.subprocess.PIPE,
+                timeout=60.0,  # Remote queries can take a while
                 env=self._get_mamba_env(),
             )
-            stdout, _ = await asyncio.wait_for(
-                process.communicate(),
-                timeout=60.0,  # Remote queries can take a while
-            )
 
-            if process.returncode != 0:
+            if result.returncode != 0:
                 return []
 
             # Parse JSON output
             # micromamba format: {"query": {...}, "result": {"pkgs": [...]}}
             # conda/mamba format: {"<package_name>": [{"version": "3.12.0", ...}, ...]}
-            data = json.loads(stdout.decode("utf-8", errors="replace"))
+            data = json.loads(result.stdout)
 
             # Handle micromamba format
             if "result" in data and "pkgs" in data.get("result", {}):
@@ -537,7 +427,14 @@ class MambaRemoteSource(VersionSourceBase):
                     )
                 )
 
-        except (asyncio.TimeoutError, OSError, json.JSONDecodeError, ValueError):
+        except (OSError, json.JSONDecodeError, ValueError):
             pass
 
         return versions
+
+    def _get_remediation_hint(self, error: Exception) -> str | None:
+        """Get remediation hint for mamba/conda errors."""
+        error_str = str(error).lower()
+        if "not found" in error_str or "no such" in error_str:
+            return "Install mamba: https://mamba.readthedocs.io/en/latest/installation.html"
+        return None

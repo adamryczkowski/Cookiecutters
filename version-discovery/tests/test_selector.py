@@ -356,8 +356,13 @@ class TestAutoSelect:
         assert selected.version == "21.1.4"
         assert selected.source == VersionSource.SPACK_INSTALLED
 
-    def test_auto_select_prefers_system_path(self, selector: VersionSelector) -> None:
-        """Test that auto_select prefers system_path versions."""
+    def test_auto_select_excludes_system_path(self, selector: VersionSelector) -> None:
+        """Test that auto_select excludes system_path versions (not reproducible).
+
+        DESIGN DECISION: auto_select is for non-interactive/CI purposes and
+        should NEVER use system PATH versions because they are not reproducible.
+        System versions vary between machines and can change unexpectedly.
+        """
         versions = [
             VersionInfo(
                 version="15.1.0",
@@ -374,11 +379,11 @@ class TestAutoSelect:
         ]
         requirement = ToolRequirement(name="gcc", version_constraint=">=15")
 
-        # Should select system_path version
+        # Should select repository version, NOT system_path (system_path is excluded)
         selected = selector.auto_select(versions, requirement, "gcc")
         assert selected is not None
-        assert selected.version == "15.1.0"
-        assert selected.source == VersionSource.SYSTEM_PATH
+        assert selected.version == "15.2.0"
+        assert selected.source == VersionSource.SPACK_REPOSITORY
 
     def test_auto_select_falls_back_to_buildcache(self, selector: VersionSelector) -> None:
         """Test that auto_select falls back to buildcache when no local version."""
@@ -655,15 +660,29 @@ class TestSafeRepositoryVersion:
 
 
 class TestUseSystemFlag:
-    """Tests for the use_system flag in auto_select."""
+    """Tests for the use_system flag behavior.
+
+    DESIGN DECISION (2026-01-19):
+    =============================
+    auto_select is for non-interactive/CI purposes and NEVER uses system PATH
+    versions because they are not reproducible. System versions vary between
+    machines and can change unexpectedly (e.g., OS updates, user modifications).
+
+    The `use_system` flag is ONLY for interactive mode where the user explicitly
+    chooses to use a system version. In auto_select, we ignore this flag and
+    always exclude system versions.
+
+    These tests verify that auto_select correctly ignores the use_system flag
+    and always excludes system_path versions.
+    """
 
     @pytest.fixture
     def selector(self) -> VersionSelector:
         """Create a VersionSelector instance."""
         return VersionSelector()
 
-    def test_use_system_true_prefers_system_path(self, selector: VersionSelector) -> None:
-        """Test that use_system=True prefers system_path over spack_installed."""
+    def test_use_system_true_ignored_by_auto_select(self, selector: VersionSelector) -> None:
+        """Test that use_system=True is ignored by auto_select (uses spack_installed)."""
         versions = [
             VersionInfo(
                 version="25.2.1",
@@ -678,7 +697,7 @@ class TestUseSystemFlag:
                 is_installed=True,
             ),
         ]
-        # With use_system=True, should prefer system_path (25.2.1)
+        # use_system=True is ignored by auto_select - should use spack_installed
         requirement = ToolRequirement(
             name="node-js",
             version_constraint=">=24",
@@ -686,8 +705,9 @@ class TestUseSystemFlag:
         )
         selected = selector.auto_select(versions, requirement, "node-js")
         assert selected is not None
-        assert selected.version == "25.2.1"
-        assert selected.source == VersionSource.SYSTEM_PATH
+        # auto_select excludes system_path, so uses spack_installed
+        assert selected.version == "24.2.0"
+        assert selected.source == VersionSource.SPACK_INSTALLED
 
     def test_use_system_false_prefers_spack_installed(self, selector: VersionSelector) -> None:
         """Test that use_system=False prefers spack_installed over system_path."""
@@ -742,14 +762,16 @@ class TestUseSystemFlag:
             version_constraint=">=24",
             use_system=True,
         )
-        # No system_path available, should fall back to spack_installed
+        # No system_path available, should use spack_installed
         selected = selector.auto_select(versions, requirement, "node-js")
         assert selected is not None
         assert selected.version == "24.2.0"
         assert selected.source == VersionSource.SPACK_INSTALLED
 
-    def test_use_system_false_falls_back_to_system_path(self, selector: VersionSelector) -> None:
-        """Test that use_system=False falls back to system_path when no spack_installed."""
+    def test_auto_select_returns_none_when_only_system_path(
+        self, selector: VersionSelector
+    ) -> None:
+        """Test that auto_select returns None when only system_path is available."""
         versions = [
             VersionInfo(
                 version="25.2.1",
@@ -757,26 +779,18 @@ class TestUseSystemFlag:
                 priority=100,
                 is_installed=True,
             ),
-            VersionInfo(
-                version="25.0.0",
-                source=VersionSource.SPACK_REPOSITORY,
-                priority=50,
-                is_installed=False,
-            ),
         ]
         requirement = ToolRequirement(
             name="node-js",
             version_constraint=">=24",
             use_system=False,
         )
-        # No spack_installed available, should fall back to system_path
+        # Only system_path available - auto_select returns None (not reproducible)
         selected = selector.auto_select(versions, requirement, "node-js")
-        assert selected is not None
-        assert selected.version == "25.2.1"
-        assert selected.source == VersionSource.SYSTEM_PATH
+        assert selected is None
 
-    def test_use_system_true_with_buildcache(self, selector: VersionSelector) -> None:
-        """Test that use_system=True prefers system_path over buildcache."""
+    def test_auto_select_uses_buildcache_over_system_path(self, selector: VersionSelector) -> None:
+        """Test that auto_select uses buildcache, excluding system_path."""
         versions = [
             VersionInfo(
                 version="24.2.0",
@@ -794,18 +808,20 @@ class TestUseSystemFlag:
         requirement = ToolRequirement(
             name="node-js",
             version_constraint=">=24",
-            use_system=True,
+            use_system=True,  # Ignored by auto_select
         )
-        # Should prefer system_path over buildcache
+        # auto_select excludes system_path, uses buildcache
         selected = selector.auto_select(versions, requirement, "node-js")
         assert selected is not None
-        assert selected.version == "24.2.0"
-        assert selected.source == VersionSource.SYSTEM_PATH
+        assert selected.version == "25.0.0"
+        assert selected.source == VersionSource.SPACK_BUILDCACHE
 
-    def test_use_system_endpoint_tool_scenario(self, selector: VersionSelector) -> None:
-        """Test realistic scenario for endpoint tool (node-js via mise)."""
+    def test_auto_select_uses_spack_installed_ignoring_system(
+        self, selector: VersionSelector
+    ) -> None:
+        """Test that auto_select uses spack_installed, ignoring system_path."""
         # Scenario: User has node 25.2.1 via mise, Spack has 24.2.0 installed
-        # For endpoint tools, we want to use the system version
+        # auto_select should use spack_installed (reproducible) not system_path
         versions = [
             VersionInfo(
                 version="25.2.1",
@@ -826,7 +842,7 @@ class TestUseSystemFlag:
                 is_installed=False,
             ),
         ]
-        # Endpoint tool with use_system=True
+        # use_system=True is ignored by auto_select
         requirement = ToolRequirement(
             name="node-js",
             version_constraint=">=24",
@@ -834,8 +850,9 @@ class TestUseSystemFlag:
         )
         selected = selector.auto_select(versions, requirement, "node-js")
         assert selected is not None
-        assert selected.version == "25.2.1"
-        assert selected.source == VersionSource.SYSTEM_PATH
+        # auto_select excludes system_path, uses spack_installed
+        assert selected.version == "24.2.0"
+        assert selected.source == VersionSource.SPACK_INSTALLED
 
     def test_use_system_dependency_tool_scenario(self, selector: VersionSelector) -> None:
         """Test realistic scenario for dependency tool (gcc for Spack builds)."""

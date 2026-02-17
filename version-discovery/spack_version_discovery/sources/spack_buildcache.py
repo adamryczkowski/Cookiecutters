@@ -1,12 +1,12 @@
 """Spack buildcache version source."""
 
-import asyncio
 import json
 import os
 
 from spack_version_discovery.models import ToolRequirement, VersionInfo, VersionSource
 from spack_version_discovery.sources.base import VersionSourceBase
 from spack_version_discovery.sources.spack_installed import find_spack_command
+from spack_version_discovery.sync_subprocess import run_command
 
 
 class SpackBuildcacheSource(VersionSourceBase):
@@ -36,19 +36,12 @@ class SpackBuildcacheSource(VersionSourceBase):
             self._spack_cmd = find_spack_command()
         return self._spack_cmd
 
-    async def is_available(self) -> bool:
+    def is_available(self) -> bool:
         """Check if Spack is available."""
         return self.spack_cmd is not None
 
     def _get_spack_package_name(self, tool_name: str) -> str:
-        """Map tool name to Spack package name.
-
-        Args:
-            tool_name: The tool name from the requirement
-
-        Returns:
-            Spack package name
-        """
+        """Map tool name to Spack package name."""
         # Map common tool names to Spack package names
         name_map = {
             "protoc": "protobuf",
@@ -56,16 +49,9 @@ class SpackBuildcacheSource(VersionSourceBase):
         }
         return name_map.get(tool_name, tool_name)
 
-    async def discover(self, requirement: ToolRequirement) -> list[VersionInfo]:
-        """Discover versions available in Spack buildcaches.
-
-        Args:
-            requirement: The tool requirement
-
-        Returns:
-            List of available buildcache versions
-        """
-        if not await self.is_available():
+    def discover(self, requirement: ToolRequirement) -> list[VersionInfo]:
+        """Discover versions available in Spack buildcaches."""
+        if not self.is_available():
             return []
 
         # Use explicit spack_package if provided, otherwise map tool name
@@ -75,29 +61,27 @@ class SpackBuildcacheSource(VersionSourceBase):
             else self._get_spack_package_name(requirement.name)
         )
 
+        if not self.spack_cmd:
+            return []
+
         try:
             # Run spack buildcache list to get available binaries
             # Note: This command may take a while as it queries remote mirrors
-            process = await asyncio.create_subprocess_exec(
-                self.spack_cmd,  # type: ignore[arg-type]
+            result = run_command(
+                self.spack_cmd,
                 "buildcache",
                 "list",
                 "--json",
                 package_name,
-                stdout=asyncio.subprocess.PIPE,
-                stderr=asyncio.subprocess.PIPE,
+                timeout=60.0,  # Longer timeout for network operations
                 env={**os.environ, "LC_ALL": "C"},
             )
-            stdout, _ = await asyncio.wait_for(
-                process.communicate(),
-                timeout=60.0,  # Longer timeout for network operations
-            )
 
-            if process.returncode != 0:
+            if result.returncode != 0:
                 return []
 
             # Parse JSON output
-            output = stdout.decode("utf-8", errors="replace")
+            output = result.stdout
             if not output.strip():
                 return []
 
@@ -130,5 +114,14 @@ class SpackBuildcacheSource(VersionSourceBase):
 
             return versions
 
-        except (asyncio.TimeoutError, OSError, json.JSONDecodeError):
+        except (OSError, json.JSONDecodeError):
             return []
+
+    def _get_remediation_hint(self, error: Exception) -> str | None:
+        """Get remediation hint for Spack buildcache errors."""
+        error_str = str(error).lower()
+        if "timeout" in error_str:
+            return "Buildcache query timed out. Check network connection."
+        if "not found" in error_str:
+            return "Install Spack: https://spack.readthedocs.io/en/latest/getting_started.html"
+        return None

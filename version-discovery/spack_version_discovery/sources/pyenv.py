@@ -1,6 +1,5 @@
 """Pyenv version source."""
 
-import asyncio
 import os
 import re
 import shutil
@@ -8,6 +7,7 @@ from pathlib import Path
 
 from spack_version_discovery.models import ToolRequirement, VersionInfo, VersionSource
 from spack_version_discovery.sources.base import VersionSourceBase
+from spack_version_discovery.sync_subprocess import run_command
 
 
 class PyenvSource(VersionSourceBase):
@@ -30,32 +30,19 @@ class PyenvSource(VersionSourceBase):
         # High priority - pre-built Python binaries
         return 85
 
-    async def is_available(self) -> bool:
+    def is_available(self) -> bool:
         """Check if pyenv is installed."""
         return self._find_pyenv() is not None
 
     def _get_pyenv_root(self) -> Path:
-        """Get the PYENV_ROOT directory.
-
-        Returns:
-            Path to PYENV_ROOT (defaults to ~/.pyenv)
-        """
+        """Get the PYENV_ROOT directory."""
         pyenv_root = os.environ.get("PYENV_ROOT")
         if pyenv_root:
             return Path(pyenv_root)
         return Path.home() / ".pyenv"
 
     def _find_pyenv(self) -> str | None:
-        """Find the pyenv executable.
-
-        Checks:
-        1. System PATH
-        2. $PYENV_ROOT/bin/pyenv
-        3. ~/.pyenv/bin/pyenv
-
-        Returns:
-            Path to pyenv executable, or None if not found
-        """
+        """Find the pyenv executable."""
         # Check PATH first
         pyenv_path = shutil.which("pyenv")
         if pyenv_path:
@@ -69,17 +56,11 @@ class PyenvSource(VersionSourceBase):
 
         return None
 
-    async def discover(self, requirement: ToolRequirement) -> list[VersionInfo]:
+    def discover(self, requirement: ToolRequirement) -> list[VersionInfo]:
         """Discover Python versions from pyenv.
 
         Only works for Python-related tools (python, python3).
         Uses `pyenv versions` to list installed versions.
-
-        Args:
-            requirement: The tool requirement
-
-        Returns:
-            List of VersionInfo for all discovered versions
         """
         # pyenv only manages Python
         if requirement.name not in ("python", "python3"):
@@ -93,20 +74,15 @@ class PyenvSource(VersionSourceBase):
 
         try:
             # Run pyenv versions --bare to get installed versions
-            process = await asyncio.create_subprocess_exec(
+            result = run_command(
                 pyenv_path,
                 "versions",
                 "--bare",
-                stdout=asyncio.subprocess.PIPE,
-                stderr=asyncio.subprocess.PIPE,
+                timeout=10.0,
                 env={**os.environ, "LC_ALL": "C"},
             )
-            stdout, _ = await asyncio.wait_for(
-                process.communicate(),
-                timeout=10.0,
-            )
 
-            if process.returncode != 0:
+            if result.returncode != 0:
                 return []
 
             # Parse output - one version per line
@@ -114,7 +90,7 @@ class PyenvSource(VersionSourceBase):
             # 3.10.0
             # 3.11.0
             # 3.12.0
-            output = stdout.decode("utf-8", errors="replace")
+            output = result.stdout
             pyenv_root = self._get_pyenv_root()
 
             for line in output.strip().split("\n"):
@@ -146,10 +122,17 @@ class PyenvSource(VersionSourceBase):
                     )
                 )
 
-        except (asyncio.TimeoutError, OSError, ValueError):
+        except (OSError, ValueError):
             pass
 
         return versions
+
+    def _get_remediation_hint(self, error: Exception) -> str | None:
+        """Get remediation hint for pyenv errors."""
+        error_str = str(error).lower()
+        if "not found" in error_str or "no such" in error_str:
+            return "Install pyenv: https://github.com/pyenv/pyenv-installer"
+        return None
 
 
 class PyenvRemoteSource(VersionSourceBase):
@@ -170,32 +153,19 @@ class PyenvRemoteSource(VersionSourceBase):
         # Lower priority than installed - requires download and build
         return 70
 
-    async def is_available(self) -> bool:
+    def is_available(self) -> bool:
         """Check if pyenv is installed."""
         return self._find_pyenv() is not None
 
     def _get_pyenv_root(self) -> Path:
-        """Get the PYENV_ROOT directory.
-
-        Returns:
-            Path to PYENV_ROOT (defaults to ~/.pyenv)
-        """
+        """Get the PYENV_ROOT directory."""
         pyenv_root = os.environ.get("PYENV_ROOT")
         if pyenv_root:
             return Path(pyenv_root)
         return Path.home() / ".pyenv"
 
     def _find_pyenv(self) -> str | None:
-        """Find the pyenv executable.
-
-        Checks:
-        1. System PATH
-        2. $PYENV_ROOT/bin/pyenv
-        3. ~/.pyenv/bin/pyenv
-
-        Returns:
-            Path to pyenv executable, or None if not found
-        """
+        """Find the pyenv executable."""
         # Check PATH first
         pyenv_path = shutil.which("pyenv")
         if pyenv_path:
@@ -209,17 +179,11 @@ class PyenvRemoteSource(VersionSourceBase):
 
         return None
 
-    async def discover(self, requirement: ToolRequirement) -> list[VersionInfo]:
+    def discover(self, requirement: ToolRequirement) -> list[VersionInfo]:
         """Discover Python versions available for download from pyenv.
 
         Only works for Python-related tools (python, python3).
         Uses `pyenv install -l` to list available versions.
-
-        Args:
-            requirement: The tool requirement
-
-        Returns:
-            List of VersionInfo for all available versions
         """
         # pyenv only manages Python
         if requirement.name not in ("python", "python3"):
@@ -233,20 +197,15 @@ class PyenvRemoteSource(VersionSourceBase):
 
         try:
             # Run pyenv install -l to get available versions
-            process = await asyncio.create_subprocess_exec(
+            result = run_command(
                 pyenv_path,
                 "install",
                 "-l",
-                stdout=asyncio.subprocess.PIPE,
-                stderr=asyncio.subprocess.PIPE,
+                timeout=30.0,  # Can take a while
                 env={**os.environ, "LC_ALL": "C"},
             )
-            stdout, _ = await asyncio.wait_for(
-                process.communicate(),
-                timeout=30.0,  # Can take a while
-            )
 
-            if process.returncode != 0:
+            if result.returncode != 0:
                 return []
 
             # Parse output - one version per line
@@ -257,7 +216,7 @@ class PyenvRemoteSource(VersionSourceBase):
             #   ...
             #   3.12.0
             #   3.13.0
-            output = stdout.decode("utf-8", errors="replace")
+            output = result.stdout
 
             for line in output.strip().split("\n"):
                 version_str = line.strip()
@@ -283,7 +242,14 @@ class PyenvRemoteSource(VersionSourceBase):
                     )
                 )
 
-        except (asyncio.TimeoutError, OSError, ValueError):
+        except (OSError, ValueError):
             pass
 
         return versions
+
+    def _get_remediation_hint(self, error: Exception) -> str | None:
+        """Get remediation hint for pyenv errors."""
+        error_str = str(error).lower()
+        if "not found" in error_str or "no such" in error_str:
+            return "Install pyenv: https://github.com/pyenv/pyenv-installer"
+        return None

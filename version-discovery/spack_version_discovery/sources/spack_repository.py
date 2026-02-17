@@ -1,12 +1,12 @@
 """Spack repository version source."""
 
-import asyncio
 import os
 import re
 
 from spack_version_discovery.models import ToolRequirement, VersionInfo, VersionSource
 from spack_version_discovery.sources.base import VersionSourceBase
 from spack_version_discovery.sources.spack_installed import find_spack_command
+from spack_version_discovery.sync_subprocess import run_command
 
 
 class SpackRepositorySource(VersionSourceBase):
@@ -37,49 +37,38 @@ class SpackRepositorySource(VersionSourceBase):
             self._spack_cmd = find_spack_command()
         return self._spack_cmd
 
-    async def is_available(self) -> bool:
+    def is_available(self) -> bool:
         """Check if Spack is available."""
         return self.spack_cmd is not None
 
-    async def is_buildable(self, package_name: str) -> bool:
+    def is_buildable(self, package_name: str) -> bool:
         """Check if a package is buildable in Spack.
 
         A package is not buildable if it has 'buildable: false' in the
         Spack packages configuration.
-
-        Args:
-            package_name: The Spack package name
-
-        Returns:
-            True if the package can be built, False otherwise
         """
         if package_name in self._buildable_cache:
             return self._buildable_cache[package_name]
 
-        if not await self.is_available():
+        if not self.is_available() or not self.spack_cmd:
             return True  # Assume buildable if we can't check
 
         try:
             # Query spack config for packages
-            process = await asyncio.create_subprocess_exec(
-                self.spack_cmd,  # type: ignore[arg-type]
+            result = run_command(
+                self.spack_cmd,
                 "config",
                 "get",
                 "packages",
-                stdout=asyncio.subprocess.PIPE,
-                stderr=asyncio.subprocess.PIPE,
+                timeout=10.0,
                 env={**os.environ, "LC_ALL": "C"},
             )
-            stdout, _ = await asyncio.wait_for(
-                process.communicate(),
-                timeout=10.0,
-            )
 
-            if process.returncode != 0:
+            if result.returncode != 0:
                 self._buildable_cache[package_name] = True
                 return True
 
-            output = stdout.decode("utf-8", errors="replace")
+            output = result.stdout
 
             # Parse YAML-like output to find package config
             # Look for pattern like:
@@ -106,19 +95,12 @@ class SpackRepositorySource(VersionSourceBase):
             self._buildable_cache[package_name] = True
             return True
 
-        except (asyncio.TimeoutError, OSError):
+        except OSError:
             self._buildable_cache[package_name] = True
             return True
 
     def _get_spack_package_name(self, tool_name: str) -> str:
-        """Map tool name to Spack package name.
-
-        Args:
-            tool_name: The tool name from the requirement
-
-        Returns:
-            Spack package name
-        """
+        """Map tool name to Spack package name."""
         # Map common tool names to Spack package names
         name_map = {
             "protoc": "protobuf",
@@ -126,16 +108,9 @@ class SpackRepositorySource(VersionSourceBase):
         }
         return name_map.get(tool_name, tool_name)
 
-    async def discover(self, requirement: ToolRequirement) -> list[VersionInfo]:
-        """Discover versions available in Spack repository.
-
-        Args:
-            requirement: The tool requirement
-
-        Returns:
-            List of available repository versions
-        """
-        if not await self.is_available():
+    def discover(self, requirement: ToolRequirement) -> list[VersionInfo]:
+        """Discover versions available in Spack repository."""
+        if not self.is_available() or not self.spack_cmd:
             return []
 
         # Use explicit spack_package if provided, otherwise map tool name
@@ -146,30 +121,25 @@ class SpackRepositorySource(VersionSourceBase):
         )
 
         # Check if package is buildable - if not, don't show repository versions
-        if not await self.is_buildable(package_name):
+        if not self.is_buildable(package_name):
             return []
 
         try:
             # Run spack versions to get all available versions
-            process = await asyncio.create_subprocess_exec(
-                self.spack_cmd,  # type: ignore[arg-type]
+            result = run_command(
+                self.spack_cmd,
                 "versions",
                 "--safe",  # Only show safe versions
                 package_name,
-                stdout=asyncio.subprocess.PIPE,
-                stderr=asyncio.subprocess.PIPE,
+                timeout=30.0,
                 env={**os.environ, "LC_ALL": "C"},
             )
-            stdout, _ = await asyncio.wait_for(
-                process.communicate(),
-                timeout=30.0,
-            )
 
-            if process.returncode != 0:
+            if result.returncode != 0:
                 return []
 
             # Parse output - each line contains a version
-            output = stdout.decode("utf-8", errors="replace")
+            output = result.stdout
             versions = []
 
             for line in output.strip().split("\n"):
@@ -201,5 +171,12 @@ class SpackRepositorySource(VersionSourceBase):
 
             return versions
 
-        except (asyncio.TimeoutError, OSError):
+        except OSError:
             return []
+
+    def _get_remediation_hint(self, error: Exception) -> str | None:
+        """Get remediation hint for Spack repository errors."""
+        error_str = str(error).lower()
+        if "not found" in error_str:
+            return "Install Spack: https://spack.readthedocs.io/en/latest/getting_started.html"
+        return None
