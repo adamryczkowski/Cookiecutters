@@ -53,6 +53,9 @@ class StreamlitComponentHook(BasePostGenHook):
         if not self._is_feature_enabled("_use_spack"):
             files.append("spack.yaml")
 
+        if not self._is_feature_enabled("_use_brew"):
+            files.extend(["Brewfile", "scripts/brew-ensure.sh"])
+
         return files
 
     def get_directories_to_remove(self) -> list[str]:

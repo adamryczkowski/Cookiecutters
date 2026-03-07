@@ -252,6 +252,7 @@ class TestMcpServerPythonHook:
             "_use_mamba": "n",
             "_use_direnv": "n",
             "_use_spack": "n",
+            "_use_brew": "n",
         }
         hook = McpServerPythonHook(tmp_project, context)
 
@@ -260,6 +261,8 @@ class TestMcpServerPythonHook:
         assert ".envrc" in files
         assert "environment.yml" in files
         assert "spack.yaml" in files
+        assert "Brewfile" in files
+        assert "scripts/brew-ensure.sh" in files
 
     def test_get_files_to_remove_all_enabled(self, tmp_project: Path) -> None:
         """McpServerPythonHook keeps all optional files when features are enabled."""
@@ -267,6 +270,7 @@ class TestMcpServerPythonHook:
             "_use_mamba": "y",
             "_use_direnv": "y",
             "_use_spack": "y",
+            "_use_brew": "y",
         }
         hook = McpServerPythonHook(tmp_project, context)
 
@@ -280,6 +284,7 @@ class TestMcpServerPythonHook:
             "_use_mamba": "y",
             "_use_direnv": "n",
             "_use_spack": "y",
+            "_use_brew": "y",
         }
         hook = McpServerPythonHook(tmp_project, context)
 
@@ -288,6 +293,28 @@ class TestMcpServerPythonHook:
         assert ".envrc" in files
         assert "environment.yml" not in files
         assert "spack.yaml" not in files
+        assert "Brewfile" not in files
+        assert "scripts/brew-ensure.sh" not in files
+
+    def test_get_files_to_remove_brew_disabled(self, tmp_project: Path) -> None:
+        """McpServerPythonHook removes brew files when _use_brew=n."""
+        context: dict[str, Any] = {"_use_brew": "n"}
+        hook = McpServerPythonHook(tmp_project, context)
+
+        files = hook.get_files_to_remove()
+
+        assert "Brewfile" in files
+        assert "scripts/brew-ensure.sh" in files
+
+    def test_get_files_to_remove_brew_enabled(self, tmp_project: Path) -> None:
+        """McpServerPythonHook keeps brew files when _use_brew=y."""
+        context: dict[str, Any] = {"_use_brew": "y"}
+        hook = McpServerPythonHook(tmp_project, context)
+
+        files = hook.get_files_to_remove()
+
+        assert "Brewfile" not in files
+        assert "scripts/brew-ensure.sh" not in files
 
     def test_get_next_steps(self, tmp_project: Path) -> None:
         """McpServerPythonHook returns setup, test steps."""
@@ -1275,6 +1302,7 @@ class TestStreamlitComponentHook:
             "_use_mamba": "true",
             "_use_mise": "true",
             "_use_spack": "true",
+            "_use_brew": "true",
         }
         hook = StreamlitComponentHook(tmp_project, context)
 
@@ -1289,6 +1317,7 @@ class TestStreamlitComponentHook:
             "_use_mamba": "n",
             "_use_mise": "n",
             "_use_spack": "n",
+            "_use_brew": "n",
         }
         hook = StreamlitComponentHook(tmp_project, context)
 
@@ -1298,6 +1327,8 @@ class TestStreamlitComponentHook:
         assert "environment.yml" in files
         assert "mise.toml" in files
         assert "spack.yaml" in files
+        assert "Brewfile" in files
+        assert "scripts/brew-ensure.sh" in files
 
     def test_get_files_to_remove_partial_features(self, tmp_project: Path) -> None:
         """StreamlitComponentHook removes only disabled feature files."""
@@ -1306,6 +1337,7 @@ class TestStreamlitComponentHook:
             "_use_mamba": "n",
             "_use_mise": "true",
             "_use_spack": "n",
+            "_use_brew": "true",
         }
         hook = StreamlitComponentHook(tmp_project, context)
 
@@ -1315,6 +1347,28 @@ class TestStreamlitComponentHook:
         assert "environment.yml" in files
         assert "mise.toml" not in files
         assert "spack.yaml" in files
+        assert "Brewfile" not in files
+        assert "scripts/brew-ensure.sh" not in files
+
+    def test_get_files_to_remove_brew_disabled(self, tmp_project: Path) -> None:
+        """StreamlitComponentHook removes brew files when _use_brew=n."""
+        context: dict[str, Any] = {"_use_brew": "n"}
+        hook = StreamlitComponentHook(tmp_project, context)
+
+        files = hook.get_files_to_remove()
+
+        assert "Brewfile" in files
+        assert "scripts/brew-ensure.sh" in files
+
+    def test_get_files_to_remove_brew_enabled(self, tmp_project: Path) -> None:
+        """StreamlitComponentHook keeps brew files when _use_brew=y."""
+        context: dict[str, Any] = {"_use_brew": "y"}
+        hook = StreamlitComponentHook(tmp_project, context)
+
+        files = hook.get_files_to_remove()
+
+        assert "Brewfile" not in files
+        assert "scripts/brew-ensure.sh" not in files
 
     def test_get_directories_to_remove_all_tests_enabled(self, tmp_project: Path) -> None:
         """StreamlitComponentHook keeps test dirs when tests enabled."""

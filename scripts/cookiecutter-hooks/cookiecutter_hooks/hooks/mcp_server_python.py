@@ -37,6 +37,9 @@ class McpServerPythonHook(BasePostGenHook):
         if not self._is_feature_enabled("_use_spack"):
             files_to_remove.append("spack.yaml")
 
+        if not self._is_feature_enabled("_use_brew"):
+            files_to_remove.extend(["Brewfile", "scripts/brew-ensure.sh"])
+
         return files_to_remove
 
     def get_next_steps(self) -> list[str]:
