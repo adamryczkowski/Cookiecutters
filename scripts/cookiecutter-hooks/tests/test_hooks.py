@@ -368,6 +368,7 @@ class TestSimplePython1Hook:
             "_use_mamba": "n",
             "_use_direnv": "n",
             "_use_spack": "n",
+            "_use_brew": "n",
         }
         hook = SimplePython1Hook(tmp_project, context)
 
@@ -378,6 +379,8 @@ class TestSimplePython1Hook:
         assert "scripts/mamba-ensure.sh" in files
         assert "spack.yaml" in files
         assert "scripts/spack-ensure.sh" in files
+        assert "Brewfile" in files
+        assert "scripts/brew-ensure.sh" in files
 
     def test_get_files_to_remove_all_enabled(self, tmp_project: Path) -> None:
         """SimplePython1Hook keeps all optional files when features are enabled."""
@@ -385,6 +388,7 @@ class TestSimplePython1Hook:
             "_use_mamba": "y",
             "_use_direnv": "y",
             "_use_spack": "y",
+            "_use_brew": "y",
         }
         hook = SimplePython1Hook(tmp_project, context)
 
@@ -398,6 +402,7 @@ class TestSimplePython1Hook:
             "_use_mamba": "y",
             "_use_direnv": "n",
             "_use_spack": "y",
+            "_use_brew": "y",
         }
         hook = SimplePython1Hook(tmp_project, context)
 
@@ -408,6 +413,167 @@ class TestSimplePython1Hook:
         assert "scripts/mamba-ensure.sh" not in files
         assert "spack.yaml" not in files
         assert "scripts/spack-ensure.sh" not in files
+        assert "Brewfile" not in files
+        assert "scripts/brew-ensure.sh" not in files
+
+    # -- Brew file removal tests --
+
+    def test_get_files_to_remove_brew_disabled(self, tmp_project: Path) -> None:
+        """SimplePython1Hook removes Brewfile and brew-ensure.sh when _use_brew=n."""
+        context: dict[str, Any] = {"_use_brew": "n"}
+        hook = SimplePython1Hook(tmp_project, context)
+
+        files = hook.get_files_to_remove()
+
+        assert "Brewfile" in files
+        assert "scripts/brew-ensure.sh" in files
+
+    def test_get_files_to_remove_brew_enabled(self, tmp_project: Path) -> None:
+        """SimplePython1Hook keeps brew files when _use_brew=y."""
+        context: dict[str, Any] = {"_use_brew": "y"}
+        hook = SimplePython1Hook(tmp_project, context)
+
+        files = hook.get_files_to_remove()
+
+        assert "Brewfile" not in files
+        assert "scripts/brew-ensure.sh" not in files
+
+    def test_get_files_to_remove_brew_and_spack_disabled(self, tmp_project: Path) -> None:
+        """SimplePython1Hook removes both brew and spack files."""
+        context: dict[str, Any] = {"_use_brew": "n", "_use_spack": "n"}
+        hook = SimplePython1Hook(tmp_project, context)
+
+        files = hook.get_files_to_remove()
+
+        assert "Brewfile" in files
+        assert "scripts/brew-ensure.sh" in files
+        assert "spack.yaml" in files
+        assert "scripts/spack-ensure.sh" in files
+
+    def test_get_executable_patterns_includes_backends(self, tmp_project: Path) -> None:
+        """SimplePython1Hook includes backends/*.sh in executable patterns."""
+        context: dict[str, Any] = {}
+        hook = SimplePython1Hook(tmp_project, context)
+
+        patterns = hook.get_executable_patterns()
+
+        assert "scripts/*.sh" in patterns
+        assert "scripts/backends/*.sh" in patterns
+
+    # -- post_run() tests --
+
+    def test_post_run_filters_packages_toml_brew_only(self, tmp_project: Path) -> None:
+        """post_run filters packages.toml to only brew backend when only brew enabled."""
+        context: dict[str, Any] = {
+            "_use_brew": "y",
+            "_use_spack": "n",
+            "_use_mamba": "n",
+        }
+        hook = SimplePython1Hook(tmp_project, context)
+
+        packages_toml = tmp_project / "packages.toml"
+        packages_toml.write_text(
+            '[tools.python]\n'
+            'backends = ["brew", "spack", "mamba"]\n'
+        )
+
+        hook.post_run()
+
+        content = packages_toml.read_text()
+        assert '"brew"' in content
+        assert '"spack"' not in content
+        assert '"mamba"' not in content
+
+    def test_post_run_filters_packages_toml_all_managers(self, tmp_project: Path) -> None:
+        """post_run keeps all backends when all managers enabled."""
+        context: dict[str, Any] = {
+            "_use_brew": "y",
+            "_use_spack": "y",
+            "_use_mamba": "y",
+        }
+        hook = SimplePython1Hook(tmp_project, context)
+
+        packages_toml = tmp_project / "packages.toml"
+        packages_toml.write_text(
+            '[tools.python]\n'
+            'backends = ["brew", "spack", "mamba"]\n'
+        )
+
+        hook.post_run()
+
+        content = packages_toml.read_text()
+        assert '"brew"' in content
+        assert '"spack"' in content
+        assert '"mamba"' in content
+
+    def test_post_run_removes_unified_scripts_when_no_managers(
+        self, tmp_project: Path
+    ) -> None:
+        """post_run removes packages.toml, pkg-ensure.sh, backends/ when no managers."""
+        context: dict[str, Any] = {
+            "_use_brew": "n",
+            "_use_spack": "n",
+            "_use_mamba": "n",
+        }
+        hook = SimplePython1Hook(tmp_project, context)
+
+        # Create the files
+        packages_toml = tmp_project / "packages.toml"
+        packages_toml.write_text("[meta]\n")
+        pkg_ensure = tmp_project / "scripts" / "pkg-ensure.sh"
+        pkg_ensure.write_text("#!/bin/bash\n")
+        backends_dir = tmp_project / "scripts" / "backends"
+        backends_dir.mkdir(parents=True)
+        (backends_dir / "brew-backend.sh").write_text("#!/bin/bash\n")
+
+        hook.post_run()
+
+        assert not packages_toml.exists()
+        assert not pkg_ensure.exists()
+        assert not backends_dir.exists()
+
+    def test_post_run_keeps_unified_scripts_when_managers_enabled(
+        self, tmp_project: Path
+    ) -> None:
+        """post_run keeps unified scripts when at least one manager is enabled."""
+        context: dict[str, Any] = {
+            "_use_brew": "y",
+            "_use_spack": "n",
+            "_use_mamba": "n",
+        }
+        hook = SimplePython1Hook(tmp_project, context)
+
+        packages_toml = tmp_project / "packages.toml"
+        packages_toml.write_text(
+            '[tools.python]\n'
+            'backends = ["brew", "spack", "mamba"]\n'
+        )
+        pkg_ensure = tmp_project / "scripts" / "pkg-ensure.sh"
+        pkg_ensure.write_text("#!/bin/bash\n")
+
+        hook.post_run()
+
+        assert packages_toml.exists()
+        assert pkg_ensure.exists()
+
+    def test_packages_toml_multiline_backends_unmodified(self, tmp_project: Path) -> None:
+        """Backends array on multiple lines is not matched by regex (format assumption)."""
+        context: dict[str, Any] = {
+            "_use_brew": "y",
+            "_use_spack": "n",
+            "_use_mamba": "n",
+        }
+        hook = SimplePython1Hook(tmp_project, context)
+
+        packages_toml = tmp_project / "packages.toml"
+        # Multiline format - the regex won't match because ] is on a different line
+        original = '[tools.python]\nbackends = [\n  "brew",\n  "spack"\n]\n'
+        packages_toml.write_text(original)
+
+        hook.post_run()
+
+        # File should be unchanged since regex doesn't match multiline
+        assert packages_toml.read_text() == original
 
 
 class TestHookImports:
