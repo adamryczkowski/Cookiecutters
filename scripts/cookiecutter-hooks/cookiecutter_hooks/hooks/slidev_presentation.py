@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 from cookiecutter_hooks.base_hook import BasePostGenHook
-from cookiecutter_hooks.utils import remove_shell_hooks_from_precommit
 
 
 class SlidevPresentationHook(BasePostGenHook):
@@ -11,17 +10,13 @@ class SlidevPresentationHook(BasePostGenHook):
 
     This is a medium-complexity template with:
     - Feature toggle: _use_spack (boolean)
-    - Shared scripts: check-remote-ahead.sh (conditional on _use_spack)
+    - Shared scripts: check-remote-ahead.sh (always copied)
     - Files to remove: mise.toml (when _use_spack=y) OR spack.yaml (when _use_spack=n)
-    - Custom post_run(): call remove_shell_hooks_from_precommit() when _use_spack=n
     """
 
     def get_shared_scripts(self) -> list[str]:
         """Return list of shared scripts to copy."""
-        # Only copy check-remote-ahead.sh when using Spack
-        if self._is_feature_enabled("_use_spack"):
-            return ["check-remote-ahead.sh"]
-        return []
+        return ["check-remote-ahead.sh"]
 
     def get_files_to_remove(self) -> list[str]:
         """Return list of files to remove based on feature toggles."""
@@ -43,17 +38,6 @@ class SlidevPresentationHook(BasePostGenHook):
     def get_trailing_newline_files(self) -> list[str]:
         """Return files to normalize trailing newlines."""
         return ["justfile", ".pre-commit-config.yaml", "package.json"]
-
-    def post_run(self) -> None:
-        """Remove shell hooks from pre-commit config when not using Spack."""
-        if not self._is_feature_enabled("_use_spack"):
-            # When not using Spack, there are no shell scripts,
-            # so remove shfmt and shellcheck hooks from pre-commit config
-            removed = remove_shell_hooks_from_precommit(self._root)
-            if removed:
-                self._logger.log(
-                    f"Removed shell hooks from pre-commit config: {', '.join(removed)}"
-                )
 
     def get_next_steps(self) -> list[str]:
         """Return list of next step instructions for the user."""

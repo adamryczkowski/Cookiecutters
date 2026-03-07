@@ -26,7 +26,12 @@ def is_interactive() -> bool:
     - GITHUB_ACTIONS environment variable is set
     - GITLAB_CI environment variable is set
     - stdin is not a TTY
-    - stdout is not a TTY
+    - stderr is not a TTY (interactive prompts go to stderr)
+
+    Note: We check stderr (not stdout) because the CLI is designed so that
+    stdout carries parseable data (path:source:version) while stderr carries
+    interactive UI. The justfile pipes stdout through `tail -1`, which would
+    make stdout non-TTY even in interactive use.
     """
     # Check for CI environment variables
     if os.environ.get("CI"):
@@ -36,8 +41,8 @@ def is_interactive() -> bool:
     if os.environ.get("GITLAB_CI"):
         return False
 
-    # Check for TTY
-    return sys.stdin.isatty() and sys.stdout.isatty()
+    # Check for TTY — stdin for input, stderr for interactive prompts
+    return sys.stdin.isatty() and sys.stderr.isatty()
 
 
 def format_version_for_output(version_str: str, tool_name: str, source: str = "") -> str:

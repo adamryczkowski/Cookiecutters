@@ -120,3 +120,4 @@ fi
 echo "No supported static server found (python3 or ruby). Please install Python 3."
 exit 1
 {% endraw %}
+

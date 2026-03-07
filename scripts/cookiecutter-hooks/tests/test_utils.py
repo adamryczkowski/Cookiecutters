@@ -412,12 +412,7 @@ class TestStripMarkedBlocks:
         """Removes a single marked block from a file."""
         test_file = tmp_path / "justfile"
         test_file.write_text(
-            "line1\n"
-            "# __SPACK_START__\n"
-            "spack stuff\n"
-            "more spack\n"
-            "# __SPACK_END__\n"
-            "line2\n"
+            "line1\n# __SPACK_START__\nspack stuff\nmore spack\n# __SPACK_END__\nline2\n"
         )
 
         messages = strip_marked_blocks(test_file, "SPACK")
@@ -469,7 +464,7 @@ class TestStripMarkedBlocks:
             "# __MISE_END__\n"
         )
 
-        messages = strip_marked_blocks(test_file, "SPACK")
+        strip_marked_blocks(test_file, "SPACK")
 
         content = test_file.read_text()
         assert "spack content" not in content
@@ -510,11 +505,7 @@ class TestStripMarkedBlocks:
         strip_marked_blocks(test_file, "SPACK")
 
         content = test_file.read_text()
-        assert content == (
-            "#!/usr/bin/env bash\n"
-            "set -euo pipefail\n"
-            "echo 'done'\n"
-        )
+        assert content == ("#!/usr/bin/env bash\nset -euo pipefail\necho 'done'\n")
 
     def test_strip_marked_blocks_nested_content_removed(self, tmp_path: Path) -> None:
         """All content between markers (inclusive) is fully removed."""

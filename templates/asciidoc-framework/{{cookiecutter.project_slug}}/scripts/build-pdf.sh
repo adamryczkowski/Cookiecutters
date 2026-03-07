@@ -102,16 +102,30 @@ fi
 # Add Brew lib to LD_LIBRARY_PATH for native extensions
 # (mathematical gem links against brew's pango, cairo, etc.)
 # Derive brew prefix from any Cellar-based external prefix.
-_brew_lib=""
+_brew_prefix=""
 for _pfx in "$RUBY_EXTERNAL_PREFIX" "$OPENJDK_EXTERNAL_PREFIX" "$GRAPHVIZ_EXTERNAL_PREFIX" \
             "$PLANTUML_EXTERNAL_PREFIX" "$TEXLIVE_EXTERNAL_PREFIX" "$PDF2SVG_EXTERNAL_PREFIX"; do
   if [[ "$_pfx" == */Cellar/* ]]; then
-    _brew_lib="${_pfx%%/Cellar/*}/lib"
+    _brew_prefix="${_pfx%%/Cellar/*}"
     break
   fi
 done
-if [ -n "$_brew_lib" ] && [ -d "$_brew_lib" ]; then
-  export LD_LIBRARY_PATH="${_brew_lib}${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
+# Fallback: detect brew prefix from USE_BREW flag or brew command
+if [ -z "$_brew_prefix" ] && [[ "${USE_BREW:-}" == "true" ]]; then
+  if command -v brew >/dev/null 2>&1; then
+    _brew_prefix="$(brew --prefix)"
+  else
+    for _bp in /home/linuxbrew/.linuxbrew /opt/homebrew /usr/local; do
+      if [ -x "$_bp/bin/brew" ]; then
+        _brew_prefix="$_bp"
+        break
+      fi
+    done
+  fi
+fi
+if [ -n "$_brew_prefix" ] && [ -d "$_brew_prefix/lib" ]; then
+  export PATH="$_brew_prefix/bin:$PATH"
+  export LD_LIBRARY_PATH="${_brew_prefix}/lib${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
 fi
 
 # Debug: Show which Ruby is being used
@@ -280,3 +294,4 @@ fi
 echo ""
 echo "PDF build complete. Output in $BUILD_DIR/"
 {% endraw %}
+

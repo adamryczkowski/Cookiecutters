@@ -104,10 +104,8 @@ repos:
       # Note: This hook requires 'just setup' to be run first
       - id: asciidoctor-validate
         name: Validate AsciiDoc
-        entry: bash -c 'if command -v bundle
-          >/dev/null 2>&1 && [ -f Gemfile ]; then bundle exec asciidoctor -o /dev/null
-          "$@"; else asciidoctor -o /dev/null "$@"; fi' --
-        language: system
+        entry: scripts/validate-adoc.sh
+        language: script
         types: [asciidoc]
         exclude: ^vendor/bundle/|^build/|^dist/
 {% if cookiecutter._enable_python_plots == 'y' %}

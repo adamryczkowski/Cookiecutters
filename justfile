@@ -350,7 +350,13 @@ install-hooks: ensure-tools
       mise trust mise.toml 2>/dev/null || true
     fi
     if [ -d .git ]; then
-      prek install --install-hooks
+      # If core.hooksPath is already set (e.g. by a previous prek install),
+      # skip re-installation — pre-commit refuses to install when it's set.
+      if git config --local core.hooksPath >/dev/null 2>&1; then
+        echo "Hooks already installed (core.hooksPath is set); skipping" >&2
+      else
+        prek install --install-hooks
+      fi
     else
       echo "Not a git repository; skipping prek hook install" >&2
     fi
@@ -1634,9 +1640,17 @@ apply-the-template template_name project_path:
     extra_args=()
     if [[ "$tmpl" == *"simple-cpp23"* ]]; then
       extra_args+=("_gcc_version=$gcc_version")
+      extra_args+=("_gcc_external_prefix=${gcc_path:-}")
+      extra_args+=("_gcc_source=${gcc_source:-}")
       extra_args+=("_llvm_version=$llvm_version")
+      extra_args+=("_llvm_external_prefix=${llvm_path:-}")
+      extra_args+=("_llvm_source=${llvm_source:-}")
       extra_args+=("_cmake_version=$cmake_version")
+      extra_args+=("_cmake_external_prefix=${cmake_path:-}")
+      extra_args+=("_cmake_source=${cmake_source:-}")
       extra_args+=("_ninja_version=$ninja_version")
+      extra_args+=("_ninja_external_prefix=${ninja_path:-}")
+      extra_args+=("_ninja_source=${ninja_source:-}")
     fi
     if [[ "$tmpl" == *"simple-python-1"* ]]; then
       extra_args+=("_project_slug=$target_basename")
@@ -1662,9 +1676,17 @@ apply-the-template template_name project_path:
     if [[ "$tmpl" == *"nanobind-cpp23-poetry"* ]]; then
       extra_args+=("_python_version=$python_version")
       extra_args+=("_gcc_version=$gcc_version")
+      extra_args+=("_gcc_external_prefix=${gcc_path:-}")
+      extra_args+=("_gcc_source=${gcc_source:-}")
       extra_args+=("_llvm_version=$llvm_version")
+      extra_args+=("_llvm_external_prefix=${llvm_path:-}")
+      extra_args+=("_llvm_source=${llvm_source:-}")
       extra_args+=("_cmake_version=$cmake_version")
+      extra_args+=("_cmake_external_prefix=${cmake_path:-}")
+      extra_args+=("_cmake_source=${cmake_source:-}")
       extra_args+=("_ninja_version=$ninja_version")
+      extra_args+=("_ninja_external_prefix=${ninja_path:-}")
+      extra_args+=("_ninja_source=${ninja_source:-}")
     fi
     if [[ "$tmpl" == *"slidev-presentation"* ]]; then
       extra_args+=("_node_version=$node_version")
@@ -1903,11 +1925,21 @@ apply-the-template template_name project_path:
       _cfg_use_brew="false"
       for _src_var in "${python_source:-}" "${node_source:-}" "${rust_source:-}" \
                       "${gcc_source:-}" "${llvm_source:-}" "${cmake_source:-}" \
-                      "${ninja_source:-}" "${ruby_source:-}"; do
+                      "${ninja_source:-}" "${ruby_source:-}" \
+                      "${openjdk_source:-}" "${graphviz_source:-}" "${plantuml_source:-}" \
+                      "${texlive_source:-}" "${pdf2svg_source:-}"; do
         if [[ "$_src_var" == "brew" ]] || [[ "$_src_var" == "brew-install" ]] || [[ "$_src_var" == "brew_remote" ]]; then
           _cfg_use_brew="true"
         fi
       done
+      # Also check math dependency sources (asciidoc-framework)
+      if [[ "$_cfg_use_brew" == "false" ]] && declare -p _mdep_source &>/dev/null; then
+        for _dep in "${!_mdep_source[@]}"; do
+          case "${_mdep_source[$_dep]}" in
+            brew|brew-install|brew_remote) _cfg_use_brew="true"; break ;;
+          esac
+        done
+      fi
       # Also check template-meta.toml: if "brew" is in environment.tools, enable it
       if echo "$_meta_env_tools" | grep -qw "brew"; then
         _cfg_use_brew="true"
@@ -1969,6 +2001,15 @@ apply-the-template template_name project_path:
           echo "USE_MISE=\"${_cfg_use_mise}\""
           echo "USE_VCPKG=\"${_cfg_use_vcpkg}\""
           echo "PACKAGE_MANAGER_PREFERENCE=\"${_pkg_pref}\""
+          # Write external prefix paths for C++ tools (used by nanobind, simple-cpp23, etc.)
+          for _epv in GCC:gcc_path LLVM:llvm_path CMAKE:cmake_path NINJA:ninja_path; do
+            _ep_label="${_epv%%:*}"
+            _ep_var="${_epv#*:}"
+            _ep_val="${!_ep_var:-}"
+            if [ -n "$_ep_val" ]; then
+              echo "${_ep_label}_EXTERNAL_PREFIX=\"${_ep_val}\""
+            fi
+          done
         } >> "$gen_dir/.project-config"
       else
         {
@@ -1992,6 +2033,15 @@ apply-the-template template_name project_path:
           echo "USE_MISE=\"${_cfg_use_mise}\""
           echo "USE_VCPKG=\"${_cfg_use_vcpkg}\""
           echo "PACKAGE_MANAGER_PREFERENCE=\"${_pkg_pref}\""
+          # Write external prefix paths for C++ tools (used by nanobind, simple-cpp23, etc.)
+          for _epv in GCC:gcc_path LLVM:llvm_path CMAKE:cmake_path NINJA:ninja_path; do
+            _ep_label="${_epv%%:*}"
+            _ep_var="${_epv#*:}"
+            _ep_val="${!_ep_var:-}"
+            if [ -n "$_ep_val" ]; then
+              echo "${_ep_label}_EXTERNAL_PREFIX=\"${_ep_val}\""
+            fi
+          done
         } > "$gen_dir/.project-config"
       fi
     fi
@@ -2147,6 +2197,17 @@ test-the-template template_name:
           echo "USE_MISE=\"${_test_use_mise}\""
           echo "USE_VCPKG=\"${_test_use_vcpkg}\""
           echo "PACKAGE_MANAGER_PREFERENCE=\"${_test_pkg_pref}\""
+          # Extract external prefix paths from extra_context and write as uppercase
+          # e.g., _cmake_external_prefix=/path → CMAKE_EXTERNAL_PREFIX="/path"
+          for _kv in $extra_context; do
+            if [[ "$_kv" == _*_external_prefix=* ]]; then
+              _key="${_kv%%=*}"
+              _val="${_kv#*=}"
+              # Strip leading underscore and convert to uppercase
+              _uc_key=$(echo "${_key#_}" | tr '[:lower:]' '[:upper:]')
+              echo "${_uc_key}=\"${_val}\""
+            fi
+          done
         } > "$projdir/.project-config"
         echo "Generated .project-config (USE_SPACK=$_test_use_spack, USE_BREW=$_test_use_brew, USE_MISE=$_test_use_mise, USE_VCPKG=$_test_use_vcpkg, PKG_PREF=$_test_pkg_pref)"
       fi

@@ -1054,7 +1054,7 @@ class TestSlidevPresentationHook:
     """Tests for SlidevPresentationHook."""
 
     def test_get_shared_scripts_with_spack(self, tmp_project: Path) -> None:
-        """SlidevPresentationHook returns check-remote-ahead.sh when _use_spack=true."""
+        """SlidevPresentationHook always returns check-remote-ahead.sh."""
         context: dict[str, Any] = {"_use_spack": "true"}
         hook = SlidevPresentationHook(tmp_project, context)
 
@@ -1063,13 +1063,13 @@ class TestSlidevPresentationHook:
         assert scripts == ["check-remote-ahead.sh"]
 
     def test_get_shared_scripts_without_spack(self, tmp_project: Path) -> None:
-        """SlidevPresentationHook returns no scripts when _use_spack=false."""
+        """SlidevPresentationHook returns check-remote-ahead.sh even without spack."""
         context: dict[str, Any] = {"_use_spack": "false"}
         hook = SlidevPresentationHook(tmp_project, context)
 
         scripts = hook.get_shared_scripts()
 
-        assert scripts == []
+        assert scripts == ["check-remote-ahead.sh"]
 
     def test_get_files_to_remove_with_spack(self, tmp_project: Path) -> None:
         """SlidevPresentationHook removes mise.toml when _use_spack=true."""

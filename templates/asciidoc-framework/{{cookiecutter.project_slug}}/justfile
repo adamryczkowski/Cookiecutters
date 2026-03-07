@@ -282,7 +282,7 @@ bundle-install:
     fi
 
     # Add Brew prefix to compiler/linker env for native extension builds
-    # (mathematical gem needs pango, cairo, libxml2 via pkg-config)
+    # (mathematical gem needs pango, cairo, libxml2, bison via pkg-config)
     _brew_prefix=""
     for _pfx in "$RUBY_EXTERNAL_PREFIX" "$OPENJDK_EXTERNAL_PREFIX" "$GRAPHVIZ_EXTERNAL_PREFIX" \
                 "$PLANTUML_EXTERNAL_PREFIX" "$TEXLIVE_EXTERNAL_PREFIX" "$PDF2SVG_EXTERNAL_PREFIX"; do
@@ -291,11 +291,30 @@ bundle-install:
         break
       fi
     done
+    # Fallback: detect brew prefix from USE_BREW flag or brew command
+    if [ -z "$_brew_prefix" ] && [[ "${USE_BREW:-}" == "true" ]]; then
+      if command -v brew >/dev/null 2>&1; then
+        _brew_prefix="$(brew --prefix)"
+      else
+        for _bp in /home/linuxbrew/.linuxbrew /opt/homebrew /usr/local; do
+          if [ -x "$_bp/bin/brew" ]; then
+            _brew_prefix="$_bp"
+            break
+          fi
+        done
+      fi
+    fi
     if [ -n "$_brew_prefix" ]; then
+      [ -d "$_brew_prefix/bin" ] && export PATH="$_brew_prefix/bin:$PATH"
       [ -d "$_brew_prefix/lib/pkgconfig" ] && export PKG_CONFIG_PATH="$_brew_prefix/lib/pkgconfig${PKG_CONFIG_PATH:+:$PKG_CONFIG_PATH}"
       [ -d "$_brew_prefix/lib" ] && export LIBRARY_PATH="$_brew_prefix/lib${LIBRARY_PATH:+:$LIBRARY_PATH}"
       [ -d "$_brew_prefix/lib" ] && export LD_LIBRARY_PATH="$_brew_prefix/lib${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
       [ -d "$_brew_prefix/include" ] && export CPATH="$_brew_prefix/include${CPATH:+:$CPATH}"
+      # mathematical gem's extconf.rb uses find_header("libxml/tree.h") with hardcoded
+      # paths — add brew's libxml2 include dir so the header check passes
+      [ -d "$_brew_prefix/include/libxml2" ] && export CPATH="$_brew_prefix/include/libxml2:$CPATH"
+      # mathematical gem's lasem uses CMake find_library() which needs CMAKE_PREFIX_PATH
+      export CMAKE_PREFIX_PATH="$_brew_prefix${CMAKE_PREFIX_PATH:+:$CMAKE_PREFIX_PATH}"
     fi
 
     # Add Ruby external prefix to PATH (needed for brew Ruby, etc.)
