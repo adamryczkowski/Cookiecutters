@@ -207,6 +207,76 @@ def run_command_safe(
         return 1, f"Error running command: {e}"
 
 
+def strip_marked_blocks(filepath: Path, marker: str) -> list[str]:
+    """Remove lines between # __<marker>_START__ and # __<marker>_END__ markers.
+
+    Reads the file, finds matching marker pairs, removes all lines between
+    them (inclusive of marker lines), and writes back only if changes were made.
+
+    Args:
+        filepath: Path to the file to process
+        marker: Marker name (e.g., "SPACK" matches __SPACK_START__/__SPACK_END__)
+
+    Returns:
+        List of log messages (empty if file does not exist or no markers found)
+    """
+    if not filepath.exists():
+        return []
+
+    start_tag = f"# __{marker}_START__"
+    end_tag = f"# __{marker}_END__"
+
+    lines = filepath.read_text(encoding="utf-8").splitlines(keepends=True)
+    result: list[str] = []
+    inside_block = False
+    removed_count = 0
+
+    for line in lines:
+        stripped = line.strip()
+        if stripped == start_tag:
+            inside_block = True
+            removed_count += 1
+            continue
+        if stripped == end_tag:
+            inside_block = False
+            continue
+        if not inside_block:
+            result.append(line)
+
+    if removed_count > 0:
+        filepath.write_text("".join(result), encoding="utf-8")
+        return [f"Stripped {removed_count} {marker} block(s) from {filepath.name}"]
+    return []
+
+
+def collapse_blank_lines(filepath: Path, max_consecutive: int = 2) -> bool:
+    """Collapse runs of excessive blank lines.
+
+    Replaces 4+ consecutive newlines (3+ blank lines) with 3 newlines
+    (2 blank lines).
+
+    Args:
+        filepath: Path to the file to process
+        max_consecutive: Maximum consecutive blank lines to allow (default 2)
+
+    Returns:
+        True if file was modified, False otherwise (including if file does not exist)
+    """
+    if not filepath.exists():
+        return False
+
+    content = filepath.read_text(encoding="utf-8")
+    # 4+ consecutive newlines means 3+ blank lines; collapse to max_consecutive+1 newlines
+    threshold = max_consecutive + 2  # number of \n chars that triggers collapse
+    replacement = "\n" * (max_consecutive + 1)
+    new_content = re.sub(r"\n{" + str(threshold) + r",}", replacement, content)
+
+    if new_content != content:
+        filepath.write_text(new_content, encoding="utf-8")
+        return True
+    return False
+
+
 def remove_shell_hooks_from_precommit(root: Path) -> list[str]:
     """Remove shfmt and shellcheck hooks from .pre-commit-config.yaml.
 

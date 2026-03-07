@@ -6,6 +6,7 @@ from pathlib import Path
 from unittest.mock import patch
 
 from cookiecutter_hooks.utils import (
+    collapse_blank_lines,
     create_directory_safe,
     create_symlink_safe,
     ensure_trailing_newlines,
@@ -14,6 +15,7 @@ from cookiecutter_hooks.utils import (
     remove_file_safe,
     remove_shell_hooks_from_precommit,
     run_command_safe,
+    strip_marked_blocks,
 )
 
 
@@ -401,3 +403,184 @@ class TestRemoveShellHooksFromPrecommit:
         removed = remove_shell_hooks_from_precommit(tmp_path)
 
         assert removed == []
+
+
+class TestStripMarkedBlocks:
+    """Tests for strip_marked_blocks function."""
+
+    def test_strip_marked_blocks_removes_single_block(self, tmp_path: Path) -> None:
+        """Removes a single marked block from a file."""
+        test_file = tmp_path / "justfile"
+        test_file.write_text(
+            "line1\n"
+            "# __SPACK_START__\n"
+            "spack stuff\n"
+            "more spack\n"
+            "# __SPACK_END__\n"
+            "line2\n"
+        )
+
+        messages = strip_marked_blocks(test_file, "SPACK")
+
+        assert len(messages) == 1
+        assert "1 SPACK block(s)" in messages[0]
+        content = test_file.read_text()
+        assert "line1\n" in content
+        assert "line2\n" in content
+        assert "__SPACK_START__" not in content
+        assert "__SPACK_END__" not in content
+        assert "spack stuff" not in content
+
+    def test_strip_marked_blocks_removes_multiple_blocks(self, tmp_path: Path) -> None:
+        """Removes multiple marked blocks from a single file."""
+        test_file = tmp_path / "justfile"
+        test_file.write_text(
+            "before\n"
+            "# __SPACK_START__\n"
+            "block1\n"
+            "# __SPACK_END__\n"
+            "middle\n"
+            "# __SPACK_START__\n"
+            "block2\n"
+            "# __SPACK_END__\n"
+            "after\n"
+        )
+
+        messages = strip_marked_blocks(test_file, "SPACK")
+
+        assert len(messages) == 1
+        assert "2 SPACK block(s)" in messages[0]
+        content = test_file.read_text()
+        assert "before\n" in content
+        assert "middle\n" in content
+        assert "after\n" in content
+        assert "block1" not in content
+        assert "block2" not in content
+
+    def test_strip_marked_blocks_different_markers(self, tmp_path: Path) -> None:
+        """SPACK and MISE markers are independent."""
+        test_file = tmp_path / "justfile"
+        test_file.write_text(
+            "# __SPACK_START__\n"
+            "spack content\n"
+            "# __SPACK_END__\n"
+            "# __MISE_START__\n"
+            "mise content\n"
+            "# __MISE_END__\n"
+        )
+
+        messages = strip_marked_blocks(test_file, "SPACK")
+
+        content = test_file.read_text()
+        assert "spack content" not in content
+        assert "mise content" in content
+        assert "__MISE_START__" in content
+
+    def test_strip_marked_blocks_no_markers_unchanged(self, tmp_path: Path) -> None:
+        """File with no markers returns empty list and is unchanged."""
+        test_file = tmp_path / "justfile"
+        original = "line1\nline2\nline3\n"
+        test_file.write_text(original)
+
+        messages = strip_marked_blocks(test_file, "SPACK")
+
+        assert messages == []
+        assert test_file.read_text() == original
+
+    def test_strip_marked_blocks_nonexistent_file(self, tmp_path: Path) -> None:
+        """Returns empty list for nonexistent file, no error."""
+        nonexistent = tmp_path / "does_not_exist.txt"
+
+        messages = strip_marked_blocks(nonexistent, "SPACK")
+
+        assert messages == []
+
+    def test_strip_marked_blocks_preserves_surrounding_content(self, tmp_path: Path) -> None:
+        """Lines before and after marked blocks are preserved exactly."""
+        test_file = tmp_path / "script.sh"
+        test_file.write_text(
+            "#!/usr/bin/env bash\n"
+            "set -euo pipefail\n"
+            "# __SPACK_START__\n"
+            "source .spack-activate.sh\n"
+            "# __SPACK_END__\n"
+            "echo 'done'\n"
+        )
+
+        strip_marked_blocks(test_file, "SPACK")
+
+        content = test_file.read_text()
+        assert content == (
+            "#!/usr/bin/env bash\n"
+            "set -euo pipefail\n"
+            "echo 'done'\n"
+        )
+
+    def test_strip_marked_blocks_nested_content_removed(self, tmp_path: Path) -> None:
+        """All content between markers (inclusive) is fully removed."""
+        test_file = tmp_path / "justfile"
+        test_file.write_text(
+            "before\n"
+            "# __SPACK_START__\n"
+            "  indented line\n"
+            "  another indented\n"
+            "  if [ -f spack.yaml ]; then\n"
+            "    do stuff\n"
+            "  fi\n"
+            "# __SPACK_END__\n"
+            "after\n"
+        )
+
+        strip_marked_blocks(test_file, "SPACK")
+
+        content = test_file.read_text()
+        assert "indented line" not in content
+        assert "do stuff" not in content
+        assert content == "before\nafter\n"
+
+
+class TestCollapseBlankLines:
+    """Tests for collapse_blank_lines function."""
+
+    def test_collapse_blank_lines_collapses_excess(self, tmp_path: Path) -> None:
+        """5 blank lines become 2 blank lines (3 newlines become max)."""
+        test_file = tmp_path / "test.txt"
+        # 5 blank lines = 6 consecutive newlines
+        test_file.write_text("before\n\n\n\n\n\nafter\n")
+
+        result = collapse_blank_lines(test_file)
+
+        assert result is True
+        content = test_file.read_text()
+        # Should collapse to max 2 blank lines (3 newlines)
+        assert content == "before\n\n\nafter\n"
+
+    def test_collapse_blank_lines_preserves_double_blank(self, tmp_path: Path) -> None:
+        """2 blank lines (3 consecutive newlines) are not changed."""
+        test_file = tmp_path / "test.txt"
+        original = "before\n\n\nafter\n"
+        test_file.write_text(original)
+
+        result = collapse_blank_lines(test_file)
+
+        assert result is False
+        assert test_file.read_text() == original
+
+    def test_collapse_blank_lines_no_change_returns_false(self, tmp_path: Path) -> None:
+        """File with no excess blank lines returns False."""
+        test_file = tmp_path / "test.txt"
+        original = "line1\nline2\n\nline3\n"
+        test_file.write_text(original)
+
+        result = collapse_blank_lines(test_file)
+
+        assert result is False
+        assert test_file.read_text() == original
+
+    def test_collapse_blank_lines_nonexistent_file_returns_false(self, tmp_path: Path) -> None:
+        """Returns False for nonexistent file."""
+        nonexistent = tmp_path / "does_not_exist.txt"
+
+        result = collapse_blank_lines(nonexistent)
+
+        assert result is False
