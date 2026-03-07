@@ -7,5 +7,5 @@
   "_node_version": "24.2.0",
   "_node_use_system": true,
   "_node_source": "system_path",
-  "_use_spack": false
+  "_use_spack": "n"
 }

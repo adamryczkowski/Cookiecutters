@@ -28,7 +28,11 @@ class NanobindCpp23PoetryHook(BasePostGenHook):
 
         # Remove .envrc if direnv is not enabled
         if not self._is_feature_enabled("_use_direnv"):
-            files.append(".envrc")
+            files.extend(self.DIRENV_FILES)
+
+        # Remove spack files if spack is not enabled
+        if not self._is_feature_enabled("_use_spack"):
+            files.extend(self.SPACK_FILES)
 
         return files
 

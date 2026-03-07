@@ -30,10 +30,7 @@ class SlidevPresentationHook(BasePostGenHook):
             return ["mise.toml"]
         else:
             # Using mise - remove Spack files
-            return [
-                "spack.yaml",
-                "scripts/spack-ensure.sh",
-            ]
+            return list(self.SPACK_FILES)
 
     def get_directories_to_remove(self) -> list[str]:
         """Return list of directories to remove based on feature toggles."""

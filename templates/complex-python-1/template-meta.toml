@@ -27,3 +27,7 @@ categories = ["python"]
 # mise-specific configuration (empty for this template)
 [environment.mise]
 categories = []
+
+# Tool version constraints for version discovery
+[tools.python]
+version_constraint = ">=3.12,<3.14"

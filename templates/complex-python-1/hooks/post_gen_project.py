@@ -31,6 +31,7 @@ COOKIECUTTER_CONTEXT = {
     "author_email": "{{ cookiecutter.author_email }}",
     "_python_version": "{{ cookiecutter._python_version }}",
     "_use_direnv": "{{ cookiecutter._use_direnv }}",
+    "_use_spack": "{{ cookiecutter._use_spack }}",
 }
 
 if __name__ == "__main__":

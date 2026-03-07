@@ -29,16 +29,16 @@ class McpServerPythonHook(BasePostGenHook):
         files_to_remove = []
 
         if not self._is_feature_enabled("_use_direnv"):
-            files_to_remove.append(".envrc")
+            files_to_remove.extend(self.DIRENV_FILES)
 
         if not self._is_feature_enabled("_use_mamba"):
             files_to_remove.append("environment.yml")
 
         if not self._is_feature_enabled("_use_spack"):
-            files_to_remove.append("spack.yaml")
+            files_to_remove.extend(self.SPACK_FILES)
 
         if not self._is_feature_enabled("_use_brew"):
-            files_to_remove.extend(["Brewfile", "scripts/brew-ensure.sh"])
+            files_to_remove.extend(self.BREW_FILES)
 
         return files_to_remove
 

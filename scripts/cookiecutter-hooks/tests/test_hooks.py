@@ -261,8 +261,31 @@ class TestMcpServerPythonHook:
         assert ".envrc" in files
         assert "environment.yml" in files
         assert "spack.yaml" in files
+        assert "scripts/spack-ensure.sh" in files
         assert "Brewfile" in files
         assert "scripts/brew-ensure.sh" in files
+
+    def test_get_files_to_remove_spack_disabled_removes_ensure_script(
+        self, tmp_project: Path
+    ) -> None:
+        """McpServerPythonHook removes spack-ensure.sh when _use_spack=n."""
+        context: dict[str, Any] = {"_use_spack": "n"}
+        hook = McpServerPythonHook(tmp_project, context)
+
+        files = hook.get_files_to_remove()
+
+        assert "spack.yaml" in files
+        assert "scripts/spack-ensure.sh" in files
+
+    def test_get_files_to_remove_spack_enabled_keeps_ensure_script(self, tmp_project: Path) -> None:
+        """McpServerPythonHook keeps spack-ensure.sh when _use_spack=y."""
+        context: dict[str, Any] = {"_use_spack": "y"}
+        hook = McpServerPythonHook(tmp_project, context)
+
+        files = hook.get_files_to_remove()
+
+        assert "spack.yaml" not in files
+        assert "scripts/spack-ensure.sh" not in files
 
     def test_get_files_to_remove_all_enabled(self, tmp_project: Path) -> None:
         """McpServerPythonHook keeps all optional files when features are enabled."""
@@ -499,10 +522,7 @@ class TestSimplePython1Hook:
         hook = SimplePython1Hook(tmp_project, context)
 
         packages_toml = tmp_project / "packages.toml"
-        packages_toml.write_text(
-            '[tools.python]\n'
-            'backends = ["brew", "spack", "mamba"]\n'
-        )
+        packages_toml.write_text('[tools.python]\nbackends = ["brew", "spack", "mamba"]\n')
 
         hook.post_run()
 
@@ -521,10 +541,7 @@ class TestSimplePython1Hook:
         hook = SimplePython1Hook(tmp_project, context)
 
         packages_toml = tmp_project / "packages.toml"
-        packages_toml.write_text(
-            '[tools.python]\n'
-            'backends = ["brew", "spack", "mamba"]\n'
-        )
+        packages_toml.write_text('[tools.python]\nbackends = ["brew", "spack", "mamba"]\n')
 
         hook.post_run()
 
@@ -533,9 +550,7 @@ class TestSimplePython1Hook:
         assert '"spack"' in content
         assert '"mamba"' in content
 
-    def test_post_run_removes_unified_scripts_when_no_managers(
-        self, tmp_project: Path
-    ) -> None:
+    def test_post_run_removes_unified_scripts_when_no_managers(self, tmp_project: Path) -> None:
         """post_run removes packages.toml, pkg-ensure.sh, backends/ when no managers."""
         context: dict[str, Any] = {
             "_use_brew": "n",
@@ -559,9 +574,7 @@ class TestSimplePython1Hook:
         assert not pkg_ensure.exists()
         assert not backends_dir.exists()
 
-    def test_post_run_keeps_unified_scripts_when_managers_enabled(
-        self, tmp_project: Path
-    ) -> None:
+    def test_post_run_keeps_unified_scripts_when_managers_enabled(self, tmp_project: Path) -> None:
         """post_run keeps unified scripts when at least one manager is enabled."""
         context: dict[str, Any] = {
             "_use_brew": "y",
@@ -571,10 +584,7 @@ class TestSimplePython1Hook:
         hook = SimplePython1Hook(tmp_project, context)
 
         packages_toml = tmp_project / "packages.toml"
-        packages_toml.write_text(
-            '[tools.python]\n'
-            'backends = ["brew", "spack", "mamba"]\n'
-        )
+        packages_toml.write_text('[tools.python]\nbackends = ["brew", "spack", "mamba"]\n')
         pkg_ensure = tmp_project / "scripts" / "pkg-ensure.sh"
         pkg_ensure.write_text("#!/bin/bash\n")
 
@@ -727,7 +737,7 @@ class TestAsciidocFrameworkHook:
         assert dirs == []
 
     def test_get_trailing_newline_files(self, tmp_project: Path) -> None:
-        """AsciidocFrameworkHook has custom trailing newline files including Gemfile and mise.toml."""
+        """AsciidocFrameworkHook has custom trailing newline files."""
         context: dict[str, Any] = {}
         hook = AsciidocFrameworkHook(tmp_project, context)
 
@@ -809,13 +819,7 @@ class TestAsciidocFrameworkHook:
         hook = AsciidocFrameworkHook(tmp_project, context)
 
         justfile = tmp_project / "justfile"
-        justfile.write_text(
-            "before\n"
-            "# __SPACK_START__\n"
-            "spack stuff\n"
-            "# __SPACK_END__\n"
-            "after\n"
-        )
+        justfile.write_text("before\n# __SPACK_START__\nspack stuff\n# __SPACK_END__\nafter\n")
 
         hook.post_run()
 
@@ -831,13 +835,7 @@ class TestAsciidocFrameworkHook:
         hook = AsciidocFrameworkHook(tmp_project, context)
 
         justfile = tmp_project / "justfile"
-        justfile.write_text(
-            "before\n"
-            "# __MISE_START__\n"
-            "mise stuff\n"
-            "# __MISE_END__\n"
-            "after\n"
-        )
+        justfile.write_text("before\n# __MISE_START__\nmise stuff\n# __MISE_END__\nafter\n")
 
         hook.post_run()
 
@@ -851,14 +849,7 @@ class TestAsciidocFrameworkHook:
         hook = AsciidocFrameworkHook(tmp_project, context)
 
         justfile = tmp_project / "justfile"
-        justfile.write_text(
-            "before\n"
-            "# __SPACK_START__\n"
-            "spack\n"
-            "# __SPACK_END__\n"
-            "\n\n\n\n"
-            "after\n"
-        )
+        justfile.write_text("before\n# __SPACK_START__\nspack\n# __SPACK_END__\n\n\n\n\nafter\n")
 
         hook.post_run()
 
@@ -872,13 +863,7 @@ class TestAsciidocFrameworkHook:
         hook = AsciidocFrameworkHook(tmp_project, context)
 
         justfile = tmp_project / "justfile"
-        justfile.write_text(
-            "before\n"
-            "# __SPACK_START__\n"
-            "spack stuff\n"
-            "# __SPACK_END__\n"
-            "after\n"
-        )
+        justfile.write_text("before\n# __SPACK_START__\nspack stuff\n# __SPACK_END__\nafter\n")
 
         hook.post_run()
 
@@ -1015,12 +1000,32 @@ class TestNanobindCpp23PoetryHook:
 
     def test_get_files_to_remove_direnv_enabled(self, tmp_project: Path) -> None:
         """NanobindCpp23PoetryHook keeps .envrc when _use_direnv=y."""
-        context: dict[str, Any] = {"_use_direnv": "y"}
+        context: dict[str, Any] = {"_use_direnv": "y", "_use_spack": "y"}
         hook = NanobindCpp23PoetryHook(tmp_project, context)
 
         files = hook.get_files_to_remove()
 
         assert files == []
+
+    def test_get_files_to_remove_spack_disabled(self, tmp_project: Path) -> None:
+        """NanobindCpp23PoetryHook removes spack files when _use_spack=n."""
+        context: dict[str, Any] = {"_use_spack": "n"}
+        hook = NanobindCpp23PoetryHook(tmp_project, context)
+
+        files = hook.get_files_to_remove()
+
+        assert "spack.yaml" in files
+        assert "scripts/spack-ensure.sh" in files
+
+    def test_get_files_to_remove_spack_enabled(self, tmp_project: Path) -> None:
+        """NanobindCpp23PoetryHook keeps spack files when _use_spack=y."""
+        context: dict[str, Any] = {"_use_spack": "y"}
+        hook = NanobindCpp23PoetryHook(tmp_project, context)
+
+        files = hook.get_files_to_remove()
+
+        assert "spack.yaml" not in files
+        assert "scripts/spack-ensure.sh" not in files
 
     def test_get_trailing_newline_files(self, tmp_project: Path) -> None:
         """NanobindCpp23PoetryHook has custom trailing newline files for C++/Python."""
@@ -1176,7 +1181,7 @@ class TestComplexPython1Hook:
 
     def test_get_files_to_remove_with_direnv(self, tmp_project: Path) -> None:
         """ComplexPython1Hook keeps .envrc when _use_direnv=true."""
-        context: dict[str, Any] = {"_use_direnv": "true"}
+        context: dict[str, Any] = {"_use_direnv": "true", "_use_spack": "y"}
         hook = ComplexPython1Hook(tmp_project, context)
 
         files = hook.get_files_to_remove()
@@ -1191,6 +1196,26 @@ class TestComplexPython1Hook:
         files = hook.get_files_to_remove()
 
         assert ".envrc" in files
+
+    def test_get_files_to_remove_spack_disabled(self, tmp_project: Path) -> None:
+        """ComplexPython1Hook removes spack files when _use_spack=n."""
+        context: dict[str, Any] = {"_use_spack": "n"}
+        hook = ComplexPython1Hook(tmp_project, context)
+
+        files = hook.get_files_to_remove()
+
+        assert "spack.yaml" in files
+        assert "scripts/spack-ensure.sh" in files
+
+    def test_get_files_to_remove_spack_enabled(self, tmp_project: Path) -> None:
+        """ComplexPython1Hook keeps spack files when _use_spack=y."""
+        context: dict[str, Any] = {"_use_spack": "y"}
+        hook = ComplexPython1Hook(tmp_project, context)
+
+        files = hook.get_files_to_remove()
+
+        assert "spack.yaml" not in files
+        assert "scripts/spack-ensure.sh" not in files
 
     def test_get_symlinks_default_subprojects(self, tmp_project: Path) -> None:
         """ComplexPython1Hook creates symlinks for default lib and app subprojects."""
@@ -1502,7 +1527,7 @@ build:
         assert "Load configuration" in result
         assert "Dependencies installed" in result
         assert "Building..." in result
-        assert '.project-config' in result
+        assert ".project-config" in result
 
     def test_strip_mise_markers_from_realistic_justfile(self, tmp_path: Path) -> None:
         """Strips MISE markers from realistic justfile content."""

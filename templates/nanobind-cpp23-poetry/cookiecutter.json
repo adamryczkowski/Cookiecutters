@@ -19,5 +19,6 @@
   "_ninja_version": "1.12",
   "_ninja_source": "",
   "_ninja_external_prefix": "",
-  "_use_direnv": "n"
+  "_use_direnv": "n",
+  "_use_spack": "n"
 }

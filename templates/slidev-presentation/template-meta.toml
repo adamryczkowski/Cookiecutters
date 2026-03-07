@@ -30,3 +30,7 @@ categories = ["node"]
 # Categories of tools this template needs from mise
 # node: Node.js and pnpm for Slidev
 categories = ["node"]
+
+# Tool version constraints for version discovery
+[tools.node]
+version_constraint = ">=20"

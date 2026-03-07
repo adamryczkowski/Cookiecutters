@@ -35,6 +35,7 @@ COOKIECUTTER_CONTEXT = {
     "_cmake_version": "{{ cookiecutter._cmake_version }}",
     "_ninja_version": "{{ cookiecutter._ninja_version }}",
     "_use_direnv": "{{ cookiecutter._use_direnv }}",
+    "_use_spack": "{{ cookiecutter._use_spack }}",
 }
 
 if __name__ == "__main__":

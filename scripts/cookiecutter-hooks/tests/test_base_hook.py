@@ -698,3 +698,26 @@ class TestBasePostGenHookAddNextSteps:
 
         log_content = (tmp_path / ".cookiecutter_postgen.log").read_text()
         assert "just setup" in log_content or "Next steps" in log_content
+
+
+class TestBasePostGenHookFileGroupConstants:
+    """Tests for common file group constants."""
+
+    def test_spack_files_contains_expected(self) -> None:
+        """SPACK_FILES contains spack.yaml and spack-ensure.sh."""
+        assert "spack.yaml" in BasePostGenHook.SPACK_FILES
+        assert "scripts/spack-ensure.sh" in BasePostGenHook.SPACK_FILES
+
+    def test_direnv_files_contains_expected(self) -> None:
+        """DIRENV_FILES contains .envrc."""
+        assert ".envrc" in BasePostGenHook.DIRENV_FILES
+
+    def test_brew_files_contains_expected(self) -> None:
+        """BREW_FILES contains Brewfile and brew-ensure.sh."""
+        assert "Brewfile" in BasePostGenHook.BREW_FILES
+        assert "scripts/brew-ensure.sh" in BasePostGenHook.BREW_FILES
+
+    def test_mamba_files_contains_expected(self) -> None:
+        """MAMBA_FILES contains environment.yml and mamba-ensure.sh."""
+        assert "environment.yml" in BasePostGenHook.MAMBA_FILES
+        assert "scripts/mamba-ensure.sh" in BasePostGenHook.MAMBA_FILES

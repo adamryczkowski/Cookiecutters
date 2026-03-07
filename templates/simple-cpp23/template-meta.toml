@@ -26,3 +26,16 @@ categories = ["cpp-toolchain"]
 # mise-specific configuration (empty for this template)
 [environment.mise]
 categories = []
+
+# Tool version constraints for version discovery
+[tools.gcc]
+version_constraint = ">=14"
+
+[tools.llvm]
+version_constraint = ">=19"
+
+[tools.cmake]
+version_constraint = ">=3.28"
+
+[tools.ninja]
+version_constraint = ">=1.11"

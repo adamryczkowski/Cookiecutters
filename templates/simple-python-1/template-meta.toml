@@ -30,3 +30,7 @@ categories = []
 # brew-specific configuration
 [environment.brew]
 categories = ["python"]
+
+# Tool version constraints for version discovery
+[tools.python]
+version_constraint = ">=3.12,<3.14"

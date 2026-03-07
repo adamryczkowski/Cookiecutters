@@ -42,7 +42,7 @@ class StreamlitComponentHook(BasePostGenHook):
         files = []
 
         if not self._is_feature_enabled("_use_direnv"):
-            files.append(".envrc")
+            files.extend(self.DIRENV_FILES)
 
         if not self._is_feature_enabled("_use_mamba"):
             files.append("environment.yml")
@@ -54,7 +54,7 @@ class StreamlitComponentHook(BasePostGenHook):
             files.append("spack.yaml")
 
         if not self._is_feature_enabled("_use_brew"):
-            files.extend(["Brewfile", "scripts/brew-ensure.sh"])
+            files.extend(self.BREW_FILES)
 
         return files
 

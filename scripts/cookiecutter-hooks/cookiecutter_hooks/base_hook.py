@@ -62,7 +62,21 @@ class BasePostGenHook(ABC):
 
     Subclasses must implement the abstract methods to specify
     which resources to copy/render for their template.
+
+    Common file groups for feature toggles (use in get_files_to_remove):
+        SPACK_FILES: Files to remove when spack is disabled
+        DIRENV_FILES: Files to remove when direnv is disabled
+        BREW_FILES: Files to remove when brew is disabled
+        MAMBA_FILES: Files to remove when mamba is disabled
     """
+
+    # Common file groups for feature toggle removal.
+    # Subclasses can use these in get_files_to_remove() to avoid
+    # repeating the same file lists across hooks.
+    SPACK_FILES: list[str] = ["spack.yaml", "scripts/spack-ensure.sh"]
+    DIRENV_FILES: list[str] = [".envrc"]
+    BREW_FILES: list[str] = ["Brewfile", "scripts/brew-ensure.sh"]
+    MAMBA_FILES: list[str] = ["environment.yml", "scripts/mamba-ensure.sh"]
 
     def __init__(
         self,

@@ -45,7 +45,7 @@ class AsciidocFrameworkHook(BasePostGenHook):
 
         # Remove spack files if spack is not needed
         if not self._is_feature_enabled("_need_spack"):
-            files.extend(["spack.yaml", "scripts/spack-ensure.sh"])
+            files.extend(self.SPACK_FILES)
 
         # Remove mise files if mise is not needed
         if not self._is_feature_enabled("_need_mise"):

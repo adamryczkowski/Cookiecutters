@@ -33,3 +33,16 @@ categories = ["cpp-toolchain"]
 # java: Java JDK for Android development
 # android-sdk: Android SDK and NDK
 categories = ["flutter", "java", "android-sdk"]
+
+# Tool version constraints for version discovery
+[tools.gcc]
+version_constraint = ">=14"
+
+[tools.llvm]
+version_constraint = ">=19"
+
+[tools.cmake]
+version_constraint = ">=3.28"
+
+[tools.ninja]
+version_constraint = ">=1.12"

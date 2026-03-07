@@ -40,16 +40,16 @@ class SimplePython1Hook(BasePostGenHook):
         files_to_remove = []
 
         if not self._is_feature_enabled("_use_direnv"):
-            files_to_remove.append(".envrc")
+            files_to_remove.extend(self.DIRENV_FILES)
 
         if not self._is_feature_enabled("_use_mamba"):
-            files_to_remove.extend(["environment.yml", "scripts/mamba-ensure.sh"])
+            files_to_remove.extend(self.MAMBA_FILES)
 
         if not self._is_feature_enabled("_use_spack"):
-            files_to_remove.extend(["spack.yaml", "scripts/spack-ensure.sh"])
+            files_to_remove.extend(self.SPACK_FILES)
 
         if not self._is_feature_enabled("_use_brew"):
-            files_to_remove.extend(["Brewfile", "scripts/brew-ensure.sh"])
+            files_to_remove.extend(self.BREW_FILES)
 
         return files_to_remove
 
@@ -85,9 +85,7 @@ class SimplePython1Hook(BasePostGenHook):
         else:
             self._remove_unified_package_scripts()
 
-    def _cleanup_packages_toml(
-        self, use_brew: bool, use_spack: bool, use_mamba: bool
-    ) -> None:
+    def _cleanup_packages_toml(self, use_brew: bool, use_spack: bool, use_mamba: bool) -> None:
         """Filter packages.toml backends to only enabled managers.
 
         Reads packages.toml lines, finds backends = [...] arrays, and filters
@@ -102,7 +100,7 @@ class SimplePython1Hook(BasePostGenHook):
             # Format assumption: backends array is on a single line (controlled by template)
             # Example: backends = ["brew", "spack", "mamba"]
             # Only match single-line arrays (no newlines between brackets)
-            pattern = r'backends\s*=\s*\[([^\]\n]*)\]'
+            pattern = r"backends\s*=\s*\[([^\]\n]*)\]"
 
             def filter_backends(match: re.Match[str]) -> str:
                 raw = match.group(1)

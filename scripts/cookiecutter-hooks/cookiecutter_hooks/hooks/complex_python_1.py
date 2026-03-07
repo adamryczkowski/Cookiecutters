@@ -23,9 +23,15 @@ class ComplexPython1Hook(BasePostGenHook):
 
     def get_files_to_remove(self) -> list[str]:
         """Return list of files to remove based on feature toggles."""
+        files = []
+
         if not self._is_feature_enabled("_use_direnv"):
-            return [".envrc"]
-        return []
+            files.extend(self.DIRENV_FILES)
+
+        if not self._is_feature_enabled("_use_spack"):
+            files.extend(self.SPACK_FILES)
+
+        return files
 
     def get_symlinks(self) -> list[tuple[str, str]]:
         """Return list of symlinks to create as (source, target) tuples.
