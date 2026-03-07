@@ -21,43 +21,59 @@ BUILD_DIR="${BUILD_DIR:-docs/build}"
 # Ensure output and cache directories exist
 mkdir -p "$BUILD_DIR" "$BUILD_DIR/images" .asciidoctor/diagram-cache
 
+# Resolve to absolute paths so -B and -D don't interact unexpectedly
+# (relative -D is resolved from -B, causing path doubling like docs/docs/build/)
+ABS_DOCS_DIR="$(cd "$DOCS_DIR" && pwd)"
+ABS_BUILD_DIR="$(cd "$BUILD_DIR" && pwd)"
+
+# Copy static images (plots, manually placed) into build output
+# so both static image:: refs and generated diagrams live under $BUILD_DIR/images/
+if [ -d "$ABS_DOCS_DIR/images" ]; then
+  cp -a "$ABS_DOCS_DIR/images/." "$ABS_BUILD_DIR/images/"
+fi
+
 # Load machine-specific configuration if present (external tool paths)
+RUBY_EXTERNAL_PREFIX=""
 OPENJDK_EXTERNAL_PREFIX=""
 GRAPHVIZ_EXTERNAL_PREFIX=""
 PLANTUML_EXTERNAL_PREFIX=""
+TEXLIVE_EXTERNAL_PREFIX=""
+PDF2SVG_EXTERNAL_PREFIX=""
 if [ -f ".project-config" ]; then
   # shellcheck disable=SC1091
   source ./.project-config
 fi
 
-# Activate mise environment for Ruby (mise has proper OpenSSL support)
+# __MISE_START__
+# Activate mise environment for Ruby
 if [ -f "mise.toml" ] && command -v mise >/dev/null 2>&1; then
   eval "$(mise activate bash)"
 fi
+# __MISE_END__
 
-# Activate Spack environment if available (for java/graphviz/plantuml)
+# __SPACK_START__
+# Activate Spack environment if available
 if [ -f ".spack-activate.sh" ]; then
   # shellcheck disable=SC1091
   source ./.spack-activate.sh
 fi
+# __SPACK_END__
 
-# Build PATH from external prefixes and Spack view
-# NOTE: Ruby is managed by mise (activated above), not Spack externals
+# Build PATH from external prefixes
 EXTRA_PATH=""
-# Add external tool paths to PATH (external packages are not symlinked into Spack view)
-if [ -n "$OPENJDK_EXTERNAL_PREFIX" ] && [ -d "$OPENJDK_EXTERNAL_PREFIX/bin" ]; then
-  EXTRA_PATH="$OPENJDK_EXTERNAL_PREFIX/bin:$EXTRA_PATH"
-fi
-if [ -n "$GRAPHVIZ_EXTERNAL_PREFIX" ] && [ -d "$GRAPHVIZ_EXTERNAL_PREFIX/bin" ]; then
-  EXTRA_PATH="$GRAPHVIZ_EXTERNAL_PREFIX/bin:$EXTRA_PATH"
-fi
-if [ -n "$PLANTUML_EXTERNAL_PREFIX" ] && [ -d "$PLANTUML_EXTERNAL_PREFIX/bin" ]; then
-  EXTRA_PATH="$PLANTUML_EXTERNAL_PREFIX/bin:$EXTRA_PATH"
-fi
+# Add external tool paths to PATH
+for _pfx in "$RUBY_EXTERNAL_PREFIX" "$OPENJDK_EXTERNAL_PREFIX" "$GRAPHVIZ_EXTERNAL_PREFIX" \
+            "$PLANTUML_EXTERNAL_PREFIX" "$TEXLIVE_EXTERNAL_PREFIX" "$PDF2SVG_EXTERNAL_PREFIX"; do
+  if [ -n "$_pfx" ] && [ -d "$_pfx/bin" ]; then
+    EXTRA_PATH="$_pfx/bin:$EXTRA_PATH"
+  fi
+done
+# __SPACK_START__
 # Add Spack view to PATH (for non-external packages)
 if [ -d ".spack-env/view/bin" ]; then
   EXTRA_PATH="$(pwd)/.spack-env/view/bin:$EXTRA_PATH"
 fi
+# __SPACK_END__
 if [ -n "$EXTRA_PATH" ]; then
   export PATH="$EXTRA_PATH$PATH"
 fi
@@ -70,9 +86,8 @@ if command -v ruby >/dev/null 2>&1; then
   fi
 fi
 
+# __SPACK_START__
 # Set LD_LIBRARY_PATH to include Spack view's lib directories
-# This is needed for gems with native extensions that link against Spack-provided libraries
-# (e.g., mathematical gem needs libjpeg from libjpeg-turbo)
 if [ -d ".spack-env/view/lib" ]; then
   _spack_lib="$(pwd)/.spack-env/view/lib"
   export LD_LIBRARY_PATH="${_spack_lib}${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
@@ -80,6 +95,22 @@ fi
 if [ -d ".spack-env/view/lib64" ]; then
   _spack_lib64="$(pwd)/.spack-env/view/lib64"
   export LD_LIBRARY_PATH="${_spack_lib64}${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
+fi
+# __SPACK_END__
+
+# Add Brew lib to LD_LIBRARY_PATH for native extensions
+# (mathematical gem links against brew's pango, cairo, etc.)
+# Derive brew prefix from any Cellar-based external prefix.
+_brew_lib=""
+for _pfx in "$RUBY_EXTERNAL_PREFIX" "$OPENJDK_EXTERNAL_PREFIX" "$GRAPHVIZ_EXTERNAL_PREFIX" \
+            "$PLANTUML_EXTERNAL_PREFIX" "$TEXLIVE_EXTERNAL_PREFIX" "$PDF2SVG_EXTERNAL_PREFIX"; do
+  if [[ "$_pfx" == */Cellar/* ]]; then
+    _brew_lib="${_pfx%%/Cellar/*}/lib"
+    break
+  fi
+done
+if [ -n "$_brew_lib" ] && [ -d "$_brew_lib" ]; then
+  export LD_LIBRARY_PATH="${_brew_lib}${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
 fi
 
 # Debug: Show which Ruby is being used
@@ -111,6 +142,8 @@ echo "Using bundle: $BUNDLE_CMD"
 # Prefer external executables for diagram backends when available
 PLANTUML="$(command -v plantuml || true)"
 DOTBIN="$(command -v dot || true)"
+PDFLATEX="$(command -v pdflatex || true)"
+PDF2SVG="$(command -v pdf2svg || true)"
 
 # ============================================================================
 # Find all .adoc files in DOCS_DIR (non-recursive)
@@ -138,25 +171,28 @@ for adoc_file in "${ADOC_FILES[@]}"; do
   CMD_ARGS=(
     -r asciidoctor-diagram
 {% endraw %}
-{% if cookiecutter.enable_math == 'y' %}
+{% if cookiecutter._enable_math == 'y' %}
     -r asciidoctor-mathematical
 {% endif %}
 {% raw %}
-    -B "$DOCS_DIR"
-    -D "$BUILD_DIR"
+    -B "$ABS_DOCS_DIR"
+    -D "$ABS_BUILD_DIR"
     -o "${base_name}.html"
     -a icons=font
     -a source-highlighter=rouge
     -a toc=left
     -a sectnums
     -a experimental
-    -a imagesoutdir="$BUILD_DIR/images"
+    -a imagesoutdir="$ABS_BUILD_DIR/images"
     -a "diagram-cachedir=.asciidoctor/diagram-cache"
     -a diagram-on-error=warn
 {% endraw %}
-{% if cookiecutter.enable_math == 'y' %}
+{% if cookiecutter._enable_math == 'y' %}
     -a stem
     -a mathematical-format=svg
+{% endif %}
+{% if cookiecutter._enable_tikz == 'y' %}
+    -a tikz-format=svg
 {% endif %}
 {% raw %}
   )
@@ -168,6 +204,12 @@ for adoc_file in "${ADOC_FILES[@]}"; do
   fi
   if [ -n "${DOTBIN:-}" ]; then
     CMD_ARGS+=(-a "graphvizdot=${DOTBIN}")
+  fi
+  if [ -n "${PDFLATEX:-}" ]; then
+    CMD_ARGS+=(-a "pdflatex=${PDFLATEX}")
+  fi
+  if [ -n "${PDF2SVG:-}" ]; then
+    CMD_ARGS+=(-a "pdf2svg=${PDF2SVG}")
   fi
 
   # Add the input file (full path, -B only affects include resolution)

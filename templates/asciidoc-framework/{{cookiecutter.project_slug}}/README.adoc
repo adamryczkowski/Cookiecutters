@@ -11,7 +11,6 @@ Key features:
 - Offline builds to HTML and PDF (no third-party services)
 - Offline diagrams via asciidoctor-diagram (Graphviz/PlantUML locally)
 - Isolated Ruby gems under vendor/bundle (via Bundler)
-- Reproducible toolchain managed with mise
 - Simple just-based workflows that delegate heavy logic to scripts/
 
 Outputs:
@@ -20,11 +19,9 @@ Outputs:
 
 == Requirements
 
-Recommended provisioning is via mise.
-
 Runtimes:
-- Ruby (pinned in mise.toml; default 3.3)
-- Java (needed for some diagram processors like PlantUML; default 21)
+- Ruby (>= 3.0)
+- Java (needed for some diagram processors like PlantUML)
 - Graphviz (dot binary; used by Graphviz and PlantUML backends)
 
 Optional tools:
@@ -34,7 +31,7 @@ Optional tools:
 
 == Quick Start
 
-. Ensure mise is installed and on PATH.
+. Ensure Ruby, Java, and Graphviz are available on PATH.
 . Install toolchain and gems:
 +
 ----
@@ -100,14 +97,14 @@ The project provides recipes to upgrade various dependency categories. You can u
 
 === Upgrade all dependencies
 
-To upgrade all project dependencies (Spack environment and pre-commit hooks):
+To upgrade all project dependencies:
 
 ----
 just upgrade-dependencies
 ----
 
 === Upgrade individual dependency categories
-
+{% if cookiecutter._need_spack == 'y' %}
 ==== Spack dependencies
 
 Re-concretizes and reinstalls the Spack environment to pick up updates within version constraints. This does not change pinned versions in `spack.yaml`; edit that file manually to upgrade major versions.
@@ -115,7 +112,7 @@ Re-concretizes and reinstalls the Spack environment to pick up updates within ve
 ----
 just upgrade-spack-dependencies
 ----
-
+{% endif %}
 ==== Prek hooks
 
 Updates `.pre-commit-config.yaml` with the newest hook versions (pinned to commit hashes for reproducibility):
@@ -137,14 +134,13 @@ NOTE: Upgrading prek hooks may introduce new linting rules that require code cha
 │  │  └─ partials/             # Reusable fragments
 │  └─ images/                  # Images used by docs
 ├─ scripts/
-│  ├─ setup.sh                 # Activate mise; bundler install into vendor/bundle
+│  ├─ setup.sh                 # Install dependencies; bundler install into vendor/bundle
 │  ├─ build-html.sh            # Build HTML (asciidoctor + asciidoctor-diagram)
 │  ├─ build-pdf.sh             # Build PDF (asciidoctor-pdf + asciidoctor-diagram)
 │  ├─ serve.sh                 # Serve build/html locally (offline)
 │  ├─ watch.sh                 # Watch and rebuild on changes
 │  ├─ lint.sh                  # Run pre-commit or typos/codespell
 │  └─ check.sh                 # Lint then build both outputs
-├─ mise.toml                   # Tool versions (Ruby, Java, etc.)
 ├─ Gemfile                     # asciidoctor, asciidoctor-pdf, asciidoctor-diagram, rouge
 ├─ justfile                    # High-level developer tasks
 ├─ .editorconfig               # Editor defaults

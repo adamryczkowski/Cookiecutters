@@ -7,11 +7,12 @@
 # Bundler (isolated gems)
 /vendor/bundle/
 /.bundle/
-
+{% if cookiecutter._need_spack == 'y' %}
 # Spack environment (generated)
 /.spack-env/
 /spack.lock
 /.spack-activate.sh
+{% endif %}
 /.project-config
 
 # Editors/OS

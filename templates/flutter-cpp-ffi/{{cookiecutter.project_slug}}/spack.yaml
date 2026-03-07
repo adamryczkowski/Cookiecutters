@@ -12,16 +12,28 @@
 #   For compilers, major version compatibility is sufficient (e.g., llvm@21 can use llvm@21.1.8)
 # - Build tools (cmake, ninja): Use @= for exact version matching
 # The spack-ensure.sh script pre-checks for compatible versions before concretization
+#
+# Tools provided by external sources (brew, system) are excluded from specs
+# and registered as externals by spack-ensure.sh instead.
 spack:
   # Root specs for this project
   specs:
-    # Compilers - using @ (version range) for flexibility
-    # GCC and LLVM provide C++ compilers for native code
+{%- set spack_sources = ['', 'spack_installed', 'spack-install', 'spack_repository', 'spack_buildcache'] %}
+{%- if cookiecutter._gcc_source in spack_sources %}
+    # GCC compiler for native code
     - gcc@{{cookiecutter._gcc_version}}
+{%- endif %}
+{%- if cookiecutter._llvm_source in spack_sources %}
+    # LLVM compiler for native code
     - llvm@{{cookiecutter._llvm_version}}
-    # Build tools - exact version matching with @=
+{%- endif %}
+{%- if cookiecutter._cmake_source in spack_sources %}
+    # Build tool - exact version matching with @=
     - cmake@={{cookiecutter._cmake_version}}
+{%- endif %}
+{%- if cookiecutter._ninja_source in spack_sources %}
     - ninja@={{cookiecutter._ninja_version}}
+{%- endif %}
     # Static analysis and debugging tools
     - cppcheck
     - valgrind

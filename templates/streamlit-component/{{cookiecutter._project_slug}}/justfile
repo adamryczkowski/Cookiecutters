@@ -58,6 +58,7 @@ install-deps: install-poetry
     PYTHON_PATH=""
     USE_SPACK="false"
     USE_MAMBA="false"
+    USE_BREW="false"
     USE_MISE="false"
     if [ -f ".project-config" ]; then
       source ./.project-config
@@ -75,8 +76,24 @@ install-deps: install-poetry
       fi
     fi
 
+    # Handle brew environment (for Python)
+    if [ "$USE_BREW" = "true" ] && [ -f "Brewfile" ]; then
+      echo "==> Setting up Homebrew environment..."
+      bash ./scripts/brew-ensure.sh
+      # Find the brew-installed Python for this project's version
+      BREW_PYTHON=""
+      if command -v brew >/dev/null 2>&1; then
+        BREW_PREFIX="$(brew --prefix "python@{{ cookiecutter._python_version.split('.')[:2] | join('.') }}" 2>/dev/null || true)"
+        if [ -n "$BREW_PREFIX" ] && [ -x "$BREW_PREFIX/bin/python3" ]; then
+          BREW_PYTHON="$BREW_PREFIX/bin/python3"
+        fi
+      fi
+      if [ -n "$BREW_PYTHON" ] && [ -x "$BREW_PYTHON" ]; then
+        PYTHON_PATH="$BREW_PYTHON"
+        echo "Using brew Python: $PYTHON_PATH"
+      fi
     # Handle mamba environment (for Python)
-    if [ "$USE_MAMBA" = "true" ] && [ -f "environment.yml" ]; then
+    elif [ "$USE_MAMBA" = "true" ] && [ -f "environment.yml" ]; then
       echo "==> Setting up mamba environment..."
       bash ./scripts/mamba-ensure.sh
       if [ -f ".mamba-activate.sh" ]; then
@@ -136,11 +153,19 @@ install-frontend:
       source ./.project-config
     fi
 
+    # Save original PATH before mise activation (mise may strip brew paths)
+    _orig_path="$PATH"
+
     # Activate mise for Node.js if enabled
     if [ "$USE_MISE" = "true" ] && [ -f "mise.toml" ]; then
       if command -v mise >/dev/null 2>&1; then
         eval "$(mise activate bash)"
       fi
+    fi
+
+    # If npm not available (e.g., mise activation failed or stripped brew), restore PATH
+    if ! command -v npm >/dev/null 2>&1; then
+      export PATH="$_orig_path"
     fi
 
     cd frontend && npm install

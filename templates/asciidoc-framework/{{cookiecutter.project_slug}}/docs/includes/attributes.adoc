@@ -21,7 +21,7 @@ Centralized AsciiDoc attributes for {{ cookiecutter.project_title }}
 ifdef::backend-pdf[:pdf-theme: default-with-fallback-font]
 
 // STEM / math
-{% if cookiecutter.enable_math == 'y' %}
+{% if cookiecutter._enable_math == 'y' %}
 :stem:
 {% endif %}
 

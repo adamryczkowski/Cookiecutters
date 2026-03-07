@@ -8,9 +8,9 @@
 :sectnums:
 :icons: font
 :source-highlighter: rouge
-{% if cookiecutter.enable_math == 'y' %}
+{%- if cookiecutter._enable_math == 'y' %}
 :stem:
-{% endif %}
+{%- endif %}
 ifdef::backend-pdf[:pdf-theme: default-with-fallback-font]
 
 include::includes/attributes.adoc[]
@@ -54,19 +54,20 @@ AsciiDoc supports admonitions like NOTE, TIP, IMPORTANT, WARNING, and CAUTION.
 def hello(name: str) -> None:
     print(f"hello {name}")
 ----
+{%- if cookiecutter._enable_math == 'y' %}
 
 === Math (STEM)
 
-{% if cookiecutter.enable_math == 'y' %}
 [stem]
 ++++
 sqrt(2) = 1.4142
 ++++
-{% endif %}
+{%- endif %}
+{%- if cookiecutter._enable_diagrams == 'y' %}
 
 === Diagram (offline via asciidoctor-diagram)
 
-The following example uses Graphviz DOT. Ensure Graphviz is available locally (e.g., via mise or OS package).
+The following example uses Graphviz DOT. Ensure Graphviz is available locally (e.g., via your OS package manager).
 
 [plantuml, target="sequence-example", format=svg]
 ----
@@ -84,6 +85,30 @@ digraph G {
   a -> c;
 }
 ----
+{%- endif %}
+{%- if cookiecutter._enable_tikz == 'y' %}
+
+=== TikZ Diagram
+
+The following example uses TikZ (via pdflatex + pdf2svg).
+TikZ diagrams are rendered offline by asciidoctor-diagram.
+
+[tikz,"tikz-example",svg]
+....
+\begin{tikzpicture}[thick]
+  % Draw a simple state machine
+  \node[circle, draw, minimum size=1cm] (A) at (0,0) {A};
+  \node[circle, draw, minimum size=1cm] (B) at (3,0) {B};
+  \node[circle, draw, minimum size=1cm] (C) at (1.5,-2.5) {C};
+
+  \draw[->] (A) -- node[above] {0} (B);
+  \draw[->] (B) -- node[right] {1} (C);
+  \draw[->] (C) -- node[left] {0} (A);
+  \draw[->] (A) edge[loop above] node{1} ();
+\end{tikzpicture}
+....
+{%- endif %}
+{%- if cookiecutter._enable_python_plots == 'y' %}
 
 == Python Plots
 
@@ -111,6 +136,7 @@ just plots
 
 Plot source files are located in `plots/default/src/`.
 Each plot module must implement a `generate_and_save()` function.
+{%- endif %}
 
 == Next Steps
 

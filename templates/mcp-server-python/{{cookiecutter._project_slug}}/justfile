@@ -54,16 +54,33 @@ install-deps: install-poetry
     set -euo pipefail
     # Disable keyring to avoid hangs on systems with misconfigured keyring
     export POETRY_KEYRING_ENABLED=false
-    # Load project configuration if present (contains PYTHON_PATH, USE_SPACK, USE_MAMBA)
+    # Load project configuration if present (contains PYTHON_PATH, USE_SPACK, USE_MAMBA, USE_BREW)
     PYTHON_PATH=""
     USE_SPACK=""
     USE_MAMBA=""
+    USE_BREW=""
     if [ -f ".project-config" ]; then
       # shellcheck disable=SC1091
       source ./.project-config
     fi
+    # If USE_BREW is set and Brewfile exists, ensure brew deps and use its Python
+    if [ "$USE_BREW" = "true" ] && [ -f "Brewfile" ]; then
+      echo "==> Setting up Homebrew environment..."
+      bash ./scripts/brew-ensure.sh
+      # Find the brew-installed Python for this project's version
+      BREW_PYTHON=""
+      if command -v brew >/dev/null 2>&1; then
+        BREW_PREFIX="$(brew --prefix "python@{{ cookiecutter._python_version }}" 2>/dev/null || true)"
+        if [ -n "$BREW_PREFIX" ] && [ -x "$BREW_PREFIX/bin/python3" ]; then
+          BREW_PYTHON="$BREW_PREFIX/bin/python3"
+        fi
+      fi
+      if [ -n "$BREW_PYTHON" ] && [ -x "$BREW_PYTHON" ]; then
+        PYTHON_PATH="$BREW_PYTHON"
+        echo "Using brew Python: $PYTHON_PATH"
+      fi
     # If USE_MAMBA is set and environment.yml exists, ensure mamba env and use its Python
-    if [ "$USE_MAMBA" = "true" ] && [ -f "environment.yml" ]; then
+    elif [ "$USE_MAMBA" = "true" ] && [ -f "environment.yml" ]; then
       echo "==> Setting up mamba environment..."
       bash ./scripts/mamba-ensure.sh
       if [ -f ".mamba-activate.sh" ]; then

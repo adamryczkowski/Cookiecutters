@@ -235,8 +235,8 @@ class VersionSelector:
         dependable or reproducible. System versions vary between machines and can
         change unexpectedly (e.g., OS updates, user modifications).
 
-        Package-manager versions (Spack, Mamba, vcpkg, mise, pyenv) are all equally
-        preferred because they provide reproducible, version-locked installations.
+        Package-manager versions (Spack, Mamba, vcpkg, mise, pyenv, brew) are all
+        equally preferred because they provide reproducible, version-locked installations.
 
         Algorithm:
         1. EXCLUDE system_path versions entirely (not reproducible)
@@ -289,13 +289,14 @@ class VersionSelector:
             return None
 
         # Categorize by installed vs remote
-        # All package managers are equally preferred: Spack, Mamba, vcpkg, mise, pyenv
+        # All package managers are equally preferred: Spack, Mamba, vcpkg, mise, pyenv, brew
         installed_sources = {
             VersionSource.SPACK_INSTALLED,
             VersionSource.MISE,
             VersionSource.MAMBA,
             VersionSource.PYENV,
             VersionSource.VCPKG,
+            VersionSource.BREW,
         }
         remote_sources = {
             VersionSource.SPACK_BUILDCACHE,
@@ -304,6 +305,7 @@ class VersionSelector:
             VersionSource.MAMBA_REMOTE,
             VersionSource.PYENV_REMOTE,
             VersionSource.VCPKG_REMOTE,
+            VersionSource.BREW_REMOTE,
         }
 
         installed_versions = [v for v in non_system_versions if v.source in installed_sources]

@@ -73,7 +73,7 @@ addopts = [
 ]
 
 [tool.ruff]
-target-version = "py{{ cookiecutter._python_version | replace('.', '') }}"
+target-version = "py{{ cookiecutter._python_version.split('.')[:2] | join('') }}"
 line-length = 100
 # Lint rules (using top-level format for taplo schema compatibility)
 select = [

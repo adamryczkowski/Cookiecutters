@@ -1,34 +1,101 @@
+{#- Determine which tools need Spack (source is empty/default or spack-related) -#}
+{%- set spack_sources = ['', 'spack_installed', 'spack-install', 'spack_repository'] -%}
+{%- set need_openjdk_spack = cookiecutter._openjdk_source in spack_sources -%}
+{%- set need_graphviz_spack = cookiecutter._graphviz_source in spack_sources -%}
+{%- set need_texlive_spack = cookiecutter._texlive_source in spack_sources -%}
+{%- set need_pdf2svg_spack = cookiecutter._pdf2svg_source in spack_sources -%}
+{%- set need_plantuml_spack = cookiecutter._plantuml_source in spack_sources -%}
+{#- Math build deps: each has its own source selection -#}
+{%- set need_bison_spack = cookiecutter._bison_source in spack_sources -%}
+{%- set need_flex_spack = cookiecutter._flex_source in spack_sources -%}
+{%- set need_libffi_spack = cookiecutter._libffi_source in spack_sources -%}
+{%- set need_libxml2_spack = cookiecutter._libxml2_source in spack_sources -%}
+{%- set need_gdk_pixbuf_spack = cookiecutter._gdk_pixbuf_source in spack_sources -%}
+{%- set need_cairo_spack = cookiecutter._cairo_source in spack_sources -%}
+{%- set need_pango_spack = cookiecutter._pango_source in spack_sources -%}
+{%- set need_cmake_spack = cookiecutter._cmake_source in spack_sources -%}
+{%- set need_fontconfig_spack = cookiecutter._fontconfig_source in spack_sources -%}
+{%- set need_libjpeg_turbo_spack = cookiecutter._libjpeg_turbo_source in spack_sources -%}
+{%- set need_any_math_spack = cookiecutter._enable_math == 'y' and (need_bison_spack or need_flex_spack or need_libffi_spack or need_libxml2_spack or need_gdk_pixbuf_spack or need_cairo_spack or need_pango_spack or need_cmake_spack or need_fontconfig_spack or need_libjpeg_turbo_spack) -%}
+{#- Check if ANY tool still needs Spack -#}
+{%- set need_any_spack = need_openjdk_spack or need_graphviz_spack or need_plantuml_spack or need_any_math_spack or (cookiecutter._enable_tikz == 'y' and (need_texlive_spack or need_pdf2svg_spack)) -%}
 ---
 # Spack environment for {{ cookiecutter.project_title }}
 # This file defines system-level dependencies managed by Spack.
 # See: https://spack.readthedocs.io/en/latest/environments.html
 spack:
   # Root specs for this project
-  # NOTE: Ruby is managed by mise (not Spack) because Spack's Ruby package
+  # NOTE: Ruby is managed by mise/brew (not Spack) because Spack's Ruby package
   # doesn't compile with OpenSSL support. See mise.toml for Ruby configuration.
   specs:
+{% if need_openjdk_spack %}
     # Java is needed by some asciidoctor-diagram processors (e.g., PlantUML, ditaa)
     - openjdk@={{ cookiecutter._openjdk_version }}
+{% endif %}
+{% if need_graphviz_spack %}
     # Graphviz provides the `dot` binary used by PlantUML and Graphviz diagrams
     - graphviz@={{ cookiecutter._graphviz_version }}
+{% endif %}
+{% if need_plantuml_spack %}
     # PlantUML CLI for UML diagrams (requires Java)
+{% if need_openjdk_spack %}
     # Explicitly use openjdk as the java provider (not Oracle jdk which has checksum issues)
     - plantuml@={{ cookiecutter._plantuml_version }} ^openjdk
-{% if cookiecutter.enable_math == 'y' %}
+{% else %}
+    # OpenJDK is provided externally; PlantUML will use it via external prefix
+    - plantuml@={{ cookiecutter._plantuml_version }}
+{% endif %}
+{% endif %}
+{% if cookiecutter._enable_math == 'y' and need_any_math_spack %}
     # Dependencies for asciidoctor-mathematical gem (STEM/math support)
-    # These are needed to build the Mathematical native extension
-    - bison
-    - flex
-    - libffi
-    - libxml2
-    - gdk-pixbuf
-    - cairo
-    - pango
-    - cmake
-    # Fontconfig for font discovery (needed by Mathematical for Computer Modern fonts)
-    - fontconfig
-    # libjpeg is required at runtime by the Mathematical gem's native extension
-    - libjpeg-turbo
+{% if need_bison_spack %}
+    - bison{%- if cookiecutter._bison_version %}@={{ cookiecutter._bison_version }}{% endif %}
+{% endif -%}
+{% if need_flex_spack %}
+    - flex{%- if cookiecutter._flex_version %}@={{ cookiecutter._flex_version }}{% endif %}
+{% endif -%}
+{% if need_libffi_spack %}
+    - libffi{%- if cookiecutter._libffi_version %}@={{ cookiecutter._libffi_version }}{% endif %}
+{% endif -%}
+{% if need_libxml2_spack %}
+    - libxml2{%- if cookiecutter._libxml2_version %}@={{ cookiecutter._libxml2_version }}{% endif %}
+{% endif -%}
+{% if need_gdk_pixbuf_spack %}
+    - gdk-pixbuf{%- if cookiecutter._gdk_pixbuf_version %}@={{ cookiecutter._gdk_pixbuf_version }}{% endif %}
+{% endif -%}
+{% if need_cairo_spack %}
+    - cairo{%- if cookiecutter._cairo_version %}@={{ cookiecutter._cairo_version }}{% endif %}
+{% endif -%}
+{% if need_pango_spack %}
+    - pango{%- if cookiecutter._pango_version %}@={{ cookiecutter._pango_version }}{% endif %}
+{% endif -%}
+{% if need_cmake_spack %}
+    - cmake{%- if cookiecutter._cmake_version %}@={{ cookiecutter._cmake_version }}{% endif %}
+{% endif -%}
+{% if need_fontconfig_spack %}
+    - fontconfig{%- if cookiecutter._fontconfig_version %}@={{ cookiecutter._fontconfig_version }}{% endif %}
+{% endif -%}
+{% if need_libjpeg_turbo_spack %}
+    - libjpeg-turbo{%- if cookiecutter._libjpeg_turbo_version %}@={{ cookiecutter._libjpeg_turbo_version }}{% endif %}
+{% endif -%}
+{% endif %}
+{% if cookiecutter._enable_tikz == 'y' %}
+{% if need_texlive_spack %}
+    # TeX Live provides pdflatex for TikZ diagram rendering via asciidoctor-diagram
+{% if cookiecutter._texlive_version %}
+    - texlive@={{ cookiecutter._texlive_version }}
+{% else %}
+    - texlive
+{% endif %}
+{% endif %}
+{% if need_pdf2svg_spack %}
+    # pdf2svg converts TikZ PDF output to SVG for embedding in HTML and PDF
+{% if cookiecutter._pdf2svg_version %}
+    - pdf2svg@={{ cookiecutter._pdf2svg_version }}
+{% else %}
+    - pdf2svg
+{% endif %}
+{% endif %}
 {% endif %}
 
   # Create a unified view with symlinks for easy PATH integration
@@ -53,6 +120,7 @@ spack:
     # Note: packages:all:compiler preference is deprecated in Spack v1.0+
     # Use per-package 'require' directives with %compiler syntax instead
 
+{% if need_cairo_spack and not cookiecutter._cairo_external_prefix %}
     # Cairo and ncurses have C23 compatibility issues with GCC 15+
     # GCC 15 defaults to C23, which breaks these packages due to:
     # - cairo: 'typedef int bool' conflicts with C23's bool keyword
@@ -67,6 +135,7 @@ spack:
       require:
         - '@=6.5'
         - '%gcc@:14'
+{% endif %}
 {% if cookiecutter._openssl_external_prefix %}
     # Use system OpenSSL to avoid building it (speeds up concretization significantly)
     # Ruby needs OpenSSL for SSL/TLS support (bundler, gem downloads, etc.)
@@ -76,7 +145,7 @@ spack:
         - spec: openssl@={{ cookiecutter._openssl_version }}
           prefix: {{ cookiecutter._openssl_external_prefix }}
 {% endif %}
-    # NOTE: Ruby is managed by mise (not Spack) - see mise.toml
+    # NOTE: Ruby is managed by mise/brew (not Spack) - see mise.toml
 {% if cookiecutter._openjdk_external_prefix %}
     # OpenJDK is provided externally (not built by Spack)
     openjdk:
@@ -103,4 +172,111 @@ spack:
         - spec: plantuml@={{ cookiecutter._plantuml_version }}
           # yamllint disable-line rule:line-length
           prefix: {{ cookiecutter._plantuml_external_prefix }}
+{% endif %}
+{% if cookiecutter._texlive_external_prefix %}
+    # TeX Live is provided externally (not built by Spack)
+    texlive:
+      buildable: false
+      externals:
+{% if cookiecutter._texlive_version %}
+        - spec: texlive@={{ cookiecutter._texlive_version }}
+{% else %}
+        - spec: texlive
+{% endif %}
+          # yamllint disable-line rule:line-length
+          prefix: {{ cookiecutter._texlive_external_prefix }}
+{% endif %}
+{% if cookiecutter._pdf2svg_external_prefix %}
+    # pdf2svg is provided externally (not built by Spack)
+    pdf2svg:
+      buildable: false
+      externals:
+{% if cookiecutter._pdf2svg_version %}
+        - spec: pdf2svg@={{ cookiecutter._pdf2svg_version }}
+{% else %}
+        - spec: pdf2svg
+{% endif %}
+          # yamllint disable-line rule:line-length
+          prefix: {{ cookiecutter._pdf2svg_external_prefix }}
+{% endif %}
+{#- Math build dep externals (only when dep has external prefix and is still in Spack specs) -#}
+{% if cookiecutter._bison_external_prefix %}
+    bison:
+      buildable: false
+      externals:
+        - spec: bison{%- if cookiecutter._bison_version %}@={{ cookiecutter._bison_version }}{%- endif %}
+
+          prefix: {{ cookiecutter._bison_external_prefix }}
+{% endif -%}
+{% if cookiecutter._flex_external_prefix %}
+    flex:
+      buildable: false
+      externals:
+        - spec: flex{%- if cookiecutter._flex_version %}@={{ cookiecutter._flex_version }}{%- endif %}
+
+          prefix: {{ cookiecutter._flex_external_prefix }}
+{% endif -%}
+{% if cookiecutter._libffi_external_prefix %}
+    libffi:
+      buildable: false
+      externals:
+        - spec: libffi{%- if cookiecutter._libffi_version %}@={{ cookiecutter._libffi_version }}{%- endif %}
+
+          prefix: {{ cookiecutter._libffi_external_prefix }}
+{% endif -%}
+{% if cookiecutter._libxml2_external_prefix %}
+    libxml2:
+      buildable: false
+      externals:
+        - spec: libxml2{%- if cookiecutter._libxml2_version %}@={{ cookiecutter._libxml2_version }}{%- endif %}
+
+          prefix: {{ cookiecutter._libxml2_external_prefix }}
+{% endif -%}
+{% if cookiecutter._gdk_pixbuf_external_prefix %}
+    gdk-pixbuf:
+      buildable: false
+      externals:
+        - spec: gdk-pixbuf{%- if cookiecutter._gdk_pixbuf_version %}@={{ cookiecutter._gdk_pixbuf_version }}{%- endif %}
+
+          prefix: {{ cookiecutter._gdk_pixbuf_external_prefix }}
+{% endif -%}
+{% if cookiecutter._cairo_external_prefix %}
+    cairo:
+      buildable: false
+      externals:
+        - spec: cairo{%- if cookiecutter._cairo_version %}@={{ cookiecutter._cairo_version }}{%- endif %}
+
+          prefix: {{ cookiecutter._cairo_external_prefix }}
+{% endif -%}
+{% if cookiecutter._pango_external_prefix %}
+    pango:
+      buildable: false
+      externals:
+        - spec: pango{%- if cookiecutter._pango_version %}@={{ cookiecutter._pango_version }}{%- endif %}
+
+          prefix: {{ cookiecutter._pango_external_prefix }}
+{% endif -%}
+{% if cookiecutter._cmake_external_prefix %}
+    cmake:
+      buildable: false
+      externals:
+        - spec: cmake{%- if cookiecutter._cmake_version %}@={{ cookiecutter._cmake_version }}{%- endif %}
+
+          prefix: {{ cookiecutter._cmake_external_prefix }}
+{% endif -%}
+{% if cookiecutter._fontconfig_external_prefix %}
+    fontconfig:
+      buildable: false
+      externals:
+        - spec: fontconfig{%- if cookiecutter._fontconfig_version %}@={{ cookiecutter._fontconfig_version }}{%- endif %}
+
+          prefix: {{ cookiecutter._fontconfig_external_prefix }}
+{% endif -%}
+{% if cookiecutter._libjpeg_turbo_external_prefix %}
+    libjpeg-turbo:
+      buildable: false
+      externals:
+        - spec: libjpeg-turbo{%- if cookiecutter._libjpeg_turbo_version %}@={{ cookiecutter._libjpeg_turbo_version }}{%- endif %}
+
+          prefix: {{ cookiecutter._libjpeg_turbo_external_prefix }}
 {% endif %}

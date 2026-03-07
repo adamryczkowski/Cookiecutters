@@ -64,6 +64,10 @@ MAJOR_VERSION_EXTRACTORS: dict[str, MajorVersionExtractor] = {
     # Protoc: X is major (protobuf uses major version for compatibility)
     "protoc": _major_only,
     "protobuf": _major_only,
+    # TeX Live: version IS the year (e.g., 2024), already a single number
+    "texlive": _major_only,
+    # pdf2svg: X.Y is major
+    "pdf2svg": _major_minor,
 }
 
 

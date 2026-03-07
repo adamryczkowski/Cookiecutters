@@ -323,6 +323,333 @@ version_constraint = ">=3.12,<3.14"
             # Note: Python versions are formatted as major.minor (e.g., 3.13.0 -> 3.13)
             assert "_python_version=3.13" in result.stdout
 
+    def test_template_versions_emits_use_brew_false(self, tmp_path: Path) -> None:
+        """Test that template-versions emits _use_brew=false when no brew sources used."""
+        cookiecutter_json = tmp_path / "cookiecutter.json"
+        cookiecutter_json.write_text('{"_python_version": "3.12"}')
+
+        with patch("spack_version_discovery.cli.VersionDiscoveryService") as mock_service:
+            mock_instance = mock_service.return_value
+
+            version = VersionInfo(
+                version="3.12.5",
+                source=VersionSource.SYSTEM_PATH,
+                is_installed=True,
+                priority=100,
+            )
+
+            mock_instance.discover_versions = Mock(return_value=([version], []))
+            mock_instance.selector.filter_by_constraint.return_value = [version]
+            mock_instance.selector.auto_select.return_value = version
+
+            result = runner.invoke(app, ["template-versions", str(tmp_path)])
+
+            assert result.exit_code == 0
+            assert "_use_brew=false" in result.stdout
+            assert "_use_spack=false" in result.stdout
+
+    def test_template_versions_emits_use_brew_true_from_source(self, tmp_path: Path) -> None:
+        """Test that template-versions emits _use_brew=true when tool source is brew."""
+        cookiecutter_json = tmp_path / "cookiecutter.json"
+        cookiecutter_json.write_text('{"_python_version": "3.12"}')
+
+        with patch("spack_version_discovery.cli.VersionDiscoveryService") as mock_service:
+            mock_instance = mock_service.return_value
+
+            version = VersionInfo(
+                version="3.12.7",
+                source=VersionSource.BREW,
+                is_installed=True,
+                priority=82,
+            )
+
+            mock_instance.discover_versions = Mock(return_value=([version], []))
+            mock_instance.selector.filter_by_constraint.return_value = [version]
+            mock_instance.selector.auto_select.return_value = version
+
+            result = runner.invoke(app, ["template-versions", str(tmp_path)])
+
+            assert result.exit_code == 0
+            assert "_use_brew=true" in result.stdout
+            assert "_python_source=brew" in result.stdout
+
+    def test_template_versions_emits_use_brew_false_from_meta_only(self, tmp_path: Path) -> None:
+        """Test _use_brew reflects actual sources, not just template-meta.toml declarations.
+
+        The _use_* flags reflect what was actually selected, not what the template
+        supports. Even if template-meta.toml lists brew in environment.tools,
+        _use_brew should be false if no tool was resolved from brew.
+        """
+        cookiecutter_json = tmp_path / "cookiecutter.json"
+        cookiecutter_json.write_text('{"_python_version": "3.12"}')
+
+        # Create template-meta.toml that declares brew as an environment tool
+        template_meta = tmp_path / "template-meta.toml"
+        template_meta.write_text("""
+[template]
+is_monorepo_template = false
+
+[environment]
+tools = ["spack", "brew"]
+""")
+
+        with patch("spack_version_discovery.cli.VersionDiscoveryService") as mock_service:
+            mock_instance = mock_service.return_value
+
+            # Source is spack, not brew -- so _use_brew should be false
+            version = VersionInfo(
+                version="3.12.5",
+                source=VersionSource.SPACK_INSTALLED,
+                is_installed=True,
+                priority=90,
+            )
+
+            mock_instance.discover_versions = Mock(return_value=([version], []))
+            mock_instance.selector.filter_by_constraint.return_value = [version]
+            mock_instance.selector.auto_select.return_value = version
+
+            result = runner.invoke(app, ["template-versions", str(tmp_path)])
+
+            assert result.exit_code == 0
+            # _use_brew should be false because no tool source is brew
+            assert "_use_brew=false" in result.stdout
+            # _use_spack should be true (source is spack_installed)
+            assert "_use_spack=true" in result.stdout
+
+    def test_template_versions_json_includes_use_brew(self, tmp_path: Path) -> None:
+        """Test that JSON output includes _use_brew field."""
+        import json
+
+        cookiecutter_json = tmp_path / "cookiecutter.json"
+        cookiecutter_json.write_text('{"_python_version": "3.12"}')
+
+        with patch("spack_version_discovery.cli.VersionDiscoveryService") as mock_service:
+            mock_instance = mock_service.return_value
+
+            version = VersionInfo(
+                version="3.12.7",
+                source=VersionSource.BREW,
+                is_installed=True,
+                priority=82,
+            )
+
+            mock_instance.discover_versions = Mock(return_value=([version], []))
+            mock_instance.selector.filter_by_constraint.return_value = [version]
+            mock_instance.selector.auto_select.return_value = version
+
+            result = runner.invoke(app, ["template-versions", str(tmp_path), "--format", "json"])
+
+            assert result.exit_code == 0
+            output = json.loads(result.stdout)
+            assert output["_use_brew"] is True
+
+    def test_template_versions_brew_external_prefix(self, tmp_path: Path) -> None:
+        """Test that brew sources get external prefix in shell output."""
+        cookiecutter_json = tmp_path / "cookiecutter.json"
+        cookiecutter_json.write_text('{"_python_version": "3.12"}')
+
+        with patch("spack_version_discovery.cli.VersionDiscoveryService") as mock_service:
+            mock_instance = mock_service.return_value
+
+            version = VersionInfo(
+                version="3.12.7",
+                source=VersionSource.BREW,
+                path=Path("/opt/homebrew/Cellar/python@3.12/3.12.7/bin/python3"),
+                is_installed=True,
+                priority=82,
+            )
+
+            mock_instance.discover_versions = Mock(return_value=([version], []))
+            mock_instance.selector.filter_by_constraint.return_value = [version]
+            mock_instance.selector.auto_select.return_value = version
+
+            result = runner.invoke(app, ["template-versions", str(tmp_path)])
+
+            assert result.exit_code == 0
+            # Brew sources should get external prefix (brew is in the external_sources set)
+            assert "_python_external_prefix=" in result.stdout
+
+    def test_template_versions_emits_use_mamba_true_from_source(self, tmp_path: Path) -> None:
+        """Test that template-versions emits _use_mamba=true when tool source is mamba."""
+        cookiecutter_json = tmp_path / "cookiecutter.json"
+        cookiecutter_json.write_text('{"_python_version": "3.12"}')
+
+        with patch("spack_version_discovery.cli.VersionDiscoveryService") as mock_service:
+            mock_instance = mock_service.return_value
+
+            version = VersionInfo(
+                version="3.12.5",
+                source=VersionSource.MAMBA,
+                is_installed=True,
+                priority=80,
+            )
+
+            mock_instance.discover_versions = Mock(return_value=([version], []))
+            mock_instance.selector.filter_by_constraint.return_value = [version]
+            mock_instance.selector.auto_select.return_value = version
+
+            result = runner.invoke(app, ["template-versions", str(tmp_path)])
+
+            assert result.exit_code == 0
+            assert "_use_mamba=true" in result.stdout
+            assert "_python_source=mamba" in result.stdout
+
+    def test_template_versions_emits_use_mamba_false_from_meta_only(self, tmp_path: Path) -> None:
+        """Test _use_mamba reflects actual sources, not just template-meta.toml declarations."""
+        cookiecutter_json = tmp_path / "cookiecutter.json"
+        cookiecutter_json.write_text('{"_python_version": "3.12"}')
+
+        template_meta = tmp_path / "template-meta.toml"
+        template_meta.write_text("""
+[template]
+is_monorepo_template = false
+
+[environment]
+tools = ["spack", "mamba"]
+""")
+
+        with patch("spack_version_discovery.cli.VersionDiscoveryService") as mock_service:
+            mock_instance = mock_service.return_value
+
+            version = VersionInfo(
+                version="3.12.5",
+                source=VersionSource.SPACK_INSTALLED,
+                is_installed=True,
+                priority=90,
+            )
+
+            mock_instance.discover_versions = Mock(return_value=([version], []))
+            mock_instance.selector.filter_by_constraint.return_value = [version]
+            mock_instance.selector.auto_select.return_value = version
+
+            result = runner.invoke(app, ["template-versions", str(tmp_path)])
+
+            assert result.exit_code == 0
+            # _use_mamba should be false because no tool source is mamba
+            assert "_use_mamba=false" in result.stdout
+            assert "_use_spack=true" in result.stdout
+
+    def test_template_versions_emits_use_mise_true_from_source(self, tmp_path: Path) -> None:
+        """Test that template-versions emits _use_mise=true when tool source is mise."""
+        cookiecutter_json = tmp_path / "cookiecutter.json"
+        cookiecutter_json.write_text('{"_node_version": "20.0"}')
+
+        with patch("spack_version_discovery.cli.VersionDiscoveryService") as mock_service:
+            mock_instance = mock_service.return_value
+
+            version = VersionInfo(
+                version="20.11.1",
+                source=VersionSource.MISE,
+                is_installed=True,
+                priority=85,
+            )
+
+            mock_instance.discover_versions = Mock(return_value=([version], []))
+            mock_instance.selector.filter_by_constraint.return_value = [version]
+            mock_instance.selector.auto_select.return_value = version
+
+            result = runner.invoke(app, ["template-versions", str(tmp_path)])
+
+            assert result.exit_code == 0
+            assert "_use_mise=true" in result.stdout
+            assert "_node_source=mise" in result.stdout
+
+    def test_template_versions_emits_use_mise_false_from_meta_only(self, tmp_path: Path) -> None:
+        """Test _use_mise reflects actual sources, not just template-meta.toml declarations."""
+        cookiecutter_json = tmp_path / "cookiecutter.json"
+        cookiecutter_json.write_text('{"_python_version": "3.12"}')
+
+        template_meta = tmp_path / "template-meta.toml"
+        template_meta.write_text("""
+[template]
+is_monorepo_template = false
+
+[environment]
+tools = ["mise"]
+""")
+
+        with patch("spack_version_discovery.cli.VersionDiscoveryService") as mock_service:
+            mock_instance = mock_service.return_value
+
+            version = VersionInfo(
+                version="3.12.5",
+                source=VersionSource.SYSTEM_PATH,
+                is_installed=True,
+                priority=100,
+            )
+
+            mock_instance.discover_versions = Mock(return_value=([version], []))
+            mock_instance.selector.filter_by_constraint.return_value = [version]
+            mock_instance.selector.auto_select.return_value = version
+
+            result = runner.invoke(app, ["template-versions", str(tmp_path)])
+
+            assert result.exit_code == 0
+            # _use_mise should be false because no tool source is mise
+            assert "_use_mise=false" in result.stdout
+
+    def test_template_versions_emits_use_vcpkg_true_from_source(self, tmp_path: Path) -> None:
+        """Test that template-versions emits _use_vcpkg=true when tool source is vcpkg."""
+        cookiecutter_json = tmp_path / "cookiecutter.json"
+        cookiecutter_json.write_text('{"_cmake_version": "3.28"}')
+
+        with patch("spack_version_discovery.cli.VersionDiscoveryService") as mock_service:
+            mock_instance = mock_service.return_value
+
+            version = VersionInfo(
+                version="3.28.1",
+                source=VersionSource.VCPKG,
+                is_installed=True,
+                priority=75,
+            )
+
+            mock_instance.discover_versions = Mock(return_value=([version], []))
+            mock_instance.selector.filter_by_constraint.return_value = [version]
+            mock_instance.selector.auto_select.return_value = version
+
+            result = runner.invoke(app, ["template-versions", str(tmp_path)])
+
+            assert result.exit_code == 0
+            assert "_use_vcpkg=true" in result.stdout
+            assert "_cmake_source=vcpkg" in result.stdout
+
+    def test_template_versions_json_includes_all_use_flags(self, tmp_path: Path) -> None:
+        """Test that JSON output includes all 5 _use_* fields."""
+        import json
+
+        cookiecutter_json = tmp_path / "cookiecutter.json"
+        cookiecutter_json.write_text('{"_python_version": "3.12"}')
+
+        with patch("spack_version_discovery.cli.VersionDiscoveryService") as mock_service:
+            mock_instance = mock_service.return_value
+
+            version = VersionInfo(
+                version="3.12.5",
+                source=VersionSource.SYSTEM_PATH,
+                is_installed=True,
+                priority=100,
+            )
+
+            mock_instance.discover_versions = Mock(return_value=([version], []))
+            mock_instance.selector.filter_by_constraint.return_value = [version]
+            mock_instance.selector.auto_select.return_value = version
+
+            result = runner.invoke(app, ["template-versions", str(tmp_path), "--format", "json"])
+
+            assert result.exit_code == 0
+            output = json.loads(result.stdout)
+            assert "_use_spack" in output
+            assert "_use_brew" in output
+            assert "_use_mamba" in output
+            assert "_use_mise" in output
+            assert "_use_vcpkg" in output
+            # All should be false since source is system_path
+            assert output["_use_spack"] is False
+            assert output["_use_brew"] is False
+            assert output["_use_mamba"] is False
+            assert output["_use_mise"] is False
+            assert output["_use_vcpkg"] is False
+
 
 class TestIsInteractive:
     """Tests for the is_interactive() function."""

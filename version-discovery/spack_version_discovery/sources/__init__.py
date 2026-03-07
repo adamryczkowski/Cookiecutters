@@ -1,6 +1,7 @@
 """Version sources for discovering tool versions."""
 
 from spack_version_discovery.sources.base import VersionSourceBase
+from spack_version_discovery.sources.brew import BrewRemoteSource, BrewSource
 from spack_version_discovery.sources.mamba import MambaRemoteSource, MambaSource
 from spack_version_discovery.sources.mise import MiseRemoteSource, MiseSource
 from spack_version_discovery.sources.pyenv import PyenvRemoteSource, PyenvSource
@@ -25,6 +26,9 @@ __all__ = [
     # Vcpkg sources
     "VcpkgSource",
     "VcpkgRemoteSource",
+    # Brew sources
+    "BrewSource",
+    "BrewRemoteSource",
     # Spack sources
     "SpackInstalledSource",
     "SpackBuildcacheSource",

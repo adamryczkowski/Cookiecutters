@@ -25,12 +25,12 @@ help:
 # ---------------------------------------
 
 # Setup dev environment:
-# - Bootstrap Spack and install Ruby, Java, Graphviz, PlantUML
+# - Install tool dependencies (Ruby, Java, Graphviz, PlantUML, etc.)
 # - Configure Bundler to use vendor/bundle and install gems
 # - Optionally install prek hooks (if config present and repo is a git repo)
 # - Setup math fonts if math support is enabled
 {% endraw %}
-{% if cookiecutter.enable_python_plots == 'y' %}
+{% if cookiecutter._enable_python_plots == 'y' %}
 # - Setup Pixi environment for Python plots
 setup: install-deps bundle-install install-hooks setup-math-fonts setup-plots
 {% else %}
@@ -38,20 +38,26 @@ setup: install-deps bundle-install install-hooks setup-math-fonts
 {% endif %}
 {% raw %}
 
-# Install dependencies (mise for Ruby, Spack for Java/Graphviz/PlantUML)
+# Install dependencies
 install-deps:
     #!/usr/bin/env bash
     set -euo pipefail
 
     # Load machine-specific configuration if present (external tool paths)
+    RUBY_EXTERNAL_PREFIX=""
     OPENJDK_EXTERNAL_PREFIX=""
     GRAPHVIZ_EXTERNAL_PREFIX=""
     PLANTUML_EXTERNAL_PREFIX=""
+    TEXLIVE_EXTERNAL_PREFIX=""
+    PDF2SVG_EXTERNAL_PREFIX=""
     if [ -f ".project-config" ]; then
       source ./.project-config
     fi
 
-    # Install Ruby via mise (mise has proper OpenSSL support, unlike Spack Ruby)
+{% endraw %}
+{% if cookiecutter._ruby_source in ['', 'mise', 'mise_remote'] %}
+{% raw %}
+    # Install Ruby via mise
     # mise.toml specifies the Ruby version
     if [ -f "mise.toml" ]; then
       if command -v mise >/dev/null 2>&1; then
@@ -66,44 +72,123 @@ install-deps:
         exit 1
       fi
     fi
+{% endraw %}
+{% elif cookiecutter._ruby_source in ['brew', 'brew-install'] %}
+{% raw %}
+    # Ruby installed via Brew — ensure it's available
+    if command -v brew >/dev/null 2>&1; then
+      echo "Ensuring Ruby via Homebrew..."
+      brew install ruby || true
+      # Add Homebrew Ruby to PATH (Homebrew Ruby is keg-only)
+      BREW_RUBY_PREFIX="$(brew --prefix ruby 2>/dev/null || true)"
+      if [ -n "$BREW_RUBY_PREFIX" ] && [ -d "$BREW_RUBY_PREFIX/bin" ]; then
+        export PATH="$BREW_RUBY_PREFIX/bin:$PATH"
+      fi
+    else
+      echo "WARNING: Homebrew not found. Ruby may not be available." >&2
+    fi
+{% endraw %}
+{% else %}
+    # Ruby already available — no additional installation needed
+    echo "Using Ruby from {{ cookiecutter._ruby_source }}"
+{% endif %}
+{% set brew_sources = ['brew', 'brew-install', 'brew_remote'] %}
+{% set math_brew_deps = [] %}
+{% if cookiecutter._enable_math == 'y' %}
+{% if cookiecutter._bison_source in brew_sources %}{% set _ = math_brew_deps.append('bison') %}{% endif %}
+{% if cookiecutter._flex_source in brew_sources %}{% set _ = math_brew_deps.append('flex') %}{% endif %}
+{% if cookiecutter._libffi_source in brew_sources %}{% set _ = math_brew_deps.append('libffi') %}{% endif %}
+{% if cookiecutter._libxml2_source in brew_sources %}{% set _ = math_brew_deps.append('libxml2') %}{% endif %}
+{% if cookiecutter._gdk_pixbuf_source in brew_sources %}{% set _ = math_brew_deps.append('gdk-pixbuf') %}{% endif %}
+{% if cookiecutter._cairo_source in brew_sources %}{% set _ = math_brew_deps.append('cairo') %}{% endif %}
+{% if cookiecutter._pango_source in brew_sources %}{% set _ = math_brew_deps.append('pango') %}{% endif %}
+{% if cookiecutter._cmake_source in brew_sources %}{% set _ = math_brew_deps.append('cmake') %}{% endif %}
+{% if cookiecutter._fontconfig_source in brew_sources %}{% set _ = math_brew_deps.append('fontconfig') %}{% endif %}
+{% if cookiecutter._libjpeg_turbo_source in brew_sources %}{% set _ = math_brew_deps.append('jpeg-turbo') %}{% endif %}
+{% endif %}
+{% set any_brew_tool = cookiecutter._openjdk_source in brew_sources or cookiecutter._graphviz_source in brew_sources or cookiecutter._plantuml_source in brew_sources or cookiecutter._texlive_source in brew_sources or cookiecutter._pdf2svg_source in brew_sources or math_brew_deps|length > 0 %}
+{% if any_brew_tool %}
+{% raw %}
+    # Ensure Homebrew is on PATH (may not be in non-interactive shells)
+    if ! command -v brew >/dev/null 2>&1; then
+      for _brew_prefix in /home/linuxbrew/.linuxbrew /opt/homebrew /usr/local; do
+        if [ -x "$_brew_prefix/bin/brew" ]; then
+          eval "$("$_brew_prefix/bin/brew" shellenv)"
+          break
+        fi
+      done
+    fi
 
+    # Install Brew-managed tools
+    if command -v brew >/dev/null 2>&1; then
+{% endraw %}
+{% if cookiecutter._openjdk_source in brew_sources %}
+      echo "Installing OpenJDK via Homebrew..."
+      brew install openjdk || true
+{% endif %}
+{% if cookiecutter._graphviz_source in brew_sources %}
+      echo "Installing Graphviz via Homebrew..."
+      brew install graphviz || true
+{% endif %}
+{% if cookiecutter._plantuml_source in brew_sources %}
+      echo "Installing PlantUML via Homebrew..."
+      brew install plantuml || true
+{% endif %}
+{% if cookiecutter._texlive_source in brew_sources %}
+      echo "Installing TeX Live via Homebrew (this may take a while)..."
+      brew install texlive || true
+{% endif %}
+{% if cookiecutter._pdf2svg_source in brew_sources %}
+      echo "Installing pdf2svg via Homebrew..."
+      brew install pdf2svg || true
+{% endif %}
+{% if math_brew_deps|length > 0 %}
+      echo "Installing math build dependencies via Homebrew..."
+      brew install {{ math_brew_deps|join(' ') }} || true
+{% endif %}
+{% raw %}
+    else
+      echo "WARNING: Homebrew not found. Some tools may not be available." >&2
+    fi
+{% endraw %}
+{% endif %}
+{% raw %}
+
+    # __SPACK_START__
     # Bootstrap Spack and install tools if spack.yaml exists
-    # Spack is used for Java, Graphviz, PlantUML (NOT Ruby - that's via mise)
     if [ -f "spack.yaml" ]; then
       bash ./scripts/spack-ensure.sh
       if [ -f ".spack-activate.sh" ]; then
         source ./.spack-activate.sh
       fi
     fi
+    # __SPACK_END__
 
-    # Build PATH from external prefixes and Spack view
+    # Build PATH from external prefixes
     EXTRA_PATH=""
-    # Add external tool paths to PATH (external packages are not symlinked into Spack view)
-    if [ -n "$OPENJDK_EXTERNAL_PREFIX" ] && [ -d "$OPENJDK_EXTERNAL_PREFIX/bin" ]; then
-      EXTRA_PATH="$OPENJDK_EXTERNAL_PREFIX/bin:$EXTRA_PATH"
-    fi
-    if [ -n "$GRAPHVIZ_EXTERNAL_PREFIX" ] && [ -d "$GRAPHVIZ_EXTERNAL_PREFIX/bin" ]; then
-      EXTRA_PATH="$GRAPHVIZ_EXTERNAL_PREFIX/bin:$EXTRA_PATH"
-    fi
-    if [ -n "$PLANTUML_EXTERNAL_PREFIX" ] && [ -d "$PLANTUML_EXTERNAL_PREFIX/bin" ]; then
-      EXTRA_PATH="$PLANTUML_EXTERNAL_PREFIX/bin:$EXTRA_PATH"
-    fi
+    for _pfx in "$RUBY_EXTERNAL_PREFIX" "$OPENJDK_EXTERNAL_PREFIX" "$GRAPHVIZ_EXTERNAL_PREFIX" \
+                "$PLANTUML_EXTERNAL_PREFIX" "$TEXLIVE_EXTERNAL_PREFIX" "$PDF2SVG_EXTERNAL_PREFIX"; do
+      if [ -n "$_pfx" ] && [ -d "$_pfx/bin" ]; then
+        EXTRA_PATH="$_pfx/bin:$EXTRA_PATH"
+      fi
+    done
+    # __SPACK_START__
     # Add Spack view to PATH (for non-external packages)
     if [ -d ".spack-env/view/bin" ]; then
       EXTRA_PATH="$(pwd)/.spack-env/view/bin:$EXTRA_PATH"
     fi
+    # __SPACK_END__
     if [ -n "$EXTRA_PATH" ]; then
       export PATH="$EXTRA_PATH$PATH"
     fi
 
     # Determine which Ruby to use
-    # Priority: mise Ruby > system Ruby (Spack Ruby removed due to OpenSSL issues)
     RUBY_BIN=""
     if command -v ruby >/dev/null 2>&1; then
       RUBY_BIN="$(command -v ruby)"
     else
-      echo "Ruby is not available. mise environment not set up correctly." >&2
-      echo "Please ensure mise is installed and run 'just setup'." >&2
+      echo "Ruby is not available." >&2
+      echo "Please run 'just setup' to install dependencies." >&2
       exit 1
     fi
 
@@ -130,17 +215,30 @@ install-deps:
       echo "Warning: PlantUML not found. PlantUML diagrams may not work." >&2
     fi
 
+    # Verify pdflatex is available (needed for TikZ diagrams)
+    if command -v pdflatex >/dev/null 2>&1; then
+      echo "Using pdflatex: $(pdflatex --version 2>&1 | head -1)"
+    fi
+
+    # Verify pdf2svg is available (needed for TikZ SVG conversion)
+    if command -v pdf2svg >/dev/null 2>&1; then
+      echo "pdf2svg available"
+    fi
+
 # Install Ruby gems via Bundler
 [private]
 bundle-install:
     #!/usr/bin/env bash
     set -euo pipefail
 
+    # __MISE_START__
     # Activate mise environment for Ruby
     if [ -f "mise.toml" ] && command -v mise >/dev/null 2>&1; then
       eval "$(mise activate bash)"
     fi
+    # __MISE_END__
 
+    # __SPACK_START__
     # Activate Spack environment if available (for native extension dependencies)
     if [ -f ".spack-activate.sh" ]; then
       source ./.spack-activate.sh
@@ -170,6 +268,40 @@ bundle-install:
     if [ -d ".spack-env/view/include" ]; then
       export CPATH="$(pwd)/.spack-env/view/include${CPATH:+:$CPATH}"
     fi
+    # __SPACK_END__
+
+    # Load external tool paths from .project-config (for brew/system prefixes)
+    RUBY_EXTERNAL_PREFIX=""
+    OPENJDK_EXTERNAL_PREFIX=""
+    GRAPHVIZ_EXTERNAL_PREFIX=""
+    PLANTUML_EXTERNAL_PREFIX=""
+    TEXLIVE_EXTERNAL_PREFIX=""
+    PDF2SVG_EXTERNAL_PREFIX=""
+    if [ -f ".project-config" ]; then
+      source ./.project-config
+    fi
+
+    # Add Brew prefix to compiler/linker env for native extension builds
+    # (mathematical gem needs pango, cairo, libxml2 via pkg-config)
+    _brew_prefix=""
+    for _pfx in "$RUBY_EXTERNAL_PREFIX" "$OPENJDK_EXTERNAL_PREFIX" "$GRAPHVIZ_EXTERNAL_PREFIX" \
+                "$PLANTUML_EXTERNAL_PREFIX" "$TEXLIVE_EXTERNAL_PREFIX" "$PDF2SVG_EXTERNAL_PREFIX"; do
+      if [[ "$_pfx" == */Cellar/* ]]; then
+        _brew_prefix="${_pfx%%/Cellar/*}"
+        break
+      fi
+    done
+    if [ -n "$_brew_prefix" ]; then
+      [ -d "$_brew_prefix/lib/pkgconfig" ] && export PKG_CONFIG_PATH="$_brew_prefix/lib/pkgconfig${PKG_CONFIG_PATH:+:$PKG_CONFIG_PATH}"
+      [ -d "$_brew_prefix/lib" ] && export LIBRARY_PATH="$_brew_prefix/lib${LIBRARY_PATH:+:$LIBRARY_PATH}"
+      [ -d "$_brew_prefix/lib" ] && export LD_LIBRARY_PATH="$_brew_prefix/lib${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
+      [ -d "$_brew_prefix/include" ] && export CPATH="$_brew_prefix/include${CPATH:+:$CPATH}"
+    fi
+
+    # Add Ruby external prefix to PATH (needed for brew Ruby, etc.)
+    if [ -n "$RUBY_EXTERNAL_PREFIX" ] && [ -d "$RUBY_EXTERNAL_PREFIX/bin" ]; then
+      export PATH="$RUBY_EXTERNAL_PREFIX/bin:$PATH"
+    fi
 
     # Install bundler if missing
     if ! command -v bundle >/dev/null 2>&1; then
@@ -186,7 +318,7 @@ bundle-install:
         fi
       fi
       if ! gem install --user-install bundler; then
-        # Fallback (Spack ruby typically writes under user dir already)
+        # Fallback
         gem install bundler
       fi
     fi
@@ -200,7 +332,7 @@ bundle-install:
     # See: https://stackoverflow.com/questions/79534856/
     export CMAKE_POLICY_VERSION_MINIMUM=3.5
 {% endraw %}
-{% if cookiecutter.enable_math == 'y' %}
+{% if cookiecutter._enable_math == 'y' %}
 {% raw %}
     # Check for Ruby development headers when using system Ruby with math support
     # The mathematical gem requires native extension compilation which needs ruby.h
@@ -247,8 +379,8 @@ bundle-install:
           echo "     sudo apt install ruby-dev" >&2
           echo "     (or ruby${RUBY_VERSION%.*}-dev for version-specific package)" >&2
           echo "" >&2
-          echo "  2. Or re-run the template and select a Spack-installed Ruby" >&2
-          echo "     instead of system Ruby (Spack Ruby includes headers)" >&2
+          echo "  2. Or re-run the template and select a non-system Ruby" >&2
+          echo "     (e.g., via brew or a version manager — these include headers)" >&2
           echo "" >&2
           exit 1
         fi
@@ -286,14 +418,46 @@ format: install-deps
     #!/usr/bin/env bash
     set -euo pipefail
 
+    # __MISE_START__
     # Activate mise environment for Ruby
     if [ -f "mise.toml" ] && command -v mise >/dev/null 2>&1; then
       eval "$(mise activate bash)"
     fi
+    # __MISE_END__
 
+    # __SPACK_START__
     # Activate Spack environment if available (for Java, Graphviz, PlantUML)
     if [ -f ".spack-activate.sh" ]; then
       source ./.spack-activate.sh
+    fi
+    # __SPACK_END__
+
+    # Load external tool paths from .project-config (for brew/system prefixes)
+    RUBY_EXTERNAL_PREFIX=""
+    OPENJDK_EXTERNAL_PREFIX=""
+    GRAPHVIZ_EXTERNAL_PREFIX=""
+    PLANTUML_EXTERNAL_PREFIX=""
+    TEXLIVE_EXTERNAL_PREFIX=""
+    PDF2SVG_EXTERNAL_PREFIX=""
+    if [ -f ".project-config" ]; then
+      source ./.project-config
+    fi
+
+    # Build PATH from external prefixes
+    EXTRA_PATH=""
+    for _pfx in "$RUBY_EXTERNAL_PREFIX" "$OPENJDK_EXTERNAL_PREFIX" "$GRAPHVIZ_EXTERNAL_PREFIX" \
+                "$PLANTUML_EXTERNAL_PREFIX" "$TEXLIVE_EXTERNAL_PREFIX" "$PDF2SVG_EXTERNAL_PREFIX"; do
+      if [ -n "$_pfx" ] && [ -d "$_pfx/bin" ]; then
+        EXTRA_PATH="$_pfx/bin:$EXTRA_PATH"
+      fi
+    done
+    # __SPACK_START__
+    if [ -d ".spack-env/view/bin" ]; then
+      EXTRA_PATH="$(pwd)/.spack-env/view/bin:$EXTRA_PATH"
+    fi
+    # __SPACK_END__
+    if [ -n "$EXTRA_PATH" ]; then
+      export PATH="$EXTRA_PATH$PATH"
     fi
 
     # Helper function to run a formatter with clean output
@@ -336,14 +500,46 @@ validate: format
     #!/usr/bin/env bash
     set -euo pipefail
 
+    # __MISE_START__
     # Activate mise environment for Ruby
     if [ -f "mise.toml" ] && command -v mise >/dev/null 2>&1; then
       eval "$(mise activate bash)"
     fi
+    # __MISE_END__
 
+    # __SPACK_START__
     # Activate Spack environment if available (for Java, Graphviz, PlantUML)
     if [ -f ".spack-activate.sh" ]; then
       source ./.spack-activate.sh
+    fi
+    # __SPACK_END__
+
+    # Load external tool paths from .project-config (for brew/system prefixes)
+    RUBY_EXTERNAL_PREFIX=""
+    OPENJDK_EXTERNAL_PREFIX=""
+    GRAPHVIZ_EXTERNAL_PREFIX=""
+    PLANTUML_EXTERNAL_PREFIX=""
+    TEXLIVE_EXTERNAL_PREFIX=""
+    PDF2SVG_EXTERNAL_PREFIX=""
+    if [ -f ".project-config" ]; then
+      source ./.project-config
+    fi
+
+    # Build PATH from external prefixes
+    EXTRA_PATH=""
+    for _pfx in "$RUBY_EXTERNAL_PREFIX" "$OPENJDK_EXTERNAL_PREFIX" "$GRAPHVIZ_EXTERNAL_PREFIX" \
+                "$PLANTUML_EXTERNAL_PREFIX" "$TEXLIVE_EXTERNAL_PREFIX" "$PDF2SVG_EXTERNAL_PREFIX"; do
+      if [ -n "$_pfx" ] && [ -d "$_pfx/bin" ]; then
+        EXTRA_PATH="$_pfx/bin:$EXTRA_PATH"
+      fi
+    done
+    # __SPACK_START__
+    if [ -d ".spack-env/view/bin" ]; then
+      EXTRA_PATH="$(pwd)/.spack-env/view/bin:$EXTRA_PATH"
+    fi
+    # __SPACK_END__
+    if [ -n "$EXTRA_PATH" ]; then
+      export PATH="$EXTRA_PATH$PATH"
     fi
 
     if command -v prek >/dev/null 2>&1 && [ -f ".pre-commit-config.yaml" ]; then
@@ -370,6 +566,7 @@ upgrade-prek-dependencies:
 # Alias for upgrade-prek-dependencies (legacy name)
 alias update-prek := upgrade-prek-dependencies
 
+# __SPACK_START__
 # Upgrade Spack environment dependencies
 # Re-concretizes and reinstalls the Spack environment to pick up updates within version constraints
 # Note: This does not change pinned versions in spack.yaml; edit that file to upgrade major versions
@@ -398,11 +595,12 @@ upgrade-spack-dependencies:
     spack -e . install
 
     echo "==> Spack dependencies upgraded successfully"
+# __SPACK_END__
 
 # Upgrade all project dependencies
 # Runs all upgrade-*-dependencies recipes to update all dependency categories
 {% endraw %}
-{% if cookiecutter.enable_python_plots == 'y' %}
+{% if cookiecutter._enable_python_plots == 'y' %}
 upgrade-dependencies: upgrade-spack-dependencies upgrade-prek-dependencies upgrade-pixi-dependencies
 {% else %}
 upgrade-dependencies: upgrade-spack-dependencies upgrade-prek-dependencies
@@ -430,7 +628,7 @@ build-pdf:
 
 # Build both HTML and PDF for all .adoc files
 {% endraw %}
-{% if cookiecutter.enable_python_plots == 'y' %}
+{% if cookiecutter._enable_python_plots == 'y' %}
 # Generates plots first, then builds HTML and PDF
 build: plots build-pdf build-html
 {% else %}
@@ -487,14 +685,16 @@ setup-math-fonts:
       bash ./scripts/setup-math-fonts.sh
     fi
 
-# Deep clean (also removes Bundler install dir and Spack env)
-# Note: mise-installed Ruby is managed globally by mise, not cleaned here
+# Deep clean (also removes Bundler install dir)
 clean-deep: clean
     #!/usr/bin/env bash
     set -euo pipefail
-    rm -rf vendor/bundle .spack-env spack.lock .spack-activate.sh 2>/dev/null || true
+    rm -rf vendor/bundle 2>/dev/null || true
+    # __SPACK_START__
+    rm -rf .spack-env spack.lock .spack-activate.sh 2>/dev/null || true
+    # __SPACK_END__
 {% endraw %}
-{% if cookiecutter.enable_python_plots == 'y' %}
+{% if cookiecutter._enable_python_plots == 'y' %}
 {% raw %}
 # =============================================================================
 # Python Plots (Pixi + doit)

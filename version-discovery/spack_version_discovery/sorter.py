@@ -28,6 +28,7 @@ _DOWNLOAD_SOURCES = frozenset(
         VersionSource.PYENV_REMOTE,
         VersionSource.MAMBA_REMOTE,
         VersionSource.VCPKG_REMOTE,
+        VersionSource.BREW_REMOTE,
         VersionSource.SPACK_BUILDCACHE,
     }
 )
@@ -46,6 +47,8 @@ _SOURCE_FAMILIES: dict[VersionSource, str] = {
     VersionSource.PYENV_REMOTE: "pyenv",
     VersionSource.VCPKG: "vcpkg",
     VersionSource.VCPKG_REMOTE: "vcpkg",
+    VersionSource.BREW: "brew",
+    VersionSource.BREW_REMOTE: "brew",
 }
 
 

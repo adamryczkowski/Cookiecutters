@@ -133,6 +133,19 @@ ensure-tools: ensure-spack
     else
       echo "✗ vcpkg: not found"
     fi
+    # brew (Homebrew)
+    if command -v brew >/dev/null 2>&1; then
+      brew_version=$(brew --version 2>/dev/null | head -1 | sed 's/Homebrew //' || echo "unknown")
+      echo "✓ brew: $brew_version"
+    elif [ -x "/opt/homebrew/bin/brew" ]; then
+      brew_version=$(/opt/homebrew/bin/brew --version 2>/dev/null | head -1 | sed 's/Homebrew //' || echo "unknown")
+      echo "✓ brew: $brew_version (at /opt/homebrew)"
+    elif [ -x "/home/linuxbrew/.linuxbrew/bin/brew" ]; then
+      brew_version=$(/home/linuxbrew/.linuxbrew/bin/brew --version 2>/dev/null | head -1 | sed 's/Homebrew //' || echo "unknown")
+      echo "✓ brew: $brew_version (at /home/linuxbrew/.linuxbrew)"
+    else
+      echo "✗ brew: not found"
+    fi
     echo ""
 
     # Ensure shellcheck is available for pre-commit hooks
@@ -780,7 +793,7 @@ apply-the-template template_name project_path:
       python_source="${rest%%:*}"
       python_version="${rest##*:}"
 
-      # Determine use_spack based on source
+      # Determine package manager based on source
       if [[ "$python_source" == "spack_installed" ]] || [[ "$python_source" == "spack-install" ]]; then
         use_spack="true"
         if [[ "$python_source" == "spack-install" ]]; then
@@ -797,11 +810,20 @@ apply-the-template template_name project_path:
           echo "The project will use this Spack Python for the virtualenv."
           echo ""
         fi
+      elif [[ "$python_source" == "brew-install" ]]; then
+        echo ""
+        echo "You selected to install Python $python_version via Homebrew. The generated project will"
+        echo "automatically install Python via brew when you run 'just setup'."
+        echo ""
+        # For brew-install, python_path will be set by brew-ensure.sh later
+        python_path=""
       else
         use_spack="false"
         echo ""
         echo "Selected Python: $python_version (${python_source})"
-        echo "Path: $python_path"
+        if [ -n "$python_path" ]; then
+          echo "Path: $python_path"
+        fi
         echo "The project will use this Python for the virtualenv."
         echo ""
       fi
@@ -834,7 +856,7 @@ apply-the-template template_name project_path:
       python_source="${rest%%:*}"
       python_version="${rest##*:}"
 
-      # Determine use_spack based on source
+      # Determine package manager based on source
       if [[ "$python_source" == "spack_installed" ]] || [[ "$python_source" == "spack-install" ]]; then
         use_spack="true"
         if [[ "$python_source" == "spack-install" ]]; then
@@ -851,11 +873,20 @@ apply-the-template template_name project_path:
           echo "The project will use this Spack Python for the virtualenv."
           echo ""
         fi
+      elif [[ "$python_source" == "brew-install" ]]; then
+        echo ""
+        echo "You selected to install Python $python_version via Homebrew. The generated project will"
+        echo "automatically install Python via brew when you run 'just setup'."
+        echo ""
+        # For brew-install, python_path will be set by brew-ensure.sh later
+        python_path=""
       else
         use_spack="false"
         echo ""
         echo "Selected Python: $python_version (${python_source})"
-        echo "Path: $python_path"
+        if [ -n "$python_path" ]; then
+          echo "Path: $python_path"
+        fi
         echo "The project will use this Python for the virtualenv."
         echo ""
       fi
@@ -1100,13 +1131,61 @@ apply-the-template template_name project_path:
       echo "  - Node.js $node_version (source: $node_source)"
       echo ""
     elif [[ "$tmpl" == *"asciidoc-framework"* ]]; then
+      # ================================================================
+      # Phase 1: Ask feature questions BEFORE version discovery
+      # ================================================================
+      echo ""
+      echo "=== AsciiDoc Feature Configuration ==="
+      # Read defaults from cookiecutter.json
+      _cc_defaults="$tmpl/cookiecutter.json"
+      _enable_diagrams="y"
+      _enable_math="y"
+      _enable_tikz="y"
+      _enable_python_plots="n"
+      if [ -f "$_cc_defaults" ]; then
+        _enable_diagrams=$(python3 -c "import json; print(json.load(open('$_cc_defaults')).get('_enable_diagrams','y'))" 2>/dev/null || echo "y")
+        _enable_math=$(python3 -c "import json; print(json.load(open('$_cc_defaults')).get('_enable_math','y'))" 2>/dev/null || echo "y")
+        _enable_tikz=$(python3 -c "import json; print(json.load(open('$_cc_defaults')).get('_enable_tikz','y'))" 2>/dev/null || echo "y")
+        _enable_python_plots=$(python3 -c "import json; print(json.load(open('$_cc_defaults')).get('_enable_python_plots','n'))" 2>/dev/null || echo "n")
+      fi
+
+      _show_feature_menu() {
+        echo "Current settings (change or press Enter to accept):"
+        echo "  [1] Diagrams (PlantUML, Graphviz) .... [$(echo "$_enable_diagrams" | tr '[:lower:]' '[:upper:]')]"
+        echo "  [2] Math (LaTeX/AsciiMath) ........... [$(echo "$_enable_math" | tr '[:lower:]' '[:upper:]')]"
+        echo "  [3] TikZ diagrams (requires TeX Live)  [$(echo "$_enable_tikz" | tr '[:lower:]' '[:upper:]')]"
+        echo "  [4] Python plots (matplotlib/Pixi) ... [$(echo "$_enable_python_plots" | tr '[:lower:]' '[:upper:]')]"
+        echo ""
+      }
+
+      _toggle() {
+        if [[ "$1" == "y" ]]; then echo "n"; else echo "y"; fi
+      }
+
+      while true; do
+        _show_feature_menu
+        read -r -p "Toggle [1-4], or Enter to accept: " _choice || _choice=""
+        case "$_choice" in
+          1) _enable_diagrams=$(_toggle "$_enable_diagrams") ;;
+          2) _enable_math=$(_toggle "$_enable_math") ;;
+          3) _enable_tikz=$(_toggle "$_enable_tikz") ;;
+          4) _enable_python_plots=$(_toggle "$_enable_python_plots") ;;
+          "") break ;;
+          *) echo "Invalid choice: $_choice" ;;
+        esac
+      done
+
+      echo ""
+      echo "Features: diagrams=$_enable_diagrams math=$_enable_math tikz=$_enable_tikz python_plots=$_enable_python_plots"
+
+      # ================================================================
+      # Phase 2: Conditional version discovery based on enabled features
+      # ================================================================
       echo ""
       echo "=== AsciiDoc Tool Version Selection ==="
-      echo "The asciidoc-framework template requires Ruby, OpenJDK, Graphviz, and PlantUML."
-      echo "These will be managed via Spack."
-      echo ""
 
-      # Ruby version selection
+      # --- Ruby (always needed for Asciidoctor core) ---
+      echo ""
       echo "--- Ruby Version ---"
       ruby_result_file=$(mktemp)
       trap "rm -f '$ruby_result_file'" EXIT
@@ -1126,126 +1205,341 @@ apply-the-template template_name project_path:
       ruby_full_version="$ruby_version"
       ruby_external_prefix=""
 
-      # If user selected a system Ruby, register it as an external package in Spack
+      # Phase 3: Handle all source types for external prefix (including brew)
       if [[ "$ruby_source" == "system_path" ]] || [[ "$ruby_source" == "mise" ]]; then
-        # Extract prefix from path (e.g., /path/to/ruby/bin/ruby -> /path/to/ruby)
         if [[ -n "$ruby_path" ]]; then
           ruby_external_prefix=$(dirname "$(dirname "$ruby_path")")
           echo "Using system Ruby $ruby_version from $ruby_external_prefix"
         fi
+      elif [[ "$ruby_source" == "brew" ]] || [[ "$ruby_source" == "brew-install" ]]; then
+        if [[ -n "$ruby_path" ]]; then
+          ruby_external_prefix=$(dirname "$(dirname "$ruby_path")")
+          echo "Using Brew Ruby $ruby_version from $ruby_external_prefix"
+        fi
+      elif [[ "$ruby_source" == "spack_installed" ]]; then
+        ruby_external_prefix=$(dirname "$(dirname "$ruby_path")")
+        echo "Using Spack-installed Ruby $ruby_version from $ruby_external_prefix"
       fi
 
-      echo ""
-      echo "--- OpenJDK Version ---"
-      openjdk_result_file=$(mktemp)
-      trap "rm -f '$openjdk_result_file'" EXIT
-      (cd version-discovery && poetry run spack-version-discovery select openjdk -c ">=11") | tail -1 > "$openjdk_result_file"
-      openjdk_result=$(cat "$openjdk_result_file")
-      rm -f "$openjdk_result_file"
+      # --- Diagram tools: OpenJDK, Graphviz, PlantUML (only if enable_diagrams=y) ---
+      openjdk_path="" openjdk_source="" openjdk_version="" openjdk_full_version="" openjdk_external_prefix=""
+      graphviz_path="" graphviz_source="" graphviz_version="" graphviz_full_version="" graphviz_external_prefix=""
+      plantuml_path="" plantuml_source="" plantuml_version="" plantuml_full_version="" plantuml_external_prefix=""
 
-      if [[ -z "$openjdk_result" ]] || [[ "$openjdk_result" == *"Cancelled"* ]]; then
-        echo "OpenJDK selection cancelled." >&2
-        exit 6
-      fi
+      if [[ "$_enable_diagrams" == "y" ]]; then
+        echo ""
+        echo "--- OpenJDK Version ---"
+        openjdk_result_file=$(mktemp)
+        trap "rm -f '$openjdk_result_file'" EXIT
+        (cd version-discovery && poetry run spack-version-discovery select openjdk -c ">=11") | tail -1 > "$openjdk_result_file"
+        openjdk_result=$(cat "$openjdk_result_file")
+        rm -f "$openjdk_result_file"
 
-      openjdk_path="${openjdk_result%%:*}"
-      rest="${openjdk_result#*:}"
-      openjdk_source="${rest%%:*}"
-      openjdk_version="${rest##*:}"
-      openjdk_full_version="$openjdk_version"
-      openjdk_external_prefix=""
+        if [[ -z "$openjdk_result" ]] || [[ "$openjdk_result" == *"Cancelled"* ]]; then
+          echo "OpenJDK selection cancelled." >&2
+          exit 6
+        fi
 
-      # If user selected a system OpenJDK, register it as an external package in Spack
-      if [[ "$openjdk_source" == "system_path" ]] || [[ "$openjdk_source" == "mise" ]]; then
-        if [[ -n "$openjdk_path" ]]; then
+        openjdk_path="${openjdk_result%%:*}"
+        rest="${openjdk_result#*:}"
+        openjdk_source="${rest%%:*}"
+        openjdk_version="${rest##*:}"
+        openjdk_full_version="$openjdk_version"
+
+        if [[ "$openjdk_source" == "system_path" ]] || [[ "$openjdk_source" == "mise" ]]; then
+          if [[ -n "$openjdk_path" ]]; then
+            openjdk_external_prefix=$(dirname "$(dirname "$openjdk_path")")
+            echo "Using system OpenJDK $openjdk_version from $openjdk_external_prefix"
+          fi
+        elif [[ "$openjdk_source" == "brew" ]] || [[ "$openjdk_source" == "brew-install" ]]; then
+          if [[ -n "$openjdk_path" ]]; then
+            openjdk_external_prefix=$(dirname "$(dirname "$openjdk_path")")
+            echo "Using Brew OpenJDK $openjdk_version from $openjdk_external_prefix"
+          fi
+        elif [[ "$openjdk_source" == "spack_installed" ]]; then
           openjdk_external_prefix=$(dirname "$(dirname "$openjdk_path")")
-          echo "Using system OpenJDK $openjdk_version from $openjdk_external_prefix"
+          echo "Using Spack-installed OpenJDK $openjdk_version from $openjdk_external_prefix"
         fi
-      elif [[ "$openjdk_source" == "spack_installed" ]]; then
-        # Already installed in Spack - get the prefix
-        openjdk_external_prefix=$(dirname "$(dirname "$openjdk_path")")
-        echo "Using Spack-installed OpenJDK $openjdk_version from $openjdk_external_prefix"
-      fi
 
-      echo ""
-      echo "--- Graphviz Version ---"
-      graphviz_result_file=$(mktemp)
-      trap "rm -f '$graphviz_result_file'" EXIT
-      (cd version-discovery && poetry run spack-version-discovery select graphviz -c ">=2.0") | tail -1 > "$graphviz_result_file"
-      graphviz_result=$(cat "$graphviz_result_file")
-      rm -f "$graphviz_result_file"
+        echo ""
+        echo "--- Graphviz Version ---"
+        graphviz_result_file=$(mktemp)
+        trap "rm -f '$graphviz_result_file'" EXIT
+        (cd version-discovery && poetry run spack-version-discovery select graphviz -c ">=2.0") | tail -1 > "$graphviz_result_file"
+        graphviz_result=$(cat "$graphviz_result_file")
+        rm -f "$graphviz_result_file"
 
-      if [[ -z "$graphviz_result" ]] || [[ "$graphviz_result" == *"Cancelled"* ]]; then
-        echo "Graphviz selection cancelled." >&2
-        exit 6
-      fi
+        if [[ -z "$graphviz_result" ]] || [[ "$graphviz_result" == *"Cancelled"* ]]; then
+          echo "Graphviz selection cancelled." >&2
+          exit 6
+        fi
 
-      graphviz_path="${graphviz_result%%:*}"
-      rest="${graphviz_result#*:}"
-      graphviz_source="${rest%%:*}"
-      graphviz_version="${rest##*:}"
-      graphviz_full_version="$graphviz_version"
-      graphviz_external_prefix=""
+        graphviz_path="${graphviz_result%%:*}"
+        rest="${graphviz_result#*:}"
+        graphviz_source="${rest%%:*}"
+        graphviz_version="${rest##*:}"
+        graphviz_full_version="$graphviz_version"
 
-      # If user selected a system Graphviz, register it as an external package in Spack
-      if [[ "$graphviz_source" == "system_path" ]] || [[ "$graphviz_source" == "mise" ]]; then
-        if [[ -n "$graphviz_path" ]]; then
+        if [[ "$graphviz_source" == "system_path" ]] || [[ "$graphviz_source" == "mise" ]]; then
+          if [[ -n "$graphviz_path" ]]; then
+            graphviz_external_prefix=$(dirname "$(dirname "$graphviz_path")")
+            echo "Using system Graphviz $graphviz_version from $graphviz_external_prefix"
+          fi
+        elif [[ "$graphviz_source" == "brew" ]] || [[ "$graphviz_source" == "brew-install" ]]; then
+          if [[ -n "$graphviz_path" ]]; then
+            graphviz_external_prefix=$(dirname "$(dirname "$graphviz_path")")
+            echo "Using Brew Graphviz $graphviz_version from $graphviz_external_prefix"
+          fi
+        elif [[ "$graphviz_source" == "spack_installed" ]]; then
           graphviz_external_prefix=$(dirname "$(dirname "$graphviz_path")")
-          echo "Using system Graphviz $graphviz_version from $graphviz_external_prefix"
+          echo "Using Spack-installed Graphviz $graphviz_version from $graphviz_external_prefix"
         fi
-      elif [[ "$graphviz_source" == "spack_installed" ]]; then
-        graphviz_external_prefix=$(dirname "$(dirname "$graphviz_path")")
-        echo "Using Spack-installed Graphviz $graphviz_version from $graphviz_external_prefix"
+
+        # PlantUML: interactive selection (available via brew, spack, system)
+        echo ""
+        echo "--- PlantUML Version ---"
+        plantuml_result_file=$(mktemp)
+        trap "rm -f '$plantuml_result_file'" EXIT
+        (cd version-discovery && poetry run spack-version-discovery select plantuml -c ">=1.0") | tail -1 > "$plantuml_result_file"
+        plantuml_result=$(cat "$plantuml_result_file")
+        rm -f "$plantuml_result_file"
+
+        if [[ -z "$plantuml_result" ]] || [[ "$plantuml_result" == *"Cancelled"* ]]; then
+          echo "PlantUML selection cancelled." >&2
+          exit 6
+        fi
+
+        plantuml_path="${plantuml_result%%:*}"
+        rest="${plantuml_result#*:}"
+        plantuml_source="${rest%%:*}"
+        plantuml_version="${rest##*:}"
+        plantuml_full_version="$plantuml_version"
+
+        if [[ "$plantuml_source" == "system_path" ]] || [[ "$plantuml_source" == "mise" ]]; then
+          if [[ -n "$plantuml_path" ]]; then
+            plantuml_external_prefix=$(dirname "$(dirname "$plantuml_path")")
+            echo "Using system PlantUML $plantuml_version from $plantuml_external_prefix"
+          fi
+        elif [[ "$plantuml_source" == "brew" ]] || [[ "$plantuml_source" == "brew-install" ]]; then
+          if [[ -n "$plantuml_path" ]]; then
+            plantuml_external_prefix=$(dirname "$(dirname "$plantuml_path")")
+            echo "Using Brew PlantUML $plantuml_version from $plantuml_external_prefix"
+          fi
+        elif [[ "$plantuml_source" == "spack_installed" ]]; then
+          plantuml_external_prefix=$(dirname "$(dirname "$plantuml_path")")
+          echo "Using Spack-installed PlantUML $plantuml_version from $plantuml_external_prefix"
+        fi
       fi
 
-      # PlantUML: auto-select the latest version (typically only one available)
-      echo ""
-      echo "--- PlantUML Version ---"
-      echo "Auto-selecting latest PlantUML version..."
-      plantuml_result_file=$(mktemp)
-      trap "rm -f '$plantuml_result_file'" EXIT
-      # Use check command to get the best matching version without interactive prompt
-      (cd version-discovery && poetry run spack-version-discovery check plantuml -c ">=1.0" 2>&1) | grep -oE '[0-9]+\.[0-9]+\.[0-9]+' | head -1 > "$plantuml_result_file" || true
-      plantuml_version=$(cat "$plantuml_result_file")
-      rm -f "$plantuml_result_file"
+      # --- Math build dependencies (only if enable_math=y) ---
+      # These are needed to build the asciidoctor-mathematical Ruby gem's native extension.
+      # Each dep goes through version-discovery just like openjdk/graphviz/etc.
+      _math_dep_spack_names=(bison flex libffi libxml2 gdk-pixbuf cairo pango cmake fontconfig libjpeg-turbo)
+      _math_dep_var_names=(bison flex libffi libxml2 gdk_pixbuf cairo pango cmake fontconfig libjpeg_turbo)
+      declare -A _mdep_version _mdep_source _mdep_path _mdep_prefix
 
-      if [[ -z "$plantuml_version" ]]; then
-        # Fallback: use a known good version
-        plantuml_version="1.2025.1"
-        echo "Using default PlantUML version: $plantuml_version"
-      else
-        echo "Selected PlantUML: $plantuml_version"
+      if [[ "$_enable_math" == "y" ]]; then
+        echo ""
+        echo "=== Math Build Dependencies ==="
+        echo "The asciidoctor-mathematical gem requires native build dependencies."
+        echo "Select a source for each (Spack, Brew, system, etc.):"
+
+        for _i in "${!_math_dep_spack_names[@]}"; do
+          _dep="${_math_dep_spack_names[$_i]}"
+          echo ""
+          echo "--- ${_dep} ---"
+          _dep_result_file=$(mktemp)
+          trap "rm -f '$_dep_result_file'" EXIT
+          (cd version-discovery && poetry run spack-version-discovery select "$_dep") | tail -1 > "$_dep_result_file"
+          _dep_result=$(cat "$_dep_result_file")
+          rm -f "$_dep_result_file"
+
+          if [[ -z "$_dep_result" ]] || [[ "$_dep_result" == *"Cancelled"* ]]; then
+            echo "${_dep} selection cancelled." >&2
+            exit 6
+          fi
+
+          _dep_path="${_dep_result%%:*}"
+          _rest="${_dep_result#*:}"
+          _dep_source="${_rest%%:*}"
+          _dep_version="${_rest##*:}"
+          _dep_prefix=""
+
+          if [[ "$_dep_source" == "system_path" ]] || [[ "$_dep_source" == "mise" ]]; then
+            if [[ -n "$_dep_path" ]]; then
+              if [[ -d "$_dep_path" ]]; then
+                _dep_prefix="$_dep_path"  # Library-only: path is already the prefix
+              else
+                _dep_prefix=$(dirname "$(dirname "$_dep_path")")
+              fi
+            fi
+          elif [[ "$_dep_source" == "brew" ]] || [[ "$_dep_source" == "brew-install" ]]; then
+            if [[ -n "$_dep_path" ]]; then
+              if [[ -d "$_dep_path" ]]; then
+                _dep_prefix="$_dep_path"  # Library-only: path is already the prefix (Cellar dir)
+              else
+                _dep_prefix=$(dirname "$(dirname "$_dep_path")")
+              fi
+            fi
+          elif [[ "$_dep_source" == "spack_installed" ]]; then
+            if [[ -d "$_dep_path" ]]; then
+              _dep_prefix="$_dep_path"
+            else
+              _dep_prefix=$(dirname "$(dirname "$_dep_path")")
+            fi
+          fi
+
+          _mdep_version["$_dep"]="$_dep_version"
+          _mdep_source["$_dep"]="$_dep_source"
+          _mdep_path["$_dep"]="$_dep_path"
+          _mdep_prefix["$_dep"]="$_dep_prefix"
+        done
       fi
-      plantuml_full_version="$plantuml_version"
-      plantuml_external_prefix=""
-      # PlantUML is typically installed via Spack, no external detection for now
+
+      # --- TikZ tools: texlive, pdf2svg (only if enable_tikz=y) ---
+      texlive_path="" texlive_source="" texlive_version="" texlive_full_version="" texlive_external_prefix=""
+      pdf2svg_path="" pdf2svg_source="" pdf2svg_version="" pdf2svg_full_version="" pdf2svg_external_prefix=""
+
+      if [[ "$_enable_tikz" == "y" ]]; then
+        echo ""
+        echo "--- TeX Live Version ---"
+        texlive_result_file=$(mktemp)
+        trap "rm -f '$texlive_result_file'" EXIT
+        (cd version-discovery && poetry run spack-version-discovery select texlive -c ">=2020") | tail -1 > "$texlive_result_file"
+        texlive_result=$(cat "$texlive_result_file")
+        rm -f "$texlive_result_file"
+
+        if [[ -z "$texlive_result" ]] || [[ "$texlive_result" == *"Cancelled"* ]]; then
+          echo "TeX Live selection cancelled." >&2
+          exit 6
+        fi
+
+        texlive_path="${texlive_result%%:*}"
+        rest="${texlive_result#*:}"
+        texlive_source="${rest%%:*}"
+        texlive_version="${rest##*:}"
+        texlive_full_version="$texlive_version"
+
+        if [[ "$texlive_source" == "system_path" ]] || [[ "$texlive_source" == "mise" ]]; then
+          if [[ -n "$texlive_path" ]]; then
+            texlive_external_prefix=$(dirname "$(dirname "$texlive_path")")
+            echo "Using system TeX Live $texlive_version from $texlive_external_prefix"
+          fi
+        elif [[ "$texlive_source" == "brew" ]] || [[ "$texlive_source" == "brew-install" ]]; then
+          if [[ -n "$texlive_path" ]]; then
+            texlive_external_prefix=$(dirname "$(dirname "$texlive_path")")
+            echo "Using Brew TeX Live $texlive_version from $texlive_external_prefix"
+          fi
+        elif [[ "$texlive_source" == "spack_installed" ]]; then
+          texlive_external_prefix=$(dirname "$(dirname "$texlive_path")")
+          echo "Using Spack-installed TeX Live $texlive_version from $texlive_external_prefix"
+        fi
+
+        echo ""
+        echo "--- pdf2svg Version ---"
+        pdf2svg_result_file=$(mktemp)
+        trap "rm -f '$pdf2svg_result_file'" EXIT
+        (cd version-discovery && poetry run spack-version-discovery select pdf2svg -c ">=0.2") | tail -1 > "$pdf2svg_result_file"
+        pdf2svg_result=$(cat "$pdf2svg_result_file")
+        rm -f "$pdf2svg_result_file"
+
+        if [[ -z "$pdf2svg_result" ]] || [[ "$pdf2svg_result" == *"Cancelled"* ]]; then
+          echo "pdf2svg selection cancelled." >&2
+          exit 6
+        fi
+
+        pdf2svg_path="${pdf2svg_result%%:*}"
+        rest="${pdf2svg_result#*:}"
+        pdf2svg_source="${rest%%:*}"
+        pdf2svg_version="${rest##*:}"
+        pdf2svg_full_version="$pdf2svg_version"
+
+        if [[ "$pdf2svg_source" == "system_path" ]] || [[ "$pdf2svg_source" == "mise" ]]; then
+          if [[ -n "$pdf2svg_path" ]]; then
+            pdf2svg_external_prefix=$(dirname "$(dirname "$pdf2svg_path")")
+            echo "Using system pdf2svg $pdf2svg_version from $pdf2svg_external_prefix"
+          fi
+        elif [[ "$pdf2svg_source" == "brew" ]] || [[ "$pdf2svg_source" == "brew-install" ]]; then
+          if [[ -n "$pdf2svg_path" ]]; then
+            pdf2svg_external_prefix=$(dirname "$(dirname "$pdf2svg_path")")
+            echo "Using Brew pdf2svg $pdf2svg_version from $pdf2svg_external_prefix"
+          fi
+        elif [[ "$pdf2svg_source" == "spack_installed" ]]; then
+          pdf2svg_external_prefix=$(dirname "$(dirname "$pdf2svg_path")")
+          echo "Using Spack-installed pdf2svg $pdf2svg_version from $pdf2svg_external_prefix"
+        fi
+      fi
+
+      # --- Python (only if enable_python_plots=y) ---
+      python_path="" python_source="" python_version=""
+
+      if [[ "$_enable_python_plots" == "y" ]]; then
+        echo ""
+        echo "--- Python Version ---"
+        python_result_file=$(mktemp)
+        trap "rm -f '$python_result_file'" EXIT
+        (cd version-discovery && poetry run spack-version-discovery select python -c ">=3.10") | tail -1 > "$python_result_file"
+        python_result=$(cat "$python_result_file")
+        rm -f "$python_result_file"
+
+        if [[ -z "$python_result" ]] || [[ "$python_result" == *"Cancelled"* ]]; then
+          echo "Python selection cancelled." >&2
+          exit 6
+        fi
+
+        python_path="${python_result%%:*}"
+        rest="${python_result#*:}"
+        python_source="${rest%%:*}"
+        python_version="${rest##*:}"
+      fi
+
+      # ================================================================
+      # Phase 4: Source-aware configuration summary
+      # ================================================================
+      _source_label() {
+        local source="$1" prefix="$2"
+        case "$source" in
+          brew) if [[ -n "$prefix" ]]; then echo "Brew: $prefix"; else echo "Brew (installed)"; fi ;;
+          brew-install|brew_remote) echo "will be installed via Brew" ;;
+          mise) if [[ -n "$prefix" ]]; then echo "mise: $prefix"; else echo "mise (installed)"; fi ;;
+          mise_remote) echo "will be installed via mise" ;;
+          spack_installed) echo "Spack: $prefix" ;;
+          system_path) echo "system: $prefix" ;;
+          spack-install|spack_repository) echo "will be installed via Spack" ;;
+          *) if [[ -n "$prefix" ]]; then echo "external: $prefix"; else echo "will be installed via Spack"; fi ;;
+        esac
+      }
 
       echo ""
       echo "=== Configuration Summary ==="
-      echo "The template will use Spack to manage AsciiDoc tools."
-      echo "External tools will be registered with Spack (no rebuild)."
       echo ""
       echo "Selected configuration:"
-      if [[ -n "$ruby_external_prefix" ]]; then
-        echo "  - Ruby $ruby_full_version (external: $ruby_external_prefix)"
-      else
-        echo "  - Ruby $ruby_full_version (will be installed via Spack)"
+      echo "  - Ruby $ruby_full_version ($(_source_label "$ruby_source" "$ruby_external_prefix"))"
+      if [[ "$_enable_diagrams" == "y" ]]; then
+        echo "  - OpenJDK ${openjdk_full_version:-?} ($(_source_label "${openjdk_source:-spack-install}" "$openjdk_external_prefix"))"
+        echo "  - Graphviz ${graphviz_full_version:-?} ($(_source_label "${graphviz_source:-spack-install}" "$graphviz_external_prefix"))"
+        echo "  - PlantUML ${plantuml_full_version:-?} ($(_source_label "${plantuml_source:-spack-install}" "$plantuml_external_prefix"))"
       fi
-      if [[ -n "$openjdk_external_prefix" ]]; then
-        echo "  - OpenJDK $openjdk_full_version (external: $openjdk_external_prefix)"
-      else
-        echo "  - OpenJDK $openjdk_full_version (will be installed via Spack)"
+      if [[ "$_enable_math" == "y" ]]; then
+        echo "  Math build dependencies:"
+        for _i in "${!_math_dep_spack_names[@]}"; do
+          _dep="${_math_dep_spack_names[$_i]}"
+          echo "    - ${_dep} ${_mdep_version[$_dep]:-?} ($(_source_label "${_mdep_source[$_dep]:-spack-install}" "${_mdep_prefix[$_dep]:-}"))"
+        done
       fi
-      if [[ -n "$graphviz_external_prefix" ]]; then
-        echo "  - Graphviz $graphviz_full_version (external: $graphviz_external_prefix)"
-      else
-        echo "  - Graphviz $graphviz_full_version (will be installed via Spack)"
+      if [[ "$_enable_tikz" == "y" ]]; then
+        echo "  - TeX Live ${texlive_full_version:-?} ($(_source_label "${texlive_source:-spack-install}" "$texlive_external_prefix"))"
+        echo "  - pdf2svg ${pdf2svg_full_version:-?} ($(_source_label "${pdf2svg_source:-spack-install}" "$pdf2svg_external_prefix"))"
       fi
-      if [[ -n "$plantuml_external_prefix" ]]; then
-        echo "  - PlantUML $plantuml_full_version (external: $plantuml_external_prefix)"
-      else
-        echo "  - PlantUML $plantuml_full_version (will be installed via Spack)"
+      if [[ "$_enable_python_plots" == "y" ]]; then
+        echo "  - Python ${python_version:-?}"
       fi
+      echo ""
+      echo "Features:"
+      echo "  - Diagrams: $_enable_diagrams"
+      echo "  - Math: $_enable_math"
+      echo "  - TikZ: $_enable_tikz"
+      echo "  - Python plots: $_enable_python_plots"
       echo ""
     elif [[ "$tmpl" == *"simple-rust"* ]]; then
       echo ""
@@ -1347,10 +1641,7 @@ apply-the-template template_name project_path:
     if [[ "$tmpl" == *"simple-python-1"* ]]; then
       extra_args+=("_project_slug=$target_basename")
       extra_args+=("_python_version=$python_version")
-      # Infer _use_mamba from version resolution source (mamba or mamba_remote)
-      if [[ "$python_source" == "mamba" ]] || [[ "$python_source" == "mamba_remote" ]]; then
-        extra_args+=("_use_mamba=y")
-      fi
+      # Note: _use_mamba, _use_brew are now inferred generically below for all templates
     fi
     if [[ "$tmpl" == *"complex-python-1"* ]]; then
       extra_args+=("_python_version=$python_version")
@@ -1358,10 +1649,7 @@ apply-the-template template_name project_path:
     if [[ "$tmpl" == *"mcp-server-python"* ]]; then
       extra_args+=("_project_slug=$target_basename")
       extra_args+=("_python_version=$python_version")
-      # Infer _use_mamba from version resolution source (mamba or mamba_remote)
-      if [[ "$python_source" == "mamba" ]] || [[ "$python_source" == "mamba_remote" ]]; then
-        extra_args+=("_use_mamba=y")
-      fi
+      # Note: _use_mamba, _use_brew are now inferred generically below for all templates
     fi
     if [[ "$tmpl" == *"streamlit-component"* ]]; then
       extra_args+=("_project_slug=$target_basename")
@@ -1369,16 +1657,7 @@ apply-the-template template_name project_path:
       extra_args+=("_node_version=$node_version")
       extra_args+=("_protoc_version=$protoc_version")
       extra_args+=("_streamlit_version=$streamlit_version")
-      # Infer _use_mamba from version resolution source (mamba or mamba_remote)
-      if [[ "$python_source" == "mamba" ]] || [[ "$python_source" == "mamba_remote" ]]; then
-        extra_args+=("_use_mamba=y")
-      fi
-      # Infer _use_mise from version resolution source (mise or mise_remote)
-      # Note: protoc is also managed by mise, so check both node and protoc sources
-      if [[ "$node_source" == "mise" ]] || [[ "$node_source" == "mise_remote" ]] || \
-         [[ "$protoc_source" == "mise" ]] || [[ "$protoc_source" == "mise_remote" ]]; then
-        extra_args+=("_use_mise=y")
-      fi
+      # Note: _use_mamba, _use_mise, _use_brew are now inferred generically below for all templates
     fi
     if [[ "$tmpl" == *"nanobind-cpp23-poetry"* ]]; then
       extra_args+=("_python_version=$python_version")
@@ -1395,14 +1674,179 @@ apply-the-template template_name project_path:
       extra_args+=("_use_spack=${use_spack:-true}")
     fi
     if [[ "$tmpl" == *"asciidoc-framework"* ]]; then
+      # Ensure project_slug matches the user's target directory name
+      extra_args+=("project_slug=$target_basename")
+      # Feature flags (underscore-prefixed so cookiecutter treats them as private/hidden)
+      extra_args+=("_enable_diagrams=$_enable_diagrams")
+      extra_args+=("_enable_math=$_enable_math")
+      extra_args+=("_enable_tikz=$_enable_tikz")
+      extra_args+=("_enable_python_plots=$_enable_python_plots")
+      # Tool versions and prefixes
       extra_args+=("_ruby_version=$ruby_full_version")
       extra_args+=("_ruby_external_prefix=$ruby_external_prefix")
-      extra_args+=("_openjdk_version=$openjdk_full_version")
-      extra_args+=("_openjdk_external_prefix=$openjdk_external_prefix")
-      extra_args+=("_graphviz_version=$graphviz_full_version")
-      extra_args+=("_graphviz_external_prefix=$graphviz_external_prefix")
-      extra_args+=("_plantuml_version=$plantuml_full_version")
-      extra_args+=("_plantuml_external_prefix=$plantuml_external_prefix")
+      extra_args+=("_ruby_source=${ruby_source:-}")
+      extra_args+=("_openjdk_version=${openjdk_full_version:-}")
+      extra_args+=("_openjdk_external_prefix=${openjdk_external_prefix:-}")
+      extra_args+=("_openjdk_source=${openjdk_source:-}")
+      extra_args+=("_graphviz_version=${graphviz_full_version:-}")
+      extra_args+=("_graphviz_external_prefix=${graphviz_external_prefix:-}")
+      extra_args+=("_graphviz_source=${graphviz_source:-}")
+      extra_args+=("_plantuml_version=${plantuml_full_version:-}")
+      extra_args+=("_plantuml_external_prefix=${plantuml_external_prefix:-}")
+      extra_args+=("_plantuml_source=${plantuml_source:-}")
+      # Math build dependencies (per-dep version/source/prefix)
+      for _i in "${!_math_dep_spack_names[@]}"; do
+        _dep="${_math_dep_spack_names[$_i]}"
+        _var="${_math_dep_var_names[$_i]}"
+        extra_args+=("_${_var}_version=${_mdep_version[$_dep]:-}")
+        extra_args+=("_${_var}_source=${_mdep_source[$_dep]:-}")
+        extra_args+=("_${_var}_external_prefix=${_mdep_prefix[$_dep]:-}")
+      done
+      extra_args+=("_texlive_version=${texlive_full_version:-}")
+      extra_args+=("_texlive_external_prefix=${texlive_external_prefix:-}")
+      extra_args+=("_texlive_source=${texlive_source:-}")
+      extra_args+=("_pdf2svg_version=${pdf2svg_full_version:-}")
+      extra_args+=("_pdf2svg_external_prefix=${pdf2svg_external_prefix:-}")
+      extra_args+=("_pdf2svg_source=${pdf2svg_source:-}")
+      extra_args+=("_python_version=${python_version:-3.12}")
+      # Compute _need_spack and _need_mise from all selected sources
+      _need_spack="n"
+      _need_mise="n"
+      _all_sources=(
+        "$ruby_source"
+        "${openjdk_source:-}" "${graphviz_source:-}" "${plantuml_source:-}"
+        "${texlive_source:-}" "${pdf2svg_source:-}"
+      )
+      for _i in "${!_math_dep_spack_names[@]}"; do
+        _dep="${_math_dep_spack_names[$_i]}"
+        _all_sources+=("${_mdep_source[$_dep]:-}")
+      done
+      for _src in "${_all_sources[@]}"; do
+        case "$_src" in
+          spack_installed|spack-install|spack_repository) _need_spack="y" ;;
+          mise|mise_remote) _need_mise="y" ;;
+        esac
+      done
+      extra_args+=("_need_spack=$_need_spack")
+      extra_args+=("_need_mise=$_need_mise")
+    fi
+    # DATA-DRIVEN: Infer _use_brew and _use_spack for ANY template whose cookiecutter.json
+    # declares those variables, based on all collected tool sources. This avoids hardcoding
+    # template names for brew/spack flag inference.
+    _cc_json="$tmpl/cookiecutter.json"
+    if [ -f "$_cc_json" ]; then
+      # Check if _use_brew exists in cookiecutter.json and isn't already set via extra_args
+      if grep -q '"_use_brew"' "$_cc_json"; then
+        _already_set="false"
+        for _ea in "${extra_args[@]}"; do
+          [[ "$_ea" == _use_brew=* ]] && _already_set="true"
+        done
+        if [[ "$_already_set" == "false" ]]; then
+          # Infer _use_brew from ALL collected tool sources
+          _inferred_brew="n"
+          for _src in "${python_source:-}" "${node_source:-}" "${rust_source:-}" \
+                      "${gcc_source:-}" "${llvm_source:-}" "${cmake_source:-}" \
+                      "${ninja_source:-}" "${ruby_source:-}" "${protoc_source:-}"; do
+            if [[ "$_src" == "brew" ]] || [[ "$_src" == "brew-install" ]] || [[ "$_src" == "brew_remote" ]]; then
+              _inferred_brew="y"
+              break
+            fi
+          done
+          # Also check template-meta.toml
+          if [ -f "$tmpl/template-meta.toml" ]; then
+            _brew_in_meta=$(grep -E '^\s*tools\s*=' "$tmpl/template-meta.toml" | head -1 || true)
+            if echo "$_brew_in_meta" | grep -q '"brew"'; then
+              _inferred_brew="y"
+            fi
+          fi
+          extra_args+=("_use_brew=$_inferred_brew")
+        fi
+      fi
+      # Check if _use_spack exists and isn't already set
+      if grep -q '"_use_spack"' "$_cc_json"; then
+        _already_set="false"
+        for _ea in "${extra_args[@]}"; do
+          [[ "$_ea" == _use_spack=* ]] && _already_set="true"
+        done
+        if [[ "$_already_set" == "false" ]]; then
+          extra_args+=("_use_spack=${use_spack:-false}")
+        fi
+      fi
+      # Check if _use_mamba exists in cookiecutter.json and isn't already set via extra_args
+      if grep -q '"_use_mamba"' "$_cc_json"; then
+        _already_set="false"
+        for _ea in "${extra_args[@]}"; do
+          [[ "$_ea" == _use_mamba=* ]] && _already_set="true"
+        done
+        if [[ "$_already_set" == "false" ]]; then
+          _inferred_mamba="n"
+          for _src in "${python_source:-}" "${node_source:-}" "${rust_source:-}" \
+                      "${gcc_source:-}" "${llvm_source:-}" "${cmake_source:-}" \
+                      "${ninja_source:-}" "${ruby_source:-}" "${protoc_source:-}"; do
+            if [[ "$_src" == "mamba" ]] || [[ "$_src" == "mamba_remote" ]]; then
+              _inferred_mamba="y"
+              break
+            fi
+          done
+          if [ -f "$tmpl/template-meta.toml" ]; then
+            _mamba_in_meta=$(grep -E '^\s*tools\s*=' "$tmpl/template-meta.toml" | head -1 || true)
+            if echo "$_mamba_in_meta" | grep -q '"mamba"'; then
+              _inferred_mamba="y"
+            fi
+          fi
+          extra_args+=("_use_mamba=$_inferred_mamba")
+        fi
+      fi
+      # Check if _use_mise exists in cookiecutter.json and isn't already set via extra_args
+      if grep -q '"_use_mise"' "$_cc_json"; then
+        _already_set="false"
+        for _ea in "${extra_args[@]}"; do
+          [[ "$_ea" == _use_mise=* ]] && _already_set="true"
+        done
+        if [[ "$_already_set" == "false" ]]; then
+          _inferred_mise="n"
+          for _src in "${python_source:-}" "${node_source:-}" "${rust_source:-}" \
+                      "${gcc_source:-}" "${llvm_source:-}" "${cmake_source:-}" \
+                      "${ninja_source:-}" "${ruby_source:-}" "${protoc_source:-}"; do
+            if [[ "$_src" == "mise" ]] || [[ "$_src" == "mise_remote" ]]; then
+              _inferred_mise="y"
+              break
+            fi
+          done
+          if [ -f "$tmpl/template-meta.toml" ]; then
+            _mise_in_meta=$(grep -E '^\s*tools\s*=' "$tmpl/template-meta.toml" | head -1 || true)
+            if echo "$_mise_in_meta" | grep -q '"mise"'; then
+              _inferred_mise="y"
+            fi
+          fi
+          extra_args+=("_use_mise=$_inferred_mise")
+        fi
+      fi
+      # Check if _use_vcpkg exists in cookiecutter.json and isn't already set via extra_args
+      if grep -q '"_use_vcpkg"' "$_cc_json"; then
+        _already_set="false"
+        for _ea in "${extra_args[@]}"; do
+          [[ "$_ea" == _use_vcpkg=* ]] && _already_set="true"
+        done
+        if [[ "$_already_set" == "false" ]]; then
+          _inferred_vcpkg="n"
+          for _src in "${python_source:-}" "${node_source:-}" "${rust_source:-}" \
+                      "${gcc_source:-}" "${llvm_source:-}" "${cmake_source:-}" \
+                      "${ninja_source:-}" "${ruby_source:-}" "${protoc_source:-}"; do
+            if [[ "$_src" == "vcpkg" ]] || [[ "$_src" == "vcpkg_remote" ]]; then
+              _inferred_vcpkg="y"
+              break
+            fi
+          done
+          if [ -f "$tmpl/template-meta.toml" ]; then
+            _vcpkg_in_meta=$(grep -E '^\s*tools\s*=' "$tmpl/template-meta.toml" | head -1 || true)
+            if echo "$_vcpkg_in_meta" | grep -q '"vcpkg"'; then
+              _inferred_vcpkg="y"
+            fi
+          fi
+          extra_args+=("_use_vcpkg=$_inferred_vcpkg")
+        fi
+      fi
     fi
     # Generate project using config file for author defaults and extra args for template-specific values
     # Set COOKIECUTTER_REPO_ROOT so hooks can find shared-scripts
@@ -1433,39 +1877,123 @@ apply-the-template template_name project_path:
     fi
     # Write project configuration file with machine-specific settings
     # This contains settings that shouldn't be in cookiecutter prompts (paths, use_spack, etc.)
-    # Note: simple-cpp23 no longer needs .project-config - version variables are baked into
-    # template files via cookiecutter private variables, and Spack is always required.
-    if [[ "$tmpl" == *"simple-python-1"* ]] || [[ "$tmpl" == *"nanobind-cpp23-poetry"* ]] || [[ "$tmpl" == *"complex-python-1"* ]] || [[ "$tmpl" == *"mcp-server-python"* ]] || [[ "$tmpl" == *"streamlit-component"* ]]; then
-      # Determine if mamba should be used based on selected source (mamba or mamba_remote)
-      use_mamba="false"
-      if [[ "${python_source:-}" == "mamba" ]] || [[ "${python_source:-}" == "mamba_remote" ]]; then
-        use_mamba="true"
+    # DATA-DRIVEN: read template-meta.toml to determine which USE_* flags to write,
+    # instead of hardcoding template names. Templates that list environment tools
+    # in template-meta.toml get a .project-config file.
+    _meta_file="$tmpl/template-meta.toml"
+    _needs_project_config="false"
+    _meta_env_tools=""
+    if [ -f "$_meta_file" ]; then
+      # Extract the environment.tools list from TOML (e.g., tools = ["spack", "brew"])
+      _meta_env_tools=$(grep -E '^\s*tools\s*=' "$_meta_file" | head -1 | sed 's/.*\[//;s/\].*//;s/"//g;s/,/ /g' || true)
+      # Any template with environment tools gets a .project-config
+      if [ -n "$_meta_env_tools" ] && [ "$_meta_env_tools" != "none" ]; then
+        _needs_project_config="true"
       fi
-      {
-        echo "# Machine-specific project configuration"
-        echo "# Generated by apply-the-template - add to .gitignore"
-        echo "# Re-run 'just apply-the-template' or edit manually to change"
-        if [ -n "${python_path:-}" ]; then
-          echo "PYTHON_PATH=\"$python_path\""
-        else
-          echo "PYTHON_PATH=\"\""
-        fi
-        echo "USE_SPACK=\"${use_spack:-false}\""
-        echo "USE_MAMBA=\"${use_mamba}\""
-      } > "$gen_dir/.project-config"
     fi
-    if [[ "$tmpl" == *"slidev-presentation"* ]]; then
-      {
-        echo "# Machine-specific project configuration"
-        echo "# Generated by apply-the-template - add to .gitignore"
-        echo "# Re-run 'just apply-the-template' or edit manually to change"
-        if [ -n "${node_path:-}" ]; then
-          echo "NODE_PATH=\"$node_path\""
-        else
-          echo "NODE_PATH=\"\""
+    if [[ "$_needs_project_config" == "true" ]]; then
+      # Determine USE_MAMBA from all tool sources (not just python)
+      _cfg_use_mamba="false"
+      for _src_var in "${python_source:-}" "${node_source:-}" "${rust_source:-}"; do
+        if [[ "$_src_var" == "mamba" ]] || [[ "$_src_var" == "mamba_remote" ]]; then
+          _cfg_use_mamba="true"
         fi
-        echo "USE_SPACK=\"${use_spack:-false}\""
-      } > "$gen_dir/.project-config"
+      done
+      # Determine USE_BREW from all tool sources OR from template-meta.toml
+      _cfg_use_brew="false"
+      for _src_var in "${python_source:-}" "${node_source:-}" "${rust_source:-}" \
+                      "${gcc_source:-}" "${llvm_source:-}" "${cmake_source:-}" \
+                      "${ninja_source:-}" "${ruby_source:-}"; do
+        if [[ "$_src_var" == "brew" ]] || [[ "$_src_var" == "brew-install" ]] || [[ "$_src_var" == "brew_remote" ]]; then
+          _cfg_use_brew="true"
+        fi
+      done
+      # Also check template-meta.toml: if "brew" is in environment.tools, enable it
+      if echo "$_meta_env_tools" | grep -qw "brew"; then
+        _cfg_use_brew="true"
+      fi
+      # Determine USE_MISE from all tool sources OR from template-meta.toml
+      _cfg_use_mise="false"
+      for _src_var in "${python_source:-}" "${node_source:-}" "${rust_source:-}" \
+                      "${gcc_source:-}" "${llvm_source:-}" "${cmake_source:-}" \
+                      "${ninja_source:-}" "${ruby_source:-}" "${protoc_source:-}"; do
+        if [[ "$_src_var" == "mise" ]] || [[ "$_src_var" == "mise_remote" ]]; then
+          _cfg_use_mise="true"
+        fi
+      done
+      if echo "$_meta_env_tools" | grep -qw "mise"; then
+        _cfg_use_mise="true"
+      fi
+      # Determine USE_VCPKG from all tool sources OR from template-meta.toml
+      _cfg_use_vcpkg="false"
+      for _src_var in "${python_source:-}" "${node_source:-}" "${rust_source:-}" \
+                      "${gcc_source:-}" "${llvm_source:-}" "${cmake_source:-}" \
+                      "${ninja_source:-}" "${ruby_source:-}" "${protoc_source:-}"; do
+        if [[ "$_src_var" == "vcpkg" ]] || [[ "$_src_var" == "vcpkg_remote" ]]; then
+          _cfg_use_vcpkg="true"
+        fi
+      done
+      if echo "$_meta_env_tools" | grep -qw "vcpkg"; then
+        _cfg_use_vcpkg="true"
+      fi
+      # Determine PACKAGE_MANAGER_PREFERENCE from available managers (brew > spack > mamba > mise > vcpkg)
+      _pkg_pref=""
+      if [[ "$_cfg_use_brew" == "true" ]]; then _pkg_pref="${_pkg_pref:+$_pkg_pref,}brew"; fi
+      if [[ "${use_spack:-false}" == "true" ]]; then _pkg_pref="${_pkg_pref:+$_pkg_pref,}spack"; fi
+      if [[ "$_cfg_use_mamba" == "true" ]]; then _pkg_pref="${_pkg_pref:+$_pkg_pref,}mamba"; fi
+      if [[ "$_cfg_use_mise" == "true" ]]; then _pkg_pref="${_pkg_pref:+$_pkg_pref,}mise"; fi
+      if [[ "$_cfg_use_vcpkg" == "true" ]]; then _pkg_pref="${_pkg_pref:+$_pkg_pref,}vcpkg"; fi
+      # Default to system if nothing else
+      if [ -z "$_pkg_pref" ]; then _pkg_pref="system"; fi
+
+      # If the template already generated a .project-config (e.g., asciidoc-framework
+      # writes external prefix paths), append to it; otherwise create a new one.
+      if [ -f "$gen_dir/.project-config" ]; then
+        {
+          echo ""
+          echo "# Environment manager flags (auto-detected by apply-the-template)"
+          # Write tool paths if available
+          if [ -n "${python_path:-}" ]; then
+            echo "PYTHON_PATH=\"$python_path\""
+          elif [ -n "${python_version:-}" ]; then
+            echo "PYTHON_PATH=\"\""
+          fi
+          if [ -n "${node_path:-}" ]; then
+            echo "NODE_PATH=\"$node_path\""
+          elif [ -n "${node_version:-}" ]; then
+            echo "NODE_PATH=\"\""
+          fi
+          echo "USE_SPACK=\"${use_spack:-false}\""
+          echo "USE_MAMBA=\"${_cfg_use_mamba}\""
+          echo "USE_BREW=\"${_cfg_use_brew}\""
+          echo "USE_MISE=\"${_cfg_use_mise}\""
+          echo "USE_VCPKG=\"${_cfg_use_vcpkg}\""
+          echo "PACKAGE_MANAGER_PREFERENCE=\"${_pkg_pref}\""
+        } >> "$gen_dir/.project-config"
+      else
+        {
+          echo "# Machine-specific project configuration"
+          echo "# Generated by apply-the-template - add to .gitignore"
+          echo "# Re-run 'just apply-the-template' or edit manually to change"
+          # Write tool paths if available
+          if [ -n "${python_path:-}" ]; then
+            echo "PYTHON_PATH=\"$python_path\""
+          elif [ -n "${python_version:-}" ]; then
+            echo "PYTHON_PATH=\"\""
+          fi
+          if [ -n "${node_path:-}" ]; then
+            echo "NODE_PATH=\"$node_path\""
+          elif [ -n "${node_version:-}" ]; then
+            echo "NODE_PATH=\"\""
+          fi
+          echo "USE_SPACK=\"${use_spack:-false}\""
+          echo "USE_MAMBA=\"${_cfg_use_mamba}\""
+          echo "USE_BREW=\"${_cfg_use_brew}\""
+          echo "USE_MISE=\"${_cfg_use_mise}\""
+          echo "USE_VCPKG=\"${_cfg_use_vcpkg}\""
+          echo "PACKAGE_MANAGER_PREFERENCE=\"${_pkg_pref}\""
+        } > "$gen_dir/.project-config"
+      fi
     fi
     # Stage all files so validation/prek can see them
     git -C "$gen_dir" add -A
@@ -1569,18 +2097,58 @@ test-the-template template_name:
     (cd "$projdir" && git add -A)
     # Preemptively trust mise config files to avoid interactive prompts in CI/prek
     if command -v mise >/dev/null 2>&1; then (cd "$projdir" && mise trust -a || true); fi
-    # Generate .project-config for Python templates when using Spack
-    # This is needed because test-the-template bypasses apply-the-template which normally creates this file
-    if [[ "$tmpl" == *"simple-python-1"* ]] || [[ "$tmpl" == *"nanobind-cpp23-poetry"* ]] || [[ "$tmpl" == *"complex-python-1"* ]] || [[ "$tmpl" == *"mcp-server-python"* ]] || [[ "$tmpl" == *"streamlit-component"* ]]; then
-      # Check if _use_spack=true was in the extra_context
-      if [[ "$extra_context" == *"_use_spack=true"* ]]; then
+    # Generate .project-config for templates that need it (data-driven from template-meta.toml).
+    # This is needed because test-the-template bypasses apply-the-template which normally creates this file.
+    _test_meta="$tmpl/template-meta.toml"
+    _test_needs_config="false"
+    if [ -f "$_test_meta" ]; then
+      _test_env_tools=$(grep -E '^\s*tools\s*=' "$_test_meta" | head -1 | sed 's/.*\[//;s/\].*//;s/"//g;s/,/ /g' || true)
+      if [ -n "$_test_env_tools" ] && [ "$_test_env_tools" != "none" ]; then
+        _test_needs_config="true"
+      fi
+    fi
+    if [[ "$_test_needs_config" == "true" ]]; then
+      # If the template already generated a .project-config (via cookiecutter rendering),
+      # use it as-is — it contains the correct external prefixes and USE_* flags.
+      # Only generate one if the template didn't provide one.
+      if [ -f "$projdir/.project-config" ]; then
+        echo "Using template-generated .project-config"
+        cat "$projdir/.project-config"
+      else
+        # Infer flags from extra_context (actual tool sources)
+        _test_use_spack="false"
+        _test_use_brew="false"
+        _test_use_mamba="false"
+        _test_use_mise="false"
+        _test_use_vcpkg="false"
+        if [[ "$extra_context" == *"_use_spack=true"* ]]; then _test_use_spack="true"; fi
+        if [[ "$extra_context" == *"_use_brew=true"* ]] || [[ "$extra_context" == *"_use_brew=y"* ]]; then _test_use_brew="true"; fi
+        if [[ "$extra_context" == *"_use_mamba=true"* ]] || [[ "$extra_context" == *"_use_mamba=y"* ]]; then _test_use_mamba="true"; fi
+        if [[ "$extra_context" == *"_use_mise=true"* ]] || [[ "$extra_context" == *"_use_mise=y"* ]]; then _test_use_mise="true"; fi
+        if [[ "$extra_context" == *"_use_vcpkg=true"* ]] || [[ "$extra_context" == *"_use_vcpkg=y"* ]]; then _test_use_vcpkg="true"; fi
+        # Note: USE_* flags are determined by actual tool sources in extra_context,
+        # NOT by template-meta.toml's supported tools list.
+        # Derive PACKAGE_MANAGER_PREFERENCE from USE_* flags (matching apply-the-template logic)
+        _test_pkg_pref=""
+        if [[ "$_test_use_brew" == "true" ]]; then _test_pkg_pref="${_test_pkg_pref:+$_test_pkg_pref,}brew"; fi
+        if [[ "$_test_use_spack" == "true" ]]; then _test_pkg_pref="${_test_pkg_pref:+$_test_pkg_pref,}spack"; fi
+        if [[ "$_test_use_mamba" == "true" ]]; then _test_pkg_pref="${_test_pkg_pref:+$_test_pkg_pref,}mamba"; fi
+        if [[ "$_test_use_mise" == "true" ]]; then _test_pkg_pref="${_test_pkg_pref:+$_test_pkg_pref,}mise"; fi
+        if [[ "$_test_use_vcpkg" == "true" ]]; then _test_pkg_pref="${_test_pkg_pref:+$_test_pkg_pref,}vcpkg"; fi
+        if [ -z "$_test_pkg_pref" ]; then _test_pkg_pref="spack"; fi
+        _test_pkg_pref="${TEST_PKG_MANAGER_PREFERENCE:-$_test_pkg_pref}"
         {
           echo "# Machine-specific project configuration"
           echo "# Generated by test-the-template for testing"
           echo "PYTHON_PATH=\"\""
-          echo "USE_SPACK=\"true\""
+          echo "USE_SPACK=\"${_test_use_spack}\""
+          echo "USE_MAMBA=\"${_test_use_mamba}\""
+          echo "USE_BREW=\"${_test_use_brew}\""
+          echo "USE_MISE=\"${_test_use_mise}\""
+          echo "USE_VCPKG=\"${_test_use_vcpkg}\""
+          echo "PACKAGE_MANAGER_PREFERENCE=\"${_test_pkg_pref}\""
         } > "$projdir/.project-config"
-        echo "Generated .project-config with USE_SPACK=true"
+        echo "Generated .project-config (USE_SPACK=$_test_use_spack, USE_BREW=$_test_use_brew, USE_MISE=$_test_use_mise, USE_VCPKG=$_test_use_vcpkg, PKG_PREF=$_test_pkg_pref)"
       fi
     fi
     # Run prek auto-update before setup to ensure hooks are installed with latest versions
@@ -1791,6 +2359,18 @@ upgrade-vcpkg:
 # Uninstall vcpkg (only if installed via install-vcpkg)
 uninstall-vcpkg:
     ./scripts/uninstall-vcpkg.sh
+
+# Install Homebrew (brew) package manager
+install-brew:
+    ./scripts/install-brew.sh
+
+# Upgrade Homebrew to the latest version
+upgrade-brew:
+    ./scripts/upgrade-brew.sh
+
+# Uninstall Homebrew (only if installed via install-brew)
+uninstall-brew:
+    ./scripts/uninstall-brew.sh
 
 # ------------------------------------------------------------------------------
 # LXD Container Testing

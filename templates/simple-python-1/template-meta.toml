@@ -15,7 +15,7 @@ dependency_format = "poetry"
 [environment]
 # List of environment management tools this template uses
 # Values: "spack" | "mise" | "mamba" | "none"
-tools = ["spack"]
+tools = ["spack", "brew"]
 
 # Spack-specific configuration
 [environment.spack]
@@ -26,3 +26,7 @@ categories = ["python"]
 # mise-specific configuration (empty for this template)
 [environment.mise]
 categories = []
+
+# brew-specific configuration
+[environment.brew]
+categories = ["python"]

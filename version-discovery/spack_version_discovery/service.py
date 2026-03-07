@@ -21,6 +21,7 @@ from spack_version_discovery.sources.base import VersionSourceBase
 
 if TYPE_CHECKING:
     from spack_version_discovery.sorter import SortingConfig
+from spack_version_discovery.sources.brew import BrewRemoteSource, BrewSource
 from spack_version_discovery.sources.mamba import MambaRemoteSource, MambaSource
 from spack_version_discovery.sources.mise import MiseRemoteSource, MiseSource
 from spack_version_discovery.sources.pyenv import PyenvRemoteSource, PyenvSource
@@ -60,13 +61,15 @@ class VersionDiscoveryService:
         3. MiseSource (85) - Installed via mise
         4. PyenvSource (85) - Installed via pyenv
         5. MambaSource (85) - Installed in mamba/conda environments
-        6. VcpkgSource (80) - Installed via vcpkg
-        7. MiseRemoteSource (75) - Available for download via mise
-        8. MambaRemoteSource (75) - Available in conda-forge/channels
-        9. SpackBuildcacheSource (70) - Pre-built Spack binaries
-        10. VcpkgRemoteSource (70) - Available for download via vcpkg
-        11. PyenvRemoteSource (70) - Available for download via pyenv
-        12. SpackRepositorySource (50) - Requires compilation from source
+        6. BrewSource (82) - Installed via Homebrew
+        7. VcpkgSource (80) - Installed via vcpkg
+        8. MiseRemoteSource (75) - Available for download via mise
+        9. MambaRemoteSource (75) - Available in conda-forge/channels
+        10. BrewRemoteSource (72) - Available for download via Homebrew
+        11. SpackBuildcacheSource (70) - Pre-built Spack binaries
+        12. VcpkgRemoteSource (70) - Available for download via vcpkg
+        13. PyenvRemoteSource (70) - Available for download via pyenv
+        14. SpackRepositorySource (50) - Requires compilation from source
         """
         return [
             # Installed sources (highest priority)
@@ -75,10 +78,12 @@ class VersionDiscoveryService:
             MiseSource(),
             PyenvSource(),
             MambaSource(),
+            BrewSource(),
             VcpkgSource(),
             # Remote/available sources (lower priority - require download)
             MiseRemoteSource(),
             MambaRemoteSource(),
+            BrewRemoteSource(),
             SpackBuildcacheSource(),
             VcpkgRemoteSource(),
             PyenvRemoteSource(),

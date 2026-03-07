@@ -1,0 +1,15 @@
+# packages.toml -- Unified package declarations for {{ cookiecutter.project_name }}
+# This file declares tool requirements in a manager-agnostic way.
+# pkg-ensure.sh reads this file and resolves each tool to the best available
+# package manager based on .project-config preferences.
+
+[meta]
+template = "simple-python-1"
+
+[tools.python]
+version = "{{ cookiecutter._python_version }}"
+backends = ["brew", "spack", "mamba"]
+brew_formula = "python@3"
+spack_spec = "python"
+mamba_package = "python"
+versioned = true

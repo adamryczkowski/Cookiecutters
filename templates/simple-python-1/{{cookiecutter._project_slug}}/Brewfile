@@ -1,0 +1,3 @@
+# Brewfile - Homebrew dependencies
+# Install with: brew bundle
+brew "python@{{ cookiecutter._python_version.split('.')[:2] | join('.') }}"

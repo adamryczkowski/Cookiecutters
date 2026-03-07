@@ -339,10 +339,10 @@ class MiseRemoteSource(VersionSourceBase):
         return versions
 
     def _is_standard_version(self, version_str: str) -> bool:
-        """Check if a version string looks like a standard semantic version."""
-        # Match versions like 3.12.0, 3.12, 20.0.0, etc.
+        """Check if a version string looks like a standard version."""
+        # Match dotted versions (3.12.0, 3.12, 20.0.0) or date-based versions (20250308)
         # Exclude versions with prefixes like pypy-, anaconda-, etc.
-        return bool(re.match(r"^\d+\.\d+(\.\d+)?$", version_str))
+        return bool(re.match(r"^\d+(\.\d+)*$", version_str))
 
     def _get_remediation_hint(self, error: Exception) -> str | None:
         """Get remediation hint for mise errors."""

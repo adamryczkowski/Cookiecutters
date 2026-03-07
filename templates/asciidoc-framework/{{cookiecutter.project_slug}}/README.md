@@ -10,11 +10,9 @@ This project is generated from the "asciidoc-framework" Cookiecutter template. I
 
 ## Quick start
 
-1) Install toolchain via mise and gems via Bundler:
+1) Ensure Ruby, Java, and Graphviz are available on PATH, then install gems via Bundler:
 
 ```bash
-mise trust -y .
-mise install
 just setup
 ```
 
@@ -44,7 +42,6 @@ just check   # lint + build
 
 ## Development workflow
 
-- Manage runtimes with mise (.mise.toml pins Ruby and related tooling as needed).
 - Gems are installed in an isolated vendor/bundle directory and invoked with bundle exec from the provided scripts.
 - Complex shell logic is delegated to scripts/:
   - build-html.sh / build-pdf.sh
@@ -75,14 +72,13 @@ This will run formatting and quick lint checks over the repository and then perf
 - scripts/
   - setup.sh, build-*.sh, serve.sh, watch.sh, lint.sh, check.sh
 - justfile                   # Primary interface for common tasks
-- mise.toml                  # Toolchain pinning (Ruby, etc.)
 - typos.toml                 # Example typo checker configuration (adjust as desired)
 - .editorconfig              # Consistent editor settings
 
 ## Notes
 
 - Diagrams render offline via asciidoctor-diagram; no external services (e.g., Kroki) are required.
-- Ensure any diagram backends you choose (e.g., PlantUML, Graphviz) are available locally. The template prefers provisioning via mise when possible.
+- Ensure any diagram backends you choose (e.g., PlantUML, Graphviz) are available locally.
 
 ## References
 

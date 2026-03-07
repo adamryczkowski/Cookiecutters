@@ -15,7 +15,7 @@ dependency_format = "poetry"
 [environment]
 # List of environment management tools this template uses
 # Values: "spack" | "mise" | "mamba" | "none"
-tools = ["spack", "mise", "mamba"]
+tools = ["spack", "mise", "mamba", "brew"]
 
 # Spack-specific configuration
 [environment.spack]
@@ -31,6 +31,10 @@ categories = ["node", "protoc"]
 [environment.mamba]
 # Categories of packages this template needs from mamba/conda
 categories = ["python"]
+
+# brew-specific configuration
+[environment.brew]
+categories = ["python", "nodejs", "protobuf"]
 
 # Tool version constraints for version discovery
 # These constraints limit which versions can be auto-selected for testing

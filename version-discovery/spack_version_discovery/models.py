@@ -26,6 +26,9 @@ class VersionSource(str, Enum):
     # Vcpkg sources (C/C++ build tools)
     VCPKG = "vcpkg"  # Installed via vcpkg
     VCPKG_REMOTE = "vcpkg_remote"  # Available for download via vcpkg
+    # Homebrew sources
+    BREW = "brew"  # Installed via Homebrew
+    BREW_REMOTE = "brew_remote"  # Available for download via Homebrew
 
 
 class VersionInfo(BaseModel):

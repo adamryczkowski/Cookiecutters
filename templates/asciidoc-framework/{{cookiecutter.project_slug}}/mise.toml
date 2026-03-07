@@ -1,3 +1,4 @@
+{% if cookiecutter._ruby_source in ['', 'mise', 'mise_remote'] %}
 # mise.toml - Tool version management for {{ cookiecutter.project_title }}
 # See: https://mise.jdx.dev/configuration.html
 #
@@ -5,13 +6,20 @@
 # doesn't compile with OpenSSL support (missing --with-openssl-dir in configure).
 # This causes "Could not load OpenSSL" errors when running bundler/gem.
 
-[settings]
+[settings.ruby]
 # Use precompiled Ruby binaries instead of building from source
 # This avoids needing build dependencies like libyaml-dev, libssl-dev, etc.
 # Precompiled binaries are provided by ruby-lang.org and have full OpenSSL support
-ruby.compile = false
+compile = false
 
 [tools]
 # Ruby runtime for Asciidoctor toolchain
 # mise-installed Ruby has proper OpenSSL support
 ruby = "{{ cookiecutter._ruby_version }}"
+{% else %}
+# mise.toml - Tool version management for {{ cookiecutter.project_title }}
+# See: https://mise.jdx.dev/configuration.html
+#
+# Ruby is managed via {{ cookiecutter._ruby_source }} (not mise).
+# This file is kept as a placeholder for future tool additions.
+{% endif %}

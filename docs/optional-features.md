@@ -15,6 +15,7 @@ Templates support optional features that allow users to customize generated proj
 | `spack` | Spack environment management | Python, Rust, C++, AsciiDoc |
 | `mise` | mise tool version management | Rust, Slidev, Flutter |
 | `mamba` | mamba/micromamba environment | Python |
+| `brew` | Homebrew package management | Python, Streamlit |
 
 ### Development Tools
 
@@ -110,28 +111,29 @@ logger.log_all(messages)
 
 ### Python Templates
 
-| Template | Spack | mamba | mise | pre_commit | coverage |
-|----------|-------|-------|------|------------|----------|
-| `simple-python-1` | opt | opt | - | ✓ | ✓ |
-| `mcp-server-python` | opt | opt | - | ✓ | ✓ |
-| `complex-python-1` | opt | opt | - | ✓ | ✓ |
+| Template | Spack | mamba | mise | brew | pre_commit | coverage |
+|----------|-------|-------|------|------|------------|----------|
+| `simple-python-1` | opt | opt | - | opt | ✓ | ✓ |
+| `mcp-server-python` | opt | opt | - | opt | ✓ | ✓ |
+| `complex-python-1` | opt | opt | - | - | ✓ | ✓ |
 
 ### C++ Templates
 
-| Template | Spack | mamba | mise | pre_commit | coverage |
-|----------|-------|-------|------|------------|----------|
-| `simple-cpp23` | req | - | - | ✓ | ✓ |
-| `nanobind-cpp23-poetry` | req | - | - | ✓ | ✓ |
+| Template | Spack | mamba | mise | brew | pre_commit | coverage |
+|----------|-------|-------|------|------|------------|----------|
+| `simple-cpp23` | req | - | - | - | ✓ | ✓ |
+| `nanobind-cpp23-poetry` | req | - | - | - | ✓ | ✓ |
 
 ### Other Templates
 
-| Template | Spack | mamba | mise | pre_commit | coverage |
-|----------|-------|-------|------|------------|----------|
-| `simple-rust` | opt | - | opt | ✓ | ✓ |
-| `bash` | - | - | - | ✓ | - |
-| `slidev-presentation` | opt | - | opt | ✓ | - |
-| `asciidoc-framework` | opt | - | - | ✓ | - |
-| `flutter-cpp-ffi` | req | - | req | ✓ | - |
+| Template | Spack | mamba | mise | brew | pre_commit | coverage |
+|----------|-------|-------|------|------|------------|----------|
+| `simple-rust` | opt | - | opt | - | ✓ | ✓ |
+| `bash` | - | - | - | - | ✓ | - |
+| `slidev-presentation` | opt | - | opt | - | ✓ | - |
+| `asciidoc-framework` | opt | - | - | - | ✓ | - |
+| `flutter-cpp-ffi` | req | - | req | - | ✓ | - |
+| `streamlit-component` | opt | opt | opt | opt | ✓ | - |
 
 Legend: `req` = required, `opt` = optional, `-` = not applicable, `✓` = always enabled
 
@@ -161,6 +163,13 @@ When `use_mise=n`:
 - `mise.toml` or `.mise.toml`
 - `scripts/mise-ensure.sh`
 - `.mise-activate.sh` (if present)
+
+### brew Feature
+
+When `use_brew=n`:
+
+- `Brewfile`
+- `scripts/brew-ensure.sh`
 
 ## Implementing Features in New Templates
 

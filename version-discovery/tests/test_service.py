@@ -323,10 +323,10 @@ class TestVersionDiscoveryServiceIntegration:
 
     def test_default_sources_registered(self, service: VersionDiscoveryService) -> None:
         """Test that default sources are registered."""
-        # Service should have all twelve source types by default:
+        # Service should have all fourteen source types by default:
         # - 1 system source (SYSTEM_PATH)
-        # - 4 installed sources (MISE, PYENV, MAMBA, VCPKG)
-        # - 4 remote sources (MISE_REMOTE, PYENV_REMOTE, MAMBA_REMOTE, VCPKG_REMOTE)
+        # - 5 installed sources (MISE, PYENV, MAMBA, VCPKG, BREW)
+        # - 5 remote sources (MISE_REMOTE, PYENV_REMOTE, MAMBA_REMOTE, VCPKG_REMOTE, BREW_REMOTE)
         # - 3 spack sources (SPACK_INSTALLED, SPACK_BUILDCACHE, SPACK_REPOSITORY)
         source_types = {s.source_type for s in service.sources}
 
@@ -345,13 +345,17 @@ class TestVersionDiscoveryServiceIntegration:
         assert VersionSource.MAMBA_REMOTE in source_types
         assert VersionSource.VCPKG_REMOTE in source_types
 
+        # Brew sources
+        assert VersionSource.BREW in source_types
+        assert VersionSource.BREW_REMOTE in source_types
+
         # Spack sources
         assert VersionSource.SPACK_INSTALLED in source_types
         assert VersionSource.SPACK_BUILDCACHE in source_types
         assert VersionSource.SPACK_REPOSITORY in source_types
 
         # Verify total count
-        assert len(service.sources) == 12
+        assert len(service.sources) == 14
 
     def test_process_metafile_from_file(
         self, service: VersionDiscoveryService, sample_metafile: Path

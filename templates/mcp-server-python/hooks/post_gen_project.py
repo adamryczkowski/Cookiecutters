@@ -29,6 +29,7 @@ COOKIECUTTER_CONTEXT = {
     "package_name": "{{ cookiecutter.package_name }}",
     "_python_version": "{{ cookiecutter._python_version }}",
     "_use_mamba": "{{ cookiecutter._use_mamba }}",
+    "_use_brew": "{{ cookiecutter._use_brew }}",
     "_use_direnv": "{{ cookiecutter._use_direnv }}",
     "_use_spack": "{{ cookiecutter._use_spack }}",
 }

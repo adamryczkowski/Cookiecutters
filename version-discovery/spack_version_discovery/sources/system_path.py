@@ -2,6 +2,7 @@
 
 import os
 import re
+import shutil
 from pathlib import Path
 
 from spack_version_discovery.models import ToolRequirement, VersionInfo, VersionSource
@@ -33,6 +34,24 @@ TOOL_VERSION_COMMANDS: dict[str, tuple[list[str], str]] = {
         r"version\s+[\"']?(\d+(?:\.\d+(?:\.\d+)?)?(?:_\d+)?)[\"']?",
     ),
     "java": (["-version"], r"version\s+[\"']?(\d+(?:\.\d+(?:\.\d+)?)?(?:_\d+)?)[\"']?"),
+    # pdflatex (part of TeX Live) - extract TeX Live year
+    # Output: "pdfTeX 3.141592653-2.6-1.40.26 (TeX Live 2024)"
+    "pdflatex": (["--version"], r"TeX Live\s+(\d{4})"),
+    # pdf2svg has no --version flag, detection will fall through gracefully
+    # Parser generators
+    "bison": (["--version"], r"bison.*\s+(\d+\.\d+(?:\.\d+)?)"),
+    "flex": (["--version"], r"flex\s+(\d+\.\d+(?:\.\d+)?)"),
+    # Library detection via config tools
+    "xml2-config": (["--version"], r"(\d+\.\d+(?:\.\d+)?)"),
+    "pkg-config-libffi": (["--modversion", "libffi"], r"(\d+\.\d+(?:\.\d+)?)"),
+    "pkg-config-cairo": (["--modversion", "cairo"], r"(\d+\.\d+(?:\.\d+)?)"),
+    "pkg-config-pango": (["--modversion", "pango"], r"(\d+\.\d+(?:\.\d+)?)"),
+    "pkg-config-gdk-pixbuf": (["--modversion", "gdk-pixbuf-2.0"], r"(\d+\.\d+(?:\.\d+)?)"),
+    "pkg-config-fontconfig": (["--modversion", "fontconfig"], r"(\d+\.\d+(?:\.\d+)?)"),
+    "pkg-config-libjpeg": (["--modversion", "libjpeg"], r"(\d+\.\d+(?:\.\d+)?)"),
+    # Fontconfig and graphviz have CLI utilities
+    "fc-list": (["--version"], r"fontconfig version\s+(\d+\.\d+(?:\.\d+)?)"),
+    "dot": (["-V"], r"graphviz version\s+(\d+\.\d+(?:\.\d+)?)"),
 }
 
 # Tools that have versioned variants with version suffix patterns
@@ -51,6 +70,16 @@ VERSIONED_TOOL_SUFFIX_PATTERNS: dict[str, str] = {
 TOOL_ALIASES: dict[str, list[str]] = {
     "llvm": ["llvm-config", "clang"],  # LLVM is often accessed via llvm-config or clang
     "rust": ["rustc"],  # Rust toolchain is accessed via rustc
+    "texlive": ["pdflatex"],
+    "graphviz": ["dot"],
+    # Library packages — detected via pkg-config
+    "libffi": ["pkg-config-libffi"],
+    "libxml2": ["xml2-config"],
+    "gdk-pixbuf": ["pkg-config-gdk-pixbuf"],
+    "cairo": ["pkg-config-cairo"],
+    "pango": ["pkg-config-pango"],
+    "fontconfig": ["fc-list", "pkg-config-fontconfig"],
+    "libjpeg-turbo": ["pkg-config-libjpeg"],
 }
 
 # Tools that require additional capability checks beyond just version detection
@@ -213,16 +242,36 @@ class SystemPathSource(VersionSourceBase):
         if tool_name in TOOL_ALIASES:
             base_names.extend(TOOL_ALIASES[tool_name])
 
-        # Find all versioned executables for each base name
-        all_executables = []
+        # Separate real executables from pkg-config pseudo-aliases
+        real_names = []
+        pkg_config_aliases = []
         for base_name in base_names:
+            if base_name.startswith("pkg-config-"):
+                pkg_config_aliases.append(base_name)
+            else:
+                real_names.append(base_name)
+
+        # Find all versioned executables for real tool names
+        all_executables: list[tuple[str, str]] = []  # (tool_path, version_key)
+        for base_name in real_names:
             executables = self._find_versioned_executables(base_name, path_dirs)
-            all_executables.extend(executables)
+            for exe in executables:
+                # Use the alias name as version_key so _get_version picks up
+                # the correct command/pattern from TOOL_VERSION_COMMANDS
+                all_executables.append((exe, base_name))
+
+        # Handle pkg-config pseudo-aliases: find `pkg-config` binary and
+        # use it with the alias-specific args (e.g., --modversion libffi)
+        pkg_config_path = None
+        if pkg_config_aliases:
+            pkg_config_path = shutil.which("pkg-config")
+            if pkg_config_path:
+                for alias in pkg_config_aliases:
+                    all_executables.append((pkg_config_path, alias))
 
         # Get version information for each executable
-        for tool_path in all_executables:
-            # Use the base tool name for version extraction pattern
-            version = self._get_version(tool_name, tool_path)
+        for tool_path, version_key in all_executables:
+            version = self._get_version(version_key, tool_path)
             if not version:
                 continue
 
@@ -240,17 +289,53 @@ class SystemPathSource(VersionSourceBase):
 
             seen_versions.add(version)
 
+            # For pkg-config detections, resolve the actual library prefix
+            # (e.g., /usr) instead of reporting the pkg-config binary path
+            effective_path = Path(tool_path)
+            if version_key.startswith("pkg-config-") and pkg_config_path:
+                prefix = self._get_pkg_config_prefix(version_key, pkg_config_path)
+                if prefix:
+                    effective_path = Path(prefix)
+
             versions.append(
                 VersionInfo(
                     version=version,
                     source=self.source_type,
-                    path=Path(tool_path),
+                    path=effective_path,
                     is_installed=True,
                     priority=self.priority,
                 )
             )
 
         return versions
+
+    def _get_pkg_config_prefix(self, alias: str, pkg_config_path: str) -> str | None:
+        """Get the installation prefix for a library via pkg-config."""
+        # Extract the pkg-config module name from TOOL_VERSION_COMMANDS
+        if alias not in TOOL_VERSION_COMMANDS:
+            return None
+        args, _ = TOOL_VERSION_COMMANDS[alias]
+        # args is like ["--modversion", "libffi"] -- the module name is the last arg
+        if len(args) < 2:
+            return None
+        module_name = args[-1]
+
+        try:
+            result = run_command(
+                pkg_config_path,
+                "--variable=prefix",
+                module_name,
+                timeout=5.0,
+                env={**os.environ, "LC_ALL": "C"},
+            )
+            if result.returncode == 0:
+                prefix = result.stdout.strip()
+                if prefix and os.path.isdir(prefix):
+                    return prefix
+        except (OSError, ValueError):
+            pass
+
+        return None
 
     def _get_version(self, tool_name: str, tool_path: str) -> str | None:
         """Extract version from a tool."""

@@ -12,6 +12,7 @@
   "_streamlit_version": "1.53.0",
   "_use_spack": "n",
   "_use_mamba": "n",
+  "_use_brew": "n",
   "_use_mise": "n",
   "_use_direnv": "n",
   "include_visual_tests": ["y", "n"],

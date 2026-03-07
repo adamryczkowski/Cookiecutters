@@ -24,11 +24,19 @@ SPACK_REPO_URL="${SPACK_REPO_URL:-https://github.com/spack/spack.git}"
 
 # Compiler configuration from cookiecutter
 GCC_VERSION="{{ cookiecutter._gcc_version }}"
+GCC_SOURCE="{{ cookiecutter._gcc_source }}"
+GCC_EXTERNAL_PREFIX="{{ cookiecutter._gcc_external_prefix }}"
 LLVM_VERSION="{{ cookiecutter._llvm_version }}"
+LLVM_SOURCE="{{ cookiecutter._llvm_source }}"
+LLVM_EXTERNAL_PREFIX="{{ cookiecutter._llvm_external_prefix }}"
 
 # Build tools configuration from cookiecutter
 CMAKE_VERSION="{{ cookiecutter._cmake_version }}"
+CMAKE_SOURCE="{{ cookiecutter._cmake_source }}"
+CMAKE_EXTERNAL_PREFIX="{{ cookiecutter._cmake_external_prefix }}"
 NINJA_VERSION="{{ cookiecutter._ninja_version }}"
+NINJA_SOURCE="{{ cookiecutter._ninja_source }}"
+NINJA_EXTERNAL_PREFIX="{{ cookiecutter._ninja_external_prefix }}"
 
 # Minimum versions for modern C++ support
 MIN_GCC_VERSION=14
@@ -57,6 +65,20 @@ function log_warn() {
 
 function log_error() {
 	echo -e "${RED}[spack-ensure]${NC} $*" >&2
+}
+
+# Check if a tool source is non-spack (brew, system_path, mise, etc.)
+# These tools are already installed externally and should not be installed via Spack
+function is_external_source() {
+	local source="$1"
+	case "$source" in
+		brew | brew-install | brew_remote | system_path | mise | mise_remote)
+			return 0
+			;;
+		*)
+			return 1
+			;;
+	esac
 }
 
 # Validate compiler version meets requirements
@@ -156,12 +178,24 @@ function setup_spack_env() {
 # Ensure a compiler is available in Spack
 function ensure_compiler() {
 	local spack_pkg="$1"
-
-	log_info "Checking for $spack_pkg in Spack..."
+	local source="${2:-}"
+	local external_prefix="${3:-}"
 
 	# Extract package name and version (e.g., "llvm@20.1.8" -> "llvm" and "20.1.8")
 	local pkg_name="${spack_pkg%%@*}"
 	local pkg_version="${spack_pkg#*@}"
+
+	# If the tool comes from an external source (brew, system, etc.), skip spack install
+	if [[ -n "$source" ]] && is_external_source "$source"; then
+		log_info "$pkg_name@$pkg_version provided externally ($source)"
+		if [[ -n "$external_prefix" ]]; then
+			log_info "Registering $pkg_name as external in Spack (prefix: $external_prefix)"
+		fi
+		spack external find "$pkg_name" 2>/dev/null || true
+		return 0
+	fi
+
+	log_info "Checking for $spack_pkg in Spack..."
 
 	# Extract major version for compatibility check (e.g., "20.1.8" -> "20")
 	local major_version="${pkg_version%%.*}"
@@ -200,15 +234,49 @@ function ensure_compilers() {
 	local gcc_version="$1"
 	local llvm_version="$2"
 
-	# Install GCC
-	ensure_compiler "gcc@${gcc_version}"
+	# Install GCC (pass source and prefix for external detection)
+	ensure_compiler "gcc@${gcc_version}" "$GCC_SOURCE" "$GCC_EXTERNAL_PREFIX"
 
 	# Install LLVM
-	ensure_compiler "llvm@${llvm_version}"
+	ensure_compiler "llvm@${llvm_version}" "$LLVM_SOURCE" "$LLVM_EXTERNAL_PREFIX"
 
 	# Register all compilers with Spack
 	log_info "Registering compilers with Spack..."
 	spack compiler find 2>/dev/null || true
+
+	return 0
+}
+
+# Ensure a build tool is available in Spack
+function ensure_build_tool() {
+	local pkg_name="$1"
+	local pkg_version="$2"
+	local source="${3:-}"
+	local external_prefix="${4:-}"
+
+	# If the tool comes from an external source (brew, system, etc.), skip spack install
+	if [[ -n "$source" ]] && is_external_source "$source"; then
+		log_info "$pkg_name@$pkg_version provided externally ($source)"
+		if [[ -n "$external_prefix" ]]; then
+			log_info "Registering $pkg_name as external in Spack (prefix: $external_prefix)"
+		fi
+		spack external find "$pkg_name" 2>/dev/null || true
+		return 0
+	fi
+
+	log_info "Checking for ${pkg_name}@=${pkg_version} in Spack..."
+
+	# Check if already installed (exact version)
+	if ! spack find "${pkg_name}@=${pkg_version}" >/dev/null 2>&1; then
+		log_info "Installing ${pkg_name}@=${pkg_version} via Spack..."
+		if ! spack install "${pkg_name}@=${pkg_version}"; then
+			log_error "Failed to install ${pkg_name}@=${pkg_version}"
+			return 1
+		fi
+		log_info "${pkg_name}@=${pkg_version} installed successfully"
+	else
+		log_info "${pkg_name}@=${pkg_version} is already installed in Spack"
+	fi
 
 	return 0
 }
@@ -218,33 +286,8 @@ function ensure_build_tools() {
 	local cmake_version="$1"
 	local ninja_version="$2"
 
-	log_info "Checking for cmake@=${cmake_version} in Spack..."
-
-	# Check if cmake is already installed (exact version)
-	if ! spack find "cmake@=${cmake_version}" >/dev/null 2>&1; then
-		log_info "Installing cmake@=${cmake_version} via Spack..."
-		if ! spack install "cmake@=${cmake_version}"; then
-			log_error "Failed to install cmake@=${cmake_version}"
-			return 1
-		fi
-		log_info "cmake@=${cmake_version} installed successfully"
-	else
-		log_info "cmake@=${cmake_version} is already installed in Spack"
-	fi
-
-	log_info "Checking for ninja@=${ninja_version} in Spack..."
-
-	# Check if ninja is already installed (exact version)
-	if ! spack find "ninja@=${ninja_version}" >/dev/null 2>&1; then
-		log_info "Installing ninja@=${ninja_version} via Spack..."
-		if ! spack install "ninja@=${ninja_version}"; then
-			log_error "Failed to install ninja@=${ninja_version}"
-			return 1
-		fi
-		log_info "ninja@=${ninja_version} installed successfully"
-	else
-		log_info "ninja@=${ninja_version} is already installed in Spack"
-	fi
+	ensure_build_tool "cmake" "$cmake_version" "$CMAKE_SOURCE" "$CMAKE_EXTERNAL_PREFIX"
+	ensure_build_tool "ninja" "$ninja_version" "$NINJA_SOURCE" "$NINJA_EXTERNAL_PREFIX"
 
 	return 0
 }
@@ -278,12 +321,29 @@ function ensure_project_env() {
 
 	# Check if environment is already fully set up
 	if [[ -d ".spack-env" ]] && [[ -f "spack.lock" ]] && [[ -f ".spack-activate.sh" ]]; then
-		# Check for cmake and ninja in the view
-		local cmake_bin=".spack-env/view/bin/cmake"
-		local ninja_bin=".spack-env/view/bin/ninja"
+		# Check for tools that should be in the spack view
+		# External tools (brew, system) are NOT in the view — only check spack-sourced tools
+		local _all_present=true
 
-		if [[ -x "$cmake_bin" ]] && [[ -x "$ninja_bin" ]]; then
-			log_info "Spack environment already set up with build tools"
+		# GCC: check view only if source is spack
+		if [[ -z "$GCC_SOURCE" ]] || ! is_external_source "$GCC_SOURCE"; then
+			[[ ! -x ".spack-env/view/bin/g++" ]] && _all_present=false
+		fi
+		# LLVM: check view only if source is spack
+		if [[ -z "$LLVM_SOURCE" ]] || ! is_external_source "$LLVM_SOURCE"; then
+			[[ ! -x ".spack-env/view/bin/clang++" ]] && _all_present=false
+		fi
+		# CMake: check view only if source is spack
+		if [[ -z "$CMAKE_SOURCE" ]] || ! is_external_source "$CMAKE_SOURCE"; then
+			[[ ! -x ".spack-env/view/bin/cmake" ]] && _all_present=false
+		fi
+		# Ninja: check view only if source is spack
+		if [[ -z "$NINJA_SOURCE" ]] || ! is_external_source "$NINJA_SOURCE"; then
+			[[ ! -x ".spack-env/view/bin/ninja" ]] && _all_present=false
+		fi
+
+		if [[ "$_all_present" == "true" ]]; then
+			log_info "Spack environment already set up with all required tools"
 			return 0
 		fi
 	fi
@@ -359,11 +419,13 @@ function is_environment_ready() {
 		return 1
 	fi
 
-	# Check if the view directory exists and has content
+	# Check if the view directory exists and has at least some executables
+	# External packages (brew, system) are NOT in the view — only spack-sourced tools
 	local view_bin="$project_dir/.spack-env/view/bin"
-	local cmake_bin="$view_bin/cmake"
 
-	if [[ -d "$view_bin" ]] && [[ -x "$cmake_bin" ]]; then
+	if [[ -d "$view_bin" ]]; then
+		# The environment is set up - spack.lock exists, view is populated
+		# External packages are handled by spack env activate
 		return 0
 	fi
 

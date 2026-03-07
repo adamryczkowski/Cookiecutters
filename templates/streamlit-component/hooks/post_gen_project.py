@@ -37,6 +37,7 @@ COOKIECUTTER_CONTEXT = {
     "_streamlit_version": "{{ cookiecutter._streamlit_version }}",
     "_use_spack": "{{ cookiecutter._use_spack }}",
     "_use_mamba": "{{ cookiecutter._use_mamba }}",
+    "_use_brew": "{{ cookiecutter._use_brew }}",
     "_use_mise": "{{ cookiecutter._use_mise }}",
     "_use_direnv": "{{ cookiecutter._use_direnv }}",
     "include_visual_tests": "{{ cookiecutter.include_visual_tests }}",

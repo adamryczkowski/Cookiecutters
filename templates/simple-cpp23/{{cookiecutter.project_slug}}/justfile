@@ -21,10 +21,12 @@ setup: ensure-tools ensure-spack install-hooks
 # Configure + build a specific compiler/config (compiler: gcc|llvm, build_type: debug|release)
 build compiler="gcc" build_type="debug": (cmake-configure build_type compiler)
     #!/usr/bin/env bash
-    # Source Spack environment to get cmake in PATH
-    if [ -f ".spack-activate.sh" ]; then
-      # shellcheck disable=SC1091
-      source .spack-activate.sh
+    # Load external tool paths and Spack environment
+    CMAKE_EXTERNAL_PREFIX=""
+    if [ -f ".project-config" ]; then source .project-config; fi
+    if [ -f ".spack-activate.sh" ]; then source .spack-activate.sh; fi
+    if [ -n "$CMAKE_EXTERNAL_PREFIX" ] && [ -d "$CMAKE_EXTERNAL_PREFIX/bin" ]; then
+      export PATH="$CMAKE_EXTERNAL_PREFIX/bin:$PATH"
     fi
     bt_raw="{{ build_type }}"
     bt="$(tr '[:lower:]' '[:upper:]' <<<"${bt_raw:0:1}")${bt_raw:1}"
@@ -37,10 +39,12 @@ build-release compiler="gcc": (build compiler "release")
 # Run unit tests for a given tuple (uses ctest in the build dir)
 test-one compiler="gcc" build_type="debug": (build compiler build_type)
     #!/usr/bin/env bash
-    # Source Spack environment to get ctest in PATH
-    if [ -f ".spack-activate.sh" ]; then
-      # shellcheck disable=SC1091
-      source .spack-activate.sh
+    # Load external tool paths and Spack environment
+    CMAKE_EXTERNAL_PREFIX=""
+    if [ -f ".project-config" ]; then source .project-config; fi
+    if [ -f ".spack-activate.sh" ]; then source .spack-activate.sh; fi
+    if [ -n "$CMAKE_EXTERNAL_PREFIX" ] && [ -d "$CMAKE_EXTERNAL_PREFIX/bin" ]; then
+      export PATH="$CMAKE_EXTERNAL_PREFIX/bin:$PATH"
     fi
     bt_raw="{{ build_type }}"
     bt="$(tr '[:lower:]' '[:upper:]' <<<"${bt_raw:0:1}")${bt_raw:1}"
@@ -407,11 +411,29 @@ cmake-configure build_type="debug" compiler="gcc":
     #!/usr/bin/env bash
     set -euo pipefail
 
-    # Source Spack environment to get compilers in PATH
+    # Load external tool paths from .project-config
+    GCC_EXTERNAL_PREFIX=""
+    LLVM_EXTERNAL_PREFIX=""
+    CMAKE_EXTERNAL_PREFIX=""
+    NINJA_EXTERNAL_PREFIX=""
+    if [ -f ".project-config" ]; then
+      # shellcheck disable=SC1091
+      source .project-config
+    fi
+
+    # Source Spack environment to get spack-managed compilers in PATH
     if [ -f ".spack-activate.sh" ]; then
       # shellcheck disable=SC1091
       source .spack-activate.sh
     fi
+
+    # Add external tool prefixes to PATH (for brew/system-provided tools)
+    for _pfx in "$GCC_EXTERNAL_PREFIX" "$LLVM_EXTERNAL_PREFIX" \
+                "$CMAKE_EXTERNAL_PREFIX" "$NINJA_EXTERNAL_PREFIX"; do
+      if [ -n "$_pfx" ] && [ -d "$_pfx/bin" ]; then
+        export PATH="$_pfx/bin:$PATH"
+      fi
+    done
 
     bt_raw="{{ build_type }}"
     comp="{{ compiler }}"

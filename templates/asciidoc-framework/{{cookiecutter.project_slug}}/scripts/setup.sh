@@ -1,13 +1,13 @@
 #!/usr/bin/env bash
 # Setup script for {{ cookiecutter.project_title }} (AsciiDoc docs)
-# - Bootstraps Spack and installs Ruby, Java, Graphviz, PlantUML
+# - Installs tool dependencies
 # - Ensures Bundler is present
 # - Configures Bundler to install gems into vendor/bundle
 # - Installs Gemfile dependencies
 set -euo pipefail
 # Avoid unbound PROMPT_COMMAND under -u in some environments
 PROMPT_COMMAND="${PROMPT_COMMAND-}"
-
+{% if cookiecutter._need_spack == 'y' %}
 # Bootstrap Spack and install tools if spack.yaml exists
 if [ -f "spack.yaml" ]; then
   bash ./scripts/spack-ensure.sh
@@ -22,10 +22,16 @@ if [ -d ".spack-env/view/bin" ]; then
   _spack_bin="$(pwd)/.spack-env/view/bin"
   export PATH="${_spack_bin}:$PATH"
 fi
-
+{% endif %}
+{% if cookiecutter._need_mise == 'y' %}
+# Activate mise environment for Ruby
+if [ -f "mise.toml" ] && command -v mise >/dev/null 2>&1; then
+  eval "$(mise activate bash)"
+fi
+{% endif %}
 # Check Ruby availability
 if ! command -v ruby >/dev/null 2>&1; then
-  echo "Error: Ruby is not available. Run 'just setup' to bootstrap Spack and install Ruby." >&2
+  echo "Error: Ruby is not available. Install Ruby and ensure it is on PATH." >&2
   exit 1
 fi
 

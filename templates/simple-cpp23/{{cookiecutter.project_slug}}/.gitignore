@@ -84,3 +84,4 @@ venv/
 # OS-specific
 .DS_Store
 Thumbs.db
+.project-config

@@ -105,3 +105,6 @@ spack.lock
 
 # Android SDK activation
 .android-sdk-activate.sh
+
+# Machine-specific tool paths
+.project-config

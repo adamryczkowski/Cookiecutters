@@ -5,7 +5,15 @@
   "author_name": "Your Name",
   "author_email": "you@example.com",
   "_gcc_version": "15.2.0",
+  "_gcc_source": "",
+  "_gcc_external_prefix": "",
   "_llvm_version": "20.1.8",
+  "_llvm_source": "",
+  "_llvm_external_prefix": "",
   "_cmake_version": "3.28.3",
-  "_ninja_version": "1.11.1"
+  "_cmake_source": "",
+  "_cmake_external_prefix": "",
+  "_ninja_version": "1.11.1",
+  "_ninja_source": "",
+  "_ninja_external_prefix": ""
 }

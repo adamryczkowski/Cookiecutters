@@ -104,7 +104,17 @@ spack-doctor:
     set -euo pipefail
     echo "=== Spack Environment ==="
     if [ -f ".spack-activate.sh" ]; then
+        GCC_EXTERNAL_PREFIX=""
+        LLVM_EXTERNAL_PREFIX=""
+        CMAKE_EXTERNAL_PREFIX=""
+        NINJA_EXTERNAL_PREFIX=""
+        if [ -f ".project-config" ]; then source .project-config; fi
         source .spack-activate.sh
+        for _pfx in "$GCC_EXTERNAL_PREFIX" "$LLVM_EXTERNAL_PREFIX" "$CMAKE_EXTERNAL_PREFIX" "$NINJA_EXTERNAL_PREFIX"; do
+          if [ -n "$_pfx" ] && [ -d "$_pfx/bin" ]; then
+            export PATH="$_pfx/bin:$PATH"
+          fi
+        done
         echo "CMake: $(cmake --version 2>/dev/null | head -1 || echo 'not found')"
         echo "Ninja: $(ninja --version 2>/dev/null || echo 'not found')"
         echo "GCC: $(g++ --version 2>/dev/null | head -1 || echo 'not found')"
@@ -161,9 +171,19 @@ ensure-tools:
     mise exec -- java -version >/dev/null 2>&1 || { echo "Java not found. Run 'just mise-install' first."; exit 1; }
     command -v prek >/dev/null 2>&1 || { echo "prek not found. Install via pipx."; exit 1; }
     # Check Spack tools (cmake)
+    GCC_EXTERNAL_PREFIX=""
+    LLVM_EXTERNAL_PREFIX=""
+    CMAKE_EXTERNAL_PREFIX=""
+    NINJA_EXTERNAL_PREFIX=""
+    if [ -f ".project-config" ]; then source .project-config; fi
     if [ -f ".spack-activate.sh" ]; then
         source .spack-activate.sh
     fi
+    for _pfx in "$GCC_EXTERNAL_PREFIX" "$LLVM_EXTERNAL_PREFIX" "$CMAKE_EXTERNAL_PREFIX" "$NINJA_EXTERNAL_PREFIX"; do
+      if [ -n "$_pfx" ] && [ -d "$_pfx/bin" ]; then
+        export PATH="$_pfx/bin:$PATH"
+      fi
+    done
     cmake --version >/dev/null 2>&1 || { echo "CMake not found. Run 'just ensure-spack' first."; exit 1; }
 
 # Check development environment health
@@ -201,7 +221,17 @@ doctor:
     echo ""
     echo "=== Spack C++ Toolchain ==="
     if [ -f ".spack-activate.sh" ]; then
+        GCC_EXTERNAL_PREFIX=""
+        LLVM_EXTERNAL_PREFIX=""
+        CMAKE_EXTERNAL_PREFIX=""
+        NINJA_EXTERNAL_PREFIX=""
+        if [ -f ".project-config" ]; then source .project-config; fi
         source .spack-activate.sh
+        for _pfx in "$GCC_EXTERNAL_PREFIX" "$LLVM_EXTERNAL_PREFIX" "$CMAKE_EXTERNAL_PREFIX" "$NINJA_EXTERNAL_PREFIX"; do
+          if [ -n "$_pfx" ] && [ -d "$_pfx/bin" ]; then
+            export PATH="$_pfx/bin:$PATH"
+          fi
+        done
         echo "CMake: $(cmake --version 2>/dev/null | head -1 || echo 'not found')"
         echo "Ninja: $(ninja --version 2>/dev/null || echo 'not found')"
         echo "GCC: $(g++ --version 2>/dev/null | head -1 || echo 'not found')"
@@ -219,10 +249,20 @@ doctor:
 build-native:
     #!/usr/bin/env bash
     set -euo pipefail
-    # Activate Spack environment for C++ tools
+    # Load external tool paths and Spack environment
+    GCC_EXTERNAL_PREFIX=""
+    LLVM_EXTERNAL_PREFIX=""
+    CMAKE_EXTERNAL_PREFIX=""
+    NINJA_EXTERNAL_PREFIX=""
+    if [ -f ".project-config" ]; then source .project-config; fi
     if [ -f ".spack-activate.sh" ]; then
         source .spack-activate.sh
     fi
+    for _pfx in "$GCC_EXTERNAL_PREFIX" "$LLVM_EXTERNAL_PREFIX" "$CMAKE_EXTERNAL_PREFIX" "$NINJA_EXTERNAL_PREFIX"; do
+      if [ -n "$_pfx" ] && [ -d "$_pfx/bin" ]; then
+        export PATH="$_pfx/bin:$PATH"
+      fi
+    done
     mkdir -p native/build
     cmake -S native -B native/build -DCMAKE_BUILD_TYPE=Debug
     cmake --build native/build -j$(nproc 2>/dev/null || echo 4)
@@ -231,10 +271,20 @@ build-native:
 build-native-android arch="arm64-v8a":
     #!/usr/bin/env bash
     set -euo pipefail
-    # Activate Spack environment for C++ tools
+    # Load external tool paths and Spack environment
+    GCC_EXTERNAL_PREFIX=""
+    LLVM_EXTERNAL_PREFIX=""
+    CMAKE_EXTERNAL_PREFIX=""
+    NINJA_EXTERNAL_PREFIX=""
+    if [ -f ".project-config" ]; then source .project-config; fi
     if [ -f ".spack-activate.sh" ]; then
         source .spack-activate.sh
     fi
+    for _pfx in "$GCC_EXTERNAL_PREFIX" "$LLVM_EXTERNAL_PREFIX" "$CMAKE_EXTERNAL_PREFIX" "$NINJA_EXTERNAL_PREFIX"; do
+      if [ -n "$_pfx" ] && [ -d "$_pfx/bin" ]; then
+        export PATH="$_pfx/bin:$PATH"
+      fi
+    done
     if [ -z "${ANDROID_NDK_HOME:-}" ]; then
       echo "ANDROID_NDK_HOME not set" >&2
       exit 1
@@ -255,10 +305,20 @@ build-native-android arch="arm64-v8a":
 test-native: build-native
     #!/usr/bin/env bash
     set -euo pipefail
-    # Activate Spack environment for C++ tools
+    # Load external tool paths and Spack environment
+    GCC_EXTERNAL_PREFIX=""
+    LLVM_EXTERNAL_PREFIX=""
+    CMAKE_EXTERNAL_PREFIX=""
+    NINJA_EXTERNAL_PREFIX=""
+    if [ -f ".project-config" ]; then source .project-config; fi
     if [ -f ".spack-activate.sh" ]; then
         source .spack-activate.sh
     fi
+    for _pfx in "$GCC_EXTERNAL_PREFIX" "$LLVM_EXTERNAL_PREFIX" "$CMAKE_EXTERNAL_PREFIX" "$NINJA_EXTERNAL_PREFIX"; do
+      if [ -n "$_pfx" ] && [ -d "$_pfx/bin" ]; then
+        export PATH="$_pfx/bin:$PATH"
+      fi
+    done
     ctest --test-dir native/build --output-on-failure
 
 # Run Flutter unit tests
@@ -301,10 +361,20 @@ format-dart:
 format-cpp:
     #!/usr/bin/env bash
     set -euo pipefail
-    # Activate Spack environment for clang-format
+    # Load external tool paths and Spack environment
+    GCC_EXTERNAL_PREFIX=""
+    LLVM_EXTERNAL_PREFIX=""
+    CMAKE_EXTERNAL_PREFIX=""
+    NINJA_EXTERNAL_PREFIX=""
+    if [ -f ".project-config" ]; then source .project-config; fi
     if [ -f ".spack-activate.sh" ]; then
         source .spack-activate.sh
     fi
+    for _pfx in "$GCC_EXTERNAL_PREFIX" "$LLVM_EXTERNAL_PREFIX" "$CMAKE_EXTERNAL_PREFIX" "$NINJA_EXTERNAL_PREFIX"; do
+      if [ -n "$_pfx" ] && [ -d "$_pfx/bin" ]; then
+        export PATH="$_pfx/bin:$PATH"
+      fi
+    done
     find native -name "*.cpp" -o -name "*.hpp" -o -name "*.h" | xargs clang-format -i
 
 # Format all code (runs pre-commit formatting hooks)
@@ -415,11 +485,21 @@ upgrade-dependencies: upgrade-spack-dependencies upgrade-flutter-dependencies up
 generate-ffi:
     #!/usr/bin/env bash
     set -euo pipefail
-    # Source Spack environment to get LLVM in PATH
+    # Load external tool paths and Spack environment
+    GCC_EXTERNAL_PREFIX=""
+    LLVM_EXTERNAL_PREFIX=""
+    CMAKE_EXTERNAL_PREFIX=""
+    NINJA_EXTERNAL_PREFIX=""
+    if [ -f ".project-config" ]; then source .project-config; fi
     if [ -f ".spack-activate.sh" ]; then
       # shellcheck disable=SC1091
       source .spack-activate.sh
     fi
+    for _pfx in "$GCC_EXTERNAL_PREFIX" "$LLVM_EXTERNAL_PREFIX" "$CMAKE_EXTERNAL_PREFIX" "$NINJA_EXTERNAL_PREFIX"; do
+      if [ -n "$_pfx" ] && [ -d "$_pfx/bin" ]; then
+        export PATH="$_pfx/bin:$PATH"
+      fi
+    done
     
     # Try to find LLVM prefix dynamically from Spack
     # This is more reliable than using the view, which may not include all shared libs
@@ -593,10 +673,20 @@ clean-android-sdk:
 asan-ubsan:
     #!/usr/bin/env bash
     set -euo pipefail
-    # Activate Spack environment for C++ tools
+    # Load external tool paths and Spack environment
+    GCC_EXTERNAL_PREFIX=""
+    LLVM_EXTERNAL_PREFIX=""
+    CMAKE_EXTERNAL_PREFIX=""
+    NINJA_EXTERNAL_PREFIX=""
+    if [ -f ".project-config" ]; then source .project-config; fi
     if [ -f ".spack-activate.sh" ]; then
         source .spack-activate.sh
     fi
+    for _pfx in "$GCC_EXTERNAL_PREFIX" "$LLVM_EXTERNAL_PREFIX" "$CMAKE_EXTERNAL_PREFIX" "$NINJA_EXTERNAL_PREFIX"; do
+      if [ -n "$_pfx" ] && [ -d "$_pfx/bin" ]; then
+        export PATH="$_pfx/bin:$PATH"
+      fi
+    done
     mkdir -p native/build-asan
     cmake -S native -B native/build-asan \
       -DCMAKE_BUILD_TYPE=Debug \
@@ -609,10 +699,20 @@ asan-ubsan:
 coverage-native:
     #!/usr/bin/env bash
     set -euo pipefail
-    # Activate Spack environment for C++ tools
+    # Load external tool paths and Spack environment
+    GCC_EXTERNAL_PREFIX=""
+    LLVM_EXTERNAL_PREFIX=""
+    CMAKE_EXTERNAL_PREFIX=""
+    NINJA_EXTERNAL_PREFIX=""
+    if [ -f ".project-config" ]; then source .project-config; fi
     if [ -f ".spack-activate.sh" ]; then
         source .spack-activate.sh
     fi
+    for _pfx in "$GCC_EXTERNAL_PREFIX" "$LLVM_EXTERNAL_PREFIX" "$CMAKE_EXTERNAL_PREFIX" "$NINJA_EXTERNAL_PREFIX"; do
+      if [ -n "$_pfx" ] && [ -d "$_pfx/bin" ]; then
+        export PATH="$_pfx/bin:$PATH"
+      fi
+    done
     mkdir -p native/build-coverage
     cmake -S native -B native/build-coverage \
       -DCMAKE_BUILD_TYPE=Debug \

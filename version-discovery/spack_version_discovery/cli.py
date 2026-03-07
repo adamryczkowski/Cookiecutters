@@ -627,9 +627,11 @@ def select(
     path = str(selected.path) if selected.path else ""
     source = selected.source.value
 
-    # For spack_repository, indicate it needs installation
+    # For remote/repository sources, indicate they need installation
     if selected.source.value == "spack_repository":
         source = "spack-install"
+    elif selected.source.value == "brew_remote":
+        source = "brew-install"
 
     # Print to stderr for human-readable output
     stderr_console.print(
@@ -819,9 +821,11 @@ def auto_select(
     path = str(selected.path) if selected.path else ""
     source = selected.source.value
 
-    # For spack_repository, indicate it needs installation
+    # For remote/repository sources, indicate they need installation
     if selected.source == VersionSource.SPACK_REPOSITORY:
         source = "spack-install"
+    elif selected.source == VersionSource.BREW_REMOTE:
+        source = "brew-install"
 
     # Print to stderr for human-readable output
     stderr_console.print(
@@ -1095,12 +1099,24 @@ def template_versions(
             f"[dim]Reading version constraints from {template_meta_path.name}[/dim]"
         )
 
-    # Check if template uses Spack for environment management
+    # Check if template uses Spack/Brew for environment management
     # This is critical for security - we must validate versions have checksums
     env_tools = template_meta.get("environment", {}).get("tools", [])
     template_uses_spack = "spack" in env_tools
+    template_uses_brew = "brew" in env_tools
+    template_uses_mamba = "mamba" in env_tools
+    template_uses_mise = "mise" in env_tools
+    template_uses_vcpkg = "vcpkg" in env_tools
     if template_uses_spack:
         stderr_console.print("[dim]Template uses Spack - validating versions have checksums[/dim]")
+    if template_uses_brew:
+        stderr_console.print("[dim]Template uses Brew - brew integration enabled[/dim]")
+    if template_uses_mamba:
+        stderr_console.print("[dim]Template uses Mamba - mamba integration enabled[/dim]")
+    if template_uses_mise:
+        stderr_console.print("[dim]Template uses Mise - mise integration enabled[/dim]")
+    if template_uses_vcpkg:
+        stderr_console.print("[dim]Template uses vcpkg - vcpkg integration enabled[/dim]")
 
     # Extract tool constraints from template-meta.toml [tools.<name>] sections
     tool_constraints: dict[str, str] = {}
@@ -1225,6 +1241,7 @@ def template_versions(
                         VersionSource.MISE,
                         VersionSource.PYENV,
                         VersionSource.MAMBA,
+                        VersionSource.BREW,
                     }
                     needs_spack_install = selected.source not in already_installed_sources
 
@@ -1332,31 +1349,90 @@ def template_versions(
                 "use_system": use_system,
             }
 
-    # Determine if Spack is needed for any tool
-    # Spack is needed if any tool's source is spack_installed, spack_buildcache, or spack_repository
-    # OR if the template explicitly uses Spack for environment management
+    # Determine if each package manager is needed based on ACTUAL tool sources.
+    # A manager is needed only if at least one tool was resolved from that manager.
+    # Note: template_uses_* indicates the template SUPPORTS a manager, but the
+    # USE_* flags should reflect what was actually selected, not what's supported.
     spack_sources = {"spack_installed", "spack_buildcache", "spack_repository"}
-    use_spack = template_uses_spack or any(
-        info["source"] in spack_sources for info in results.values()
-    )
+    use_spack = any(info["source"] in spack_sources for info in results.values())
 
-    # Log the decision
+    brew_sources = {"brew", "brew_remote"}
+    use_brew = any(info["source"] in brew_sources for info in results.values())
+
+    mamba_sources = {"mamba", "mamba_remote"}
+    use_mamba = any(info["source"] in mamba_sources for info in results.values())
+
+    mise_sources = {"mise", "mise_remote"}
+    use_mise = any(info["source"] in mise_sources for info in results.values())
+
+    vcpkg_sources = {"vcpkg", "vcpkg_remote"}
+    use_vcpkg = any(info["source"] in vcpkg_sources for info in results.values())
+
+    # Log the decisions
     if use_spack:
         stderr_console.print("\n[blue]Spack required:[/blue] Some tools need Spack installation")
     else:
         stderr_console.print(
             "\n[green]Spack not required:[/green] All tools available from system PATH"
         )
+    if use_brew:
+        stderr_console.print("[blue]Brew required:[/blue] Some tools need Brew installation")
+    else:
+        stderr_console.print("[green]Brew not required:[/green] No tools require Brew")
+    if use_mamba:
+        stderr_console.print("[blue]Mamba required:[/blue] Some tools need Mamba installation")
+    else:
+        stderr_console.print("[green]Mamba not required:[/green] No tools require Mamba")
+    if use_mise:
+        stderr_console.print("[blue]Mise required:[/blue] Some tools need Mise installation")
+    else:
+        stderr_console.print("[green]Mise not required:[/green] No tools require Mise")
+    if use_vcpkg:
+        stderr_console.print("[blue]vcpkg required:[/blue] Some tools need vcpkg installation")
+    else:
+        stderr_console.print("[green]vcpkg not required:[/green] No tools require vcpkg")
+
+    # Determine package manager preference order based on what resolved the tools.
+    # Count how many tools each manager resolved to decide preference order.
+    source_counts: dict[str, int] = {}
+    for info in results.values():
+        src = info["source"]
+        # Map source names to manager names
+        if src in ("brew", "brew_remote"):
+            source_counts["brew"] = source_counts.get("brew", 0) + 1
+        elif src in spack_sources:
+            source_counts["spack"] = source_counts.get("spack", 0) + 1
+        elif src in ("mamba", "mamba_remote"):
+            source_counts["mamba"] = source_counts.get("mamba", 0) + 1
+        elif src in ("mise", "mise_remote"):
+            source_counts["mise"] = source_counts.get("mise", 0) + 1
+        elif src in ("vcpkg", "vcpkg_remote"):
+            source_counts["vcpkg"] = source_counts.get("vcpkg", 0) + 1
+    # Sort managers by count (descending) to determine preference
+    pkg_manager_preference = ",".join(
+        mgr for mgr, _ in sorted(source_counts.items(), key=lambda x: -x[1])
+    )
+    if not pkg_manager_preference:
+        pkg_manager_preference = "system"
 
     # Output results
     if output_format == "json":
         output = {k: v["version"] for k, v in results.items()}
         output["_use_spack"] = use_spack
+        output["_use_brew"] = use_brew
+        output["_use_mamba"] = use_mamba
+        output["_use_mise"] = use_mise
+        output["_use_vcpkg"] = use_vcpkg
         print(json_module.dumps(output, indent=2))
     elif output_format == "full":
         full_output = {
             "tools": results,
             "_use_spack": use_spack,
+            "_use_brew": use_brew,
+            "_use_mamba": use_mamba,
+            "_use_mise": use_mise,
+            "_use_vcpkg": use_vcpkg,
+            "_package_manager_preference": pkg_manager_preference,
         }
         print(json_module.dumps(full_output, indent=2))
     else:
@@ -1369,22 +1445,30 @@ def template_versions(
             source_var = var_name.replace("_version", "_source")
             pairs.append(f"{source_var}={info['source']}")
 
-            # For mise/system_path/spack_installed sources, output external prefix
-            # This tells Spack to use the tool as an external package (no rebuild)
-            external_sources = {"mise", "system_path", "spack_installed"}
+            # For mise/system_path/spack_installed/brew sources, output external prefix
+            # This tells the package manager to use the tool as an external package
+            external_sources = {"mise", "system_path", "spack_installed", "brew", "mamba", "vcpkg"}
             if info["source"] in external_sources and info.get("path"):
                 # Extract prefix from path (e.g., /path/to/ruby/bin/ruby -> /path/to/ruby)
                 path = Path(info["path"])
-                # Go up from bin/executable to the prefix directory
-                if path.parent.name == "bin":
+                if path.is_dir():
+                    # Path is a directory (e.g., Cellar path for library-only packages)
+                    # The directory itself is the prefix
+                    prefix = str(path)
+                elif path.parent.name == "bin":
+                    # Go up from bin/executable to the prefix directory
                     prefix = str(path.parent.parent)
                 else:
                     # Some tools might not be in bin/, use parent as prefix
                     prefix = str(path.parent)
                 prefix_var = var_name.replace("_version", "_external_prefix")
                 pairs.append(f"{prefix_var}={prefix}")
-        # Add _use_spack flag
+        # Add _use_spack and _use_brew flags
         pairs.append(f"_use_spack={'true' if use_spack else 'false'}")
+        pairs.append(f"_use_brew={'true' if use_brew else 'false'}")
+        pairs.append(f"_use_mamba={'true' if use_mamba else 'false'}")
+        pairs.append(f"_use_mise={'true' if use_mise else 'false'}")
+        pairs.append(f"_use_vcpkg={'true' if use_vcpkg else 'false'}")
         print(" ".join(pairs))
 
 

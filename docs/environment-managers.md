@@ -163,6 +163,44 @@ source .mamba-activate.sh
 micromamba activate ./.venv
 ```
 
+## Homebrew
+
+[Homebrew](https://brew.sh/) is a popular package manager for macOS and Linux.
+
+### When to Use Homebrew
+
+- macOS development environments
+- Projects needing common development tools
+- When you want simple formula-based package management
+- Cross-platform projects targeting macOS and Linux
+
+### Homebrew Configuration
+
+Templates using Homebrew include a `Brewfile`:
+
+```
+# Brewfile
+brew "python@3.12"
+brew "node@22"
+```
+
+### Homebrew Files
+
+| File | Purpose |
+|------|---------|
+| `Brewfile` | Package specification |
+| `scripts/brew-ensure.sh` | Bootstrap script |
+
+### Using Homebrew in Generated Projects
+
+```bash
+# Initial setup (installs Homebrew if needed, installs Brewfile deps)
+just setup
+
+# Or run directly
+brew bundle install
+```
+
 ## Choosing an Environment Manager
 
 ### Decision Matrix
@@ -177,19 +215,21 @@ micromamba activate ./.venv
 | HPC/Scientific computing | Spack or mamba |
 | Simple tool versioning | mise |
 | Conda package ecosystem | mamba |
+| macOS-native development | Homebrew |
 
 ### Template Defaults
 
 | Template | Default Manager | Alternatives |
 |----------|-----------------|--------------|
-| `simple-python-1` | None (optional) | Spack, mamba |
+| `simple-python-1` | None (optional) | Spack, mamba, brew |
 | `simple-cpp23` | Spack (required) | - |
 | `simple-rust` | None (optional) | Spack, mise |
 | `bash` | None | - |
-| `mcp-server-python` | None (optional) | Spack, mamba |
+| `mcp-server-python` | None (optional) | Spack, mamba, brew |
 | `slidev-presentation` | mise (optional) | Spack |
 | `flutter-cpp-ffi` | Spack + mise | - |
 | `nanobind-cpp23-poetry` | Spack (required) | - |
+| `streamlit-component` | None (optional) | Spack, mamba, mise, brew |
 
 ## Environment Manager API
 

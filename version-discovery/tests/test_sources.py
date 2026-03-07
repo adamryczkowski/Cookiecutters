@@ -5,6 +5,7 @@ from unittest.mock import patch
 import pytest
 from spack_version_discovery.models import ToolRequirement, VersionSource
 from spack_version_discovery.sources.base import VersionSourceBase
+from spack_version_discovery.sources.brew import BrewSource
 from spack_version_discovery.sources.mamba import MambaSource
 from spack_version_discovery.sources.mise import MiseSource
 from spack_version_discovery.sources.pyenv import PyenvSource
@@ -591,3 +592,186 @@ class TestMambaSource:
                 versions = source.discover(requirement)
 
                 assert versions == []
+
+
+class TestBrewSource:
+    """Tests for BrewSource class."""
+
+    @pytest.fixture
+    def source(self) -> BrewSource:
+        """Create a BrewSource instance."""
+        return BrewSource()
+
+    def test_source_type(self, source: BrewSource) -> None:
+        """Test source type is BREW."""
+        assert source.source_type == VersionSource.BREW
+
+    def test_priority(self, source: BrewSource) -> None:
+        """Test default priority (82)."""
+        assert source.priority == 82
+
+    def test_is_available_with_brew(self, source: BrewSource) -> None:
+        """Test is_available returns True when brew is available."""
+        with patch("shutil.which") as mock_which:
+            mock_which.return_value = "/opt/homebrew/bin/brew"
+            assert source.is_available() is True
+
+    def test_is_available_without_brew(self, source: BrewSource) -> None:
+        """Test is_available returns False when brew is not available."""
+        with patch("shutil.which") as mock_which:
+            mock_which.return_value = None
+            with patch("pathlib.Path.exists") as mock_exists:
+                mock_exists.return_value = False
+                assert source.is_available() is False
+
+    def test_discover_installed_versions(self, source: BrewSource) -> None:
+        """Test discovering installed versions from brew."""
+        requirement = ToolRequirement(name="python", version_constraint=">=3.10")
+        brew_output = "python@3.12 3.12.7\npython@3.11 3.11.11\nnode 22.12.0\n"
+        with patch("shutil.which") as mock_which:
+            mock_which.return_value = "/opt/homebrew/bin/brew"
+            with patch("spack_version_discovery.sources.brew.run_command") as mock_run:
+                mock_run.return_value = CommandResult(
+                    returncode=0,
+                    stdout=brew_output,
+                    stderr="",
+                )
+
+                versions = source.discover(requirement)
+
+                assert len(versions) >= 1
+                assert any(v.version == "3.12.7" for v in versions)
+                assert all(v.is_installed is True for v in versions)
+                assert all(v.source == VersionSource.BREW for v in versions)
+
+    def test_discover_no_versions(self, source: BrewSource) -> None:
+        """Test discovering when no versions are installed."""
+        requirement = ToolRequirement(name="python")
+
+        with patch("shutil.which") as mock_which:
+            mock_which.return_value = "/opt/homebrew/bin/brew"
+            with patch("spack_version_discovery.sources.brew.run_command") as mock_run:
+                mock_run.return_value = CommandResult(
+                    returncode=0,
+                    stdout="",
+                    stderr="",
+                )
+
+                versions = source.discover(requirement)
+
+                assert versions == []
+
+    def test_normalize_tool_name_extended_map(self, source: BrewSource) -> None:
+        """Test formula map covers all tools across all templates."""
+        # Core tools already present
+        assert source._normalize_tool_name("python") == "python@3"
+        assert source._normalize_tool_name("python3") == "python@3"
+        assert source._normalize_tool_name("node") == "node"
+        assert source._normalize_tool_name("ruby") == "ruby"
+        assert source._normalize_tool_name("gcc") == "gcc"
+        assert source._normalize_tool_name("llvm") == "llvm"
+        assert source._normalize_tool_name("cmake") == "cmake"
+        assert source._normalize_tool_name("ninja") == "ninja"
+        assert source._normalize_tool_name("java") == "openjdk"
+        assert source._normalize_tool_name("openjdk") == "openjdk"
+        assert source._normalize_tool_name("protobuf") == "protobuf"
+        assert source._normalize_tool_name("graphviz") == "graphviz"
+
+        # New tools added for full template coverage
+        assert source._normalize_tool_name("plantuml") == "plantuml"
+        assert source._normalize_tool_name("texlive") == "texlive"
+        assert source._normalize_tool_name("pdf2svg") == "pdf2svg"
+        assert source._normalize_tool_name("rust") == "rust"
+        assert source._normalize_tool_name("rustc") == "rust"
+        assert source._normalize_tool_name("bison") == "bison"
+        assert source._normalize_tool_name("flex") == "flex"
+        assert source._normalize_tool_name("protoc") == "protobuf"
+
+        # Unknown tools pass through unchanged
+        assert source._normalize_tool_name("unknown-tool") == "unknown-tool"
+
+    def test_brew_formula_map_is_shared(self) -> None:
+        """Test that BrewSource and BrewRemoteSource use the same formula map."""
+        from spack_version_discovery.sources.brew import (
+            BREW_FORMULA_MAP,
+            BrewRemoteSource,
+        )
+
+        brew_source = BrewSource()
+        brew_remote = BrewRemoteSource()
+
+        # Both should use the same shared map
+        for tool_name in BREW_FORMULA_MAP:
+            assert brew_source._normalize_tool_name(tool_name) == brew_remote._normalize_tool_name(
+                tool_name
+            ), f"Formula map mismatch for {tool_name}"
+
+    def test_brew_executable_map_covers_key_tools(self) -> None:
+        """Test that the executable map covers tools where exe != tool name."""
+        from spack_version_discovery.sources.brew import BREW_EXECUTABLE_MAP
+
+        # graphviz -> dot
+        assert "dot" in BREW_EXECUTABLE_MAP["graphviz"]
+        # protobuf -> protoc
+        assert "protoc" in BREW_EXECUTABLE_MAP["protobuf"]
+        # rust -> rustc
+        assert "rustc" in BREW_EXECUTABLE_MAP["rust"]
+        # texlive -> pdflatex
+        assert "pdflatex" in BREW_EXECUTABLE_MAP["texlive"]
+        # python -> python3
+        assert "python3" in BREW_EXECUTABLE_MAP["python"]
+
+    def test_discover_graphviz_installed(self, source: BrewSource) -> None:
+        """Test discovering graphviz (a newly-mapped tool) from brew."""
+        requirement = ToolRequirement(name="graphviz", version_constraint=">=2.0")
+        brew_output = "graphviz 12.2.1\n"
+        with patch("shutil.which") as mock_which:
+            mock_which.return_value = "/opt/homebrew/bin/brew"
+            with patch("spack_version_discovery.sources.brew.run_command") as mock_run:
+                mock_run.return_value = CommandResult(
+                    returncode=0,
+                    stdout=brew_output,
+                    stderr="",
+                )
+
+                versions = source.discover(requirement)
+
+                assert len(versions) >= 1
+                assert any(v.version == "12.2.1" for v in versions)
+                assert all(v.source == VersionSource.BREW for v in versions)
+
+    def test_discover_plantuml_installed(self, source: BrewSource) -> None:
+        """Test discovering plantuml (a newly-mapped tool) from brew."""
+        requirement = ToolRequirement(name="plantuml")
+        brew_output = "plantuml 1.2025.1\n"
+        with patch("shutil.which") as mock_which:
+            mock_which.return_value = "/opt/homebrew/bin/brew"
+            with patch("spack_version_discovery.sources.brew.run_command") as mock_run:
+                mock_run.return_value = CommandResult(
+                    returncode=0,
+                    stdout=brew_output,
+                    stderr="",
+                )
+
+                versions = source.discover(requirement)
+
+                assert len(versions) >= 1
+                assert any(v.version == "1.2025.1" for v in versions)
+
+    def test_discover_rust_installed(self, source: BrewSource) -> None:
+        """Test discovering rust (a newly-mapped tool) from brew."""
+        requirement = ToolRequirement(name="rust")
+        brew_output = "rust 1.85.0\n"
+        with patch("shutil.which") as mock_which:
+            mock_which.return_value = "/opt/homebrew/bin/brew"
+            with patch("spack_version_discovery.sources.brew.run_command") as mock_run:
+                mock_run.return_value = CommandResult(
+                    returncode=0,
+                    stdout=brew_output,
+                    stderr="",
+                )
+
+                versions = source.discover(requirement)
+
+                assert len(versions) >= 1
+                assert any(v.version == "1.85.0" for v in versions)

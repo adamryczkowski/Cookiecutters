@@ -100,17 +100,17 @@ repos:
         language: system
         pass_filenames: true
 
-      # AsciiDoc validation (uses Spack view or bundler)
+      # AsciiDoc validation (uses bundler)
       # Note: This hook requires 'just setup' to be run first
       - id: asciidoctor-validate
         name: Validate AsciiDoc
-        entry: bash -c 'export PATH=".spack-env/view/bin:$PATH"; if command -v bundle
+        entry: bash -c 'if command -v bundle
           >/dev/null 2>&1 && [ -f Gemfile ]; then bundle exec asciidoctor -o /dev/null
           "$@"; else asciidoctor -o /dev/null "$@"; fi' --
         language: system
         types: [asciidoc]
         exclude: ^vendor/bundle/|^build/|^dist/
-{% if cookiecutter.enable_python_plots == 'y' %}
+{% if cookiecutter._enable_python_plots == 'y' %}
 
       # =============================================================================
       # Python Plots Hooks
@@ -120,7 +120,7 @@ repos:
       # Run pytest on plot modules
       - id: plots-pytest
         name: Test Python plots
-        entry: bash -c 'cd plots && pixi run doit test'
+        entry: bash -c 'export PATH="$HOME/.pixi/bin:$PATH"; cd plots && pixi run doit test'
         language: system
         files: ^plots/.*/src/.*\.py$|^plots/.*/tests/.*\.py$
         pass_filenames: false
@@ -129,7 +129,7 @@ repos:
       # Type check plot modules
       - id: plots-mypy
         name: Type check Python plots
-        entry: bash -c 'cd plots && pixi run doit typecheck'
+        entry: bash -c 'export PATH="$HOME/.pixi/bin:$PATH"; cd plots && pixi run doit typecheck'
         language: system
         files: ^plots/.*/src/.*\.py$
         pass_filenames: false

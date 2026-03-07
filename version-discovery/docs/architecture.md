@@ -56,10 +56,11 @@ When a template is instantiated, the `template-versions` command selects version
 │     └─ _node_use_system: true  (endpoint tool)                  │
 │                                                                  │
 │  2. Discover available versions from all sources:               │
-│     ├─ system_path (e.g., mise, nvm, system packages)           │
+│     ├─ system_path (e.g., mise, nvm, brew, system packages)     │
 │     ├─ spack_installed                                          │
 │     ├─ spack_buildcache                                         │
-│     └─ spack_repository                                         │
+│     ├─ spack_repository                                         │
+│     └─ brew (Homebrew formulae)                                 │
 │                                                                  │
 │  3. Filter by version constraint (>= default version)           │
 │                                                                  │
