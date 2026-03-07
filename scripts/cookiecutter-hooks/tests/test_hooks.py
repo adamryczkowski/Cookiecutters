@@ -458,8 +458,8 @@ class TestAsciidocFrameworkHook:
         assert scripts == ["check-remote-ahead.sh"]
 
     def test_get_files_to_remove_math_disabled(self, tmp_project: Path) -> None:
-        """AsciidocFrameworkHook removes math files when enable_math=n."""
-        context: dict[str, Any] = {"enable_math": "n", "enable_python_plots": "n"}
+        """AsciidocFrameworkHook removes math files when _enable_math=n."""
+        context: dict[str, Any] = {"_enable_math": "n", "_enable_python_plots": "n"}
         hook = AsciidocFrameworkHook(tmp_project, context)
 
         files = hook.get_files_to_remove()
@@ -467,8 +467,8 @@ class TestAsciidocFrameworkHook:
         assert "scripts/setup-math-fonts.sh" in files
 
     def test_get_files_to_remove_math_enabled(self, tmp_project: Path) -> None:
-        """AsciidocFrameworkHook keeps math files when enable_math=y."""
-        context: dict[str, Any] = {"enable_math": "y", "enable_python_plots": "n"}
+        """AsciidocFrameworkHook keeps math files when _enable_math=y."""
+        context: dict[str, Any] = {"_enable_math": "y", "_enable_python_plots": "n"}
         hook = AsciidocFrameworkHook(tmp_project, context)
 
         files = hook.get_files_to_remove()
@@ -476,8 +476,8 @@ class TestAsciidocFrameworkHook:
         assert "scripts/setup-math-fonts.sh" not in files
 
     def test_get_files_to_remove_plots_disabled(self, tmp_project: Path) -> None:
-        """AsciidocFrameworkHook removes plots files when enable_python_plots=n."""
-        context: dict[str, Any] = {"enable_math": "y", "enable_python_plots": "n"}
+        """AsciidocFrameworkHook removes plots files when _enable_python_plots=n."""
+        context: dict[str, Any] = {"_enable_math": "y", "_enable_python_plots": "n"}
         hook = AsciidocFrameworkHook(tmp_project, context)
 
         files = hook.get_files_to_remove()
@@ -487,8 +487,8 @@ class TestAsciidocFrameworkHook:
         assert "scripts/pixi-ensure.sh" in files
 
     def test_get_files_to_remove_plots_enabled(self, tmp_project: Path) -> None:
-        """AsciidocFrameworkHook keeps plots files when enable_python_plots=y."""
-        context: dict[str, Any] = {"enable_math": "y", "enable_python_plots": "y"}
+        """AsciidocFrameworkHook keeps plots files when _enable_python_plots=y."""
+        context: dict[str, Any] = {"_enable_math": "y", "_enable_python_plots": "y"}
         hook = AsciidocFrameworkHook(tmp_project, context)
 
         files = hook.get_files_to_remove()
@@ -498,8 +498,8 @@ class TestAsciidocFrameworkHook:
         assert "scripts/pixi-ensure.sh" not in files
 
     def test_get_directories_to_remove_plots_disabled(self, tmp_project: Path) -> None:
-        """AsciidocFrameworkHook removes plots directory when enable_python_plots=n."""
-        context: dict[str, Any] = {"enable_python_plots": "n"}
+        """AsciidocFrameworkHook removes plots directory when _enable_python_plots=n."""
+        context: dict[str, Any] = {"_enable_python_plots": "n"}
         hook = AsciidocFrameworkHook(tmp_project, context)
 
         dirs = hook.get_directories_to_remove()
@@ -507,8 +507,8 @@ class TestAsciidocFrameworkHook:
         assert "plots" in dirs
 
     def test_get_directories_to_remove_plots_enabled(self, tmp_project: Path) -> None:
-        """AsciidocFrameworkHook keeps plots directory when enable_python_plots=y."""
-        context: dict[str, Any] = {"enable_python_plots": "y"}
+        """AsciidocFrameworkHook keeps plots directory when _enable_python_plots=y."""
+        context: dict[str, Any] = {"_enable_python_plots": "y"}
         hook = AsciidocFrameworkHook(tmp_project, context)
 
         dirs = hook.get_directories_to_remove()
@@ -517,7 +517,7 @@ class TestAsciidocFrameworkHook:
 
     def test_get_directories_to_create_plots_enabled(self, tmp_project: Path) -> None:
         """AsciidocFrameworkHook creates docs/images/plots with .gitkeep when plots enabled."""
-        context: dict[str, Any] = {"enable_python_plots": "y"}
+        context: dict[str, Any] = {"_enable_python_plots": "y"}
         hook = AsciidocFrameworkHook(tmp_project, context)
 
         dirs = hook.get_directories_to_create()
@@ -526,7 +526,7 @@ class TestAsciidocFrameworkHook:
 
     def test_get_directories_to_create_plots_disabled(self, tmp_project: Path) -> None:
         """AsciidocFrameworkHook does not create plots output dir when plots disabled."""
-        context: dict[str, Any] = {"enable_python_plots": "n"}
+        context: dict[str, Any] = {"_enable_python_plots": "n"}
         hook = AsciidocFrameworkHook(tmp_project, context)
 
         dirs = hook.get_directories_to_create()
@@ -534,7 +534,7 @@ class TestAsciidocFrameworkHook:
         assert dirs == []
 
     def test_get_trailing_newline_files(self, tmp_project: Path) -> None:
-        """AsciidocFrameworkHook has custom trailing newline files including Gemfile."""
+        """AsciidocFrameworkHook has custom trailing newline files including Gemfile and mise.toml."""
         context: dict[str, Any] = {}
         hook = AsciidocFrameworkHook(tmp_project, context)
 
@@ -542,10 +542,11 @@ class TestAsciidocFrameworkHook:
 
         assert "Gemfile" in files
         assert "justfile" in files
+        assert "mise.toml" in files
 
     def test_get_next_steps_with_plots(self, tmp_project: Path) -> None:
         """AsciidocFrameworkHook includes plots step when enabled."""
-        context: dict[str, Any] = {"enable_python_plots": "y"}
+        context: dict[str, Any] = {"_enable_python_plots": "y"}
         hook = AsciidocFrameworkHook(tmp_project, context)
 
         steps = hook.get_next_steps()
@@ -557,7 +558,7 @@ class TestAsciidocFrameworkHook:
 
     def test_get_next_steps_without_plots(self, tmp_project: Path) -> None:
         """AsciidocFrameworkHook excludes plots step when disabled."""
-        context: dict[str, Any] = {"enable_python_plots": "n"}
+        context: dict[str, Any] = {"_enable_python_plots": "n"}
         hook = AsciidocFrameworkHook(tmp_project, context)
 
         steps = hook.get_next_steps()
@@ -566,6 +567,147 @@ class TestAsciidocFrameworkHook:
         assert "just plots" not in steps
         assert "just build-pdf" in steps
         assert "just build-html" in steps
+
+    # -- Spack/Mise file removal tests --
+
+    def test_get_files_to_remove_spack_not_needed(self, tmp_project: Path) -> None:
+        """AsciidocFrameworkHook removes spack files when _need_spack=n."""
+        context: dict[str, Any] = {"_need_spack": "n", "_enable_math": "y"}
+        hook = AsciidocFrameworkHook(tmp_project, context)
+
+        files = hook.get_files_to_remove()
+
+        assert "spack.yaml" in files
+        assert "scripts/spack-ensure.sh" in files
+
+    def test_get_files_to_remove_spack_needed(self, tmp_project: Path) -> None:
+        """AsciidocFrameworkHook keeps spack files when _need_spack=y."""
+        context: dict[str, Any] = {"_need_spack": "y", "_enable_math": "y"}
+        hook = AsciidocFrameworkHook(tmp_project, context)
+
+        files = hook.get_files_to_remove()
+
+        assert "spack.yaml" not in files
+        assert "scripts/spack-ensure.sh" not in files
+
+    def test_get_files_to_remove_mise_not_needed(self, tmp_project: Path) -> None:
+        """AsciidocFrameworkHook removes mise.toml when _need_mise=n."""
+        context: dict[str, Any] = {"_need_mise": "n", "_enable_math": "y"}
+        hook = AsciidocFrameworkHook(tmp_project, context)
+
+        files = hook.get_files_to_remove()
+
+        assert "mise.toml" in files
+
+    def test_get_files_to_remove_mise_needed(self, tmp_project: Path) -> None:
+        """AsciidocFrameworkHook keeps mise.toml when _need_mise=y."""
+        context: dict[str, Any] = {"_need_mise": "y", "_enable_math": "y"}
+        hook = AsciidocFrameworkHook(tmp_project, context)
+
+        files = hook.get_files_to_remove()
+
+        assert "mise.toml" not in files
+
+    # -- post_run() tests --
+
+    def test_post_run_strips_spack_markers(self, tmp_project: Path) -> None:
+        """post_run strips SPACK marker blocks when _need_spack=n."""
+        context: dict[str, Any] = {"_need_spack": "n", "_need_mise": "y"}
+        hook = AsciidocFrameworkHook(tmp_project, context)
+
+        justfile = tmp_project / "justfile"
+        justfile.write_text(
+            "before\n"
+            "# __SPACK_START__\n"
+            "spack stuff\n"
+            "# __SPACK_END__\n"
+            "after\n"
+        )
+
+        hook.post_run()
+
+        content = justfile.read_text()
+        assert "__SPACK_START__" not in content
+        assert "spack stuff" not in content
+        assert "before\n" in content
+        assert "after\n" in content
+
+    def test_post_run_strips_mise_markers(self, tmp_project: Path) -> None:
+        """post_run strips MISE marker blocks when _need_mise=n."""
+        context: dict[str, Any] = {"_need_spack": "y", "_need_mise": "n"}
+        hook = AsciidocFrameworkHook(tmp_project, context)
+
+        justfile = tmp_project / "justfile"
+        justfile.write_text(
+            "before\n"
+            "# __MISE_START__\n"
+            "mise stuff\n"
+            "# __MISE_END__\n"
+            "after\n"
+        )
+
+        hook.post_run()
+
+        content = justfile.read_text()
+        assert "__MISE_START__" not in content
+        assert "mise stuff" not in content
+
+    def test_post_run_collapses_blank_lines(self, tmp_project: Path) -> None:
+        """post_run collapses excessive blank lines after marker stripping."""
+        context: dict[str, Any] = {"_need_spack": "n", "_need_mise": "y"}
+        hook = AsciidocFrameworkHook(tmp_project, context)
+
+        justfile = tmp_project / "justfile"
+        justfile.write_text(
+            "before\n"
+            "# __SPACK_START__\n"
+            "spack\n"
+            "# __SPACK_END__\n"
+            "\n\n\n\n"
+            "after\n"
+        )
+
+        hook.post_run()
+
+        content = justfile.read_text()
+        # Should not have more than 2 consecutive blank lines
+        assert "\n\n\n\n" not in content
+
+    def test_post_run_preserves_markers_when_spack_needed(self, tmp_project: Path) -> None:
+        """post_run preserves SPACK markers when _need_spack=y."""
+        context: dict[str, Any] = {"_need_spack": "y", "_need_mise": "y"}
+        hook = AsciidocFrameworkHook(tmp_project, context)
+
+        justfile = tmp_project / "justfile"
+        justfile.write_text(
+            "before\n"
+            "# __SPACK_START__\n"
+            "spack stuff\n"
+            "# __SPACK_END__\n"
+            "after\n"
+        )
+
+        hook.post_run()
+
+        content = justfile.read_text()
+        assert "__SPACK_START__" in content
+        assert "spack stuff" in content
+
+    def test_post_run_removes_spack_upgrade_reference(self, tmp_project: Path) -> None:
+        """post_run removes upgrade-spack-dependencies reference from justfile."""
+        context: dict[str, Any] = {"_need_spack": "n", "_need_mise": "y"}
+        hook = AsciidocFrameworkHook(tmp_project, context)
+
+        justfile = tmp_project / "justfile"
+        justfile.write_text(
+            "upgrade-dependencies: upgrade-spack-dependencies upgrade-prek-dependencies\n"
+        )
+
+        hook.post_run()
+
+        content = justfile.read_text()
+        assert "upgrade-spack-dependencies" not in content
+        assert "upgrade-prek-dependencies" in content
 
 
 class TestFlutterCppFfiHook:
