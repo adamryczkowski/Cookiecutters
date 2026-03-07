@@ -1433,3 +1433,146 @@ class TestStreamlitComponentHook:
         assert "just setup" in steps
         assert "just dev" in steps
         assert "just test" in steps
+
+
+# =============================================================================
+# Integration Tests: Real Template Content Validation
+# =============================================================================
+
+
+class TestIntegrationRealTemplateContent:
+    """Integration tests using real template content with markers.
+
+    These tests verify that strip_marked_blocks works correctly on
+    content that resembles actual template output with SPACK/MISE markers.
+    """
+
+    def test_strip_spack_markers_from_realistic_justfile(self, tmp_path: Path) -> None:
+        """Strips SPACK markers from realistic justfile content."""
+        from cookiecutter_hooks.utils import strip_marked_blocks
+
+        # Realistic justfile content with SPACK markers
+        content = """\
+# justfile for test project
+set shell := ["bash", "-eu", "-o", "pipefail", "-c"]
+
+# Install dependencies
+install-deps:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    # Load configuration
+    if [ -f ".project-config" ]; then
+      source ./.project-config
+    fi
+    # __SPACK_START__
+    # Bootstrap Spack and install tools if spack.yaml exists
+    if [ -f "spack.yaml" ]; then
+      bash ./scripts/spack-ensure.sh
+      if [ -f ".spack-activate.sh" ]; then
+        source ./.spack-activate.sh
+      fi
+    fi
+    # __SPACK_END__
+    echo "Dependencies installed"
+
+# Build the project
+build:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    # __SPACK_START__
+    if [ -f ".spack-activate.sh" ]; then
+      source ./.spack-activate.sh
+    fi
+    # __SPACK_END__
+    echo "Building..."
+"""
+        justfile = tmp_path / "justfile"
+        justfile.write_text(content)
+
+        messages = strip_marked_blocks(justfile, "SPACK")
+
+        result = justfile.read_text()
+        assert len(messages) == 1
+        assert "2 SPACK block(s)" in messages[0]
+        assert "__SPACK_START__" not in result
+        assert "__SPACK_END__" not in result
+        assert "spack-ensure.sh" not in result
+        assert ".spack-activate.sh" not in result
+        # Preserved content
+        assert "Load configuration" in result
+        assert "Dependencies installed" in result
+        assert "Building..." in result
+        assert '.project-config' in result
+
+    def test_strip_mise_markers_from_realistic_justfile(self, tmp_path: Path) -> None:
+        """Strips MISE markers from realistic justfile content."""
+        from cookiecutter_hooks.utils import strip_marked_blocks
+
+        content = """\
+install-deps:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    # __MISE_START__
+    # Install Ruby via mise
+    if [ -f "mise.toml" ]; then
+      if command -v mise >/dev/null 2>&1; then
+        echo "Installing Ruby via mise..."
+        mise trust -y . 2>/dev/null || true
+        mise install
+        eval "$(mise activate bash)"
+      fi
+    fi
+    # __MISE_END__
+    echo "Done"
+"""
+        justfile = tmp_path / "justfile"
+        justfile.write_text(content)
+
+        messages = strip_marked_blocks(justfile, "MISE")
+
+        result = justfile.read_text()
+        assert "1 MISE block(s)" in messages[0]
+        assert "mise" not in result.lower() or "mise" not in result.split("Done")[0].lower()
+        assert "__MISE_START__" not in result
+        assert "__MISE_END__" not in result
+        assert "Done" in result
+
+    def test_asciidoc_hook_full_post_run_with_markers(self, tmp_path: Path) -> None:
+        """Full integration test: AsciidocFrameworkHook.post_run() on realistic content."""
+        project = tmp_path / "test-project"
+        project.mkdir()
+        (project / "scripts").mkdir()
+        (project / "spack.yaml").write_text("spack:\n  specs: []\n")
+        (project / ".pre-commit-config.yaml").write_text("repos: []\n")
+
+        justfile = project / "justfile"
+        justfile.write_text(
+            "setup: install-deps\n"
+            "install-deps:\n"
+            "    #!/usr/bin/env bash\n"
+            "    # __SPACK_START__\n"
+            "    bash ./scripts/spack-ensure.sh\n"
+            "    # __SPACK_END__\n"
+            "    # __MISE_START__\n"
+            "    mise install\n"
+            "    # __MISE_END__\n"
+            "\n\n\n\n\n"
+            "upgrade-dependencies: upgrade-spack-dependencies upgrade-prek-dependencies\n"
+        )
+
+        context: dict[str, Any] = {"_need_spack": "n", "_need_mise": "n"}
+        hook = AsciidocFrameworkHook(project, context)
+
+        hook.post_run()
+
+        result = justfile.read_text()
+        # Both markers stripped
+        assert "__SPACK_START__" not in result
+        assert "__MISE_START__" not in result
+        assert "spack-ensure.sh" not in result
+        assert "mise install" not in result
+        # Spack upgrade reference removed
+        assert "upgrade-spack-dependencies" not in result
+        assert "upgrade-prek-dependencies" in result
+        # Blank lines collapsed
+        assert "\n\n\n\n" not in result
