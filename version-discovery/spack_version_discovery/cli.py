@@ -3,6 +3,7 @@
 import os
 import re
 import sys
+from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Annotated
 
@@ -1016,6 +1017,594 @@ def _find_best_spack_safe_version(
     return compatible[0][1]
 
 
+@dataclass
+class FeatureConfig:
+    """Configuration for a template feature toggle."""
+
+    name: str
+    default: str  # "y" or "n"
+    label: str
+    gates_tools: list[str] = field(default_factory=list)
+
+
+@dataclass
+class TemplateConfig:
+    """Parsed template configuration."""
+
+    template_meta: dict
+    cookiecutter_config: dict
+    tool_mapping: dict  # var_name -> {tool_name, default_version, use_system, meta_constraint}
+    env_tools: list[str]
+    preferred_sources: list  # list[VersionSource]
+    tool_constraints: dict[str, str]
+    use_flag_style: str  # "use" or "need"
+    template_uses_spack: bool
+    template_uses_brew: bool
+    template_uses_mamba: bool
+    template_uses_mise: bool
+    template_uses_vcpkg: bool
+    features: list[FeatureConfig] = field(default_factory=list)
+
+
+def _parse_features(template_meta: dict) -> list[FeatureConfig]:
+    """Parse [features] section from template-meta.toml."""
+    features_section = template_meta.get("features", {})
+    order = features_section.get("order", [])
+    features = []
+    for name in order:
+        feat_config = features_section.get(name, {})
+        if isinstance(feat_config, dict):
+            features.append(
+                FeatureConfig(
+                    name=name,
+                    default=feat_config.get("default", "n"),
+                    label=feat_config.get("label", name),
+                    gates_tools=feat_config.get("gates_tools", []),
+                )
+            )
+    return features
+
+
+def _parse_template_config(template_path: Path) -> TemplateConfig:
+    """Parse template configuration from cookiecutter.json and template-meta.toml.
+
+    Reads cookiecutter.json for version variables and template-meta.toml for
+    constraints, environment tools, features, and flag style.
+    """
+    import json as json_module
+
+    try:
+        import tomllib
+    except ImportError:
+        import tomli as tomllib  # type: ignore[import-not-found]
+
+    cookiecutter_json = template_path / "cookiecutter.json"
+    if not cookiecutter_json.exists():
+        stderr_console.print(f"[red]Error: {cookiecutter_json} not found[/red]")
+        raise typer.Exit(1)
+
+    # Read cookiecutter.json
+    with open(cookiecutter_json) as f:
+        config = json_module.load(f)
+
+    # Read template-meta.toml if it exists
+    template_meta: dict = {}
+    template_meta_path = template_path / "template-meta.toml"
+    if template_meta_path.exists():
+        with open(template_meta_path, "rb") as f:
+            template_meta = tomllib.load(f)
+        stderr_console.print(
+            f"[dim]Reading version constraints from {template_meta_path.name}[/dim]"
+        )
+
+    # Check if template uses package managers for environment management
+    env_tools = template_meta.get("environment", {}).get("tools", [])
+    template_uses_spack = "spack" in env_tools
+    template_uses_brew = "brew" in env_tools
+    template_uses_mamba = "mamba" in env_tools
+    template_uses_mise = "mise" in env_tools
+    template_uses_vcpkg = "vcpkg" in env_tools
+    if template_uses_spack:
+        stderr_console.print("[dim]Template uses Spack - validating versions have checksums[/dim]")
+    if template_uses_brew:
+        stderr_console.print("[dim]Template uses Brew - brew integration enabled[/dim]")
+    if template_uses_mamba:
+        stderr_console.print("[dim]Template uses Mamba - mamba integration enabled[/dim]")
+    if template_uses_mise:
+        stderr_console.print("[dim]Template uses Mise - mise integration enabled[/dim]")
+    if template_uses_vcpkg:
+        stderr_console.print("[dim]Template uses vcpkg - vcpkg integration enabled[/dim]")
+
+    # Build preferred_sources list based on template's package managers
+    preferred_sources: list[VersionSource] = []
+    if template_uses_brew:
+        preferred_sources.extend([VersionSource.BREW, VersionSource.BREW_REMOTE])
+    if template_uses_mise:
+        preferred_sources.extend([VersionSource.MISE, VersionSource.MISE_REMOTE])
+    if template_uses_mamba:
+        preferred_sources.extend([VersionSource.MAMBA, VersionSource.MAMBA_REMOTE])
+    if template_uses_vcpkg:
+        preferred_sources.extend([VersionSource.VCPKG, VersionSource.VCPKG_REMOTE])
+
+    # Extract tool constraints from template-meta.toml [tools.<name>] sections
+    tool_constraints: dict[str, str] = {}
+    tools_section = template_meta.get("tools", {})
+    for tool_name, tool_config in tools_section.items():
+        if isinstance(tool_config, dict) and "version_constraint" in tool_config:
+            tool_constraints[tool_name] = tool_config["version_constraint"]
+
+    # Find all _*_version variables
+    version_vars = {k: v for k, v in config.items() if k.startswith("_") and k.endswith("_version")}
+
+    # Find all _*_use_system variables (for endpoint tools)
+    use_system_vars = {
+        k: v for k, v in config.items() if k.startswith("_") and k.endswith("_use_system")
+    }
+
+    # Map variable names to tool names and settings
+    tool_mapping = {}
+    for var_name, default_version in version_vars.items():
+        tool_name = var_name[1:-8]  # Remove leading _ and trailing _version
+
+        use_system_var = f"_{tool_name}_use_system"
+        use_system = use_system_vars.get(use_system_var, False)
+        if isinstance(use_system, str):
+            use_system = use_system.lower() in ("true", "yes", "1")
+
+        meta_constraint = tool_constraints.get(tool_name)
+
+        tool_mapping[var_name] = {
+            "tool_name": tool_name,
+            "default_version": default_version,
+            "use_system": use_system,
+            "meta_constraint": meta_constraint,
+        }
+
+    # Parse use_flag_style from [template] section
+    use_flag_style = template_meta.get("template", {}).get("use_flag_style", "use")
+
+    # Parse features
+    features = _parse_features(template_meta)
+
+    return TemplateConfig(
+        template_meta=template_meta,
+        cookiecutter_config=config,
+        tool_mapping=tool_mapping,
+        env_tools=env_tools,
+        preferred_sources=preferred_sources,
+        tool_constraints=tool_constraints,
+        use_flag_style=use_flag_style,
+        template_uses_spack=template_uses_spack,
+        template_uses_brew=template_uses_brew,
+        template_uses_mamba=template_uses_mamba,
+        template_uses_mise=template_uses_mise,
+        template_uses_vcpkg=template_uses_vcpkg,
+        features=features,
+    )
+
+
+def _show_feature_menu(features: list[FeatureConfig]) -> dict[str, str]:
+    """Interactive feature toggle menu. Returns {feature_name: "y"/"n"}."""
+    if not features:
+        return {}
+
+    selections = {f.name: f.default for f in features}
+
+    def toggle(val: str) -> str:
+        return "n" if val == "y" else "y"
+
+    def show_menu() -> None:
+        stderr_console.print("\n[bold]Feature Configuration[/bold]")
+        stderr_console.print("Current settings (change or press Enter to accept):")
+        for i, feat in enumerate(features, 1):
+            val = selections[feat.name].upper()
+            stderr_console.print(f"  [{i}] {feat.label} [{val}]")
+        stderr_console.print()
+
+    while True:
+        show_menu()
+        try:
+            choice = input("Toggle [1-{}], or Enter to accept: ".format(len(features)))
+        except EOFError:
+            break
+        if not choice:
+            break
+        try:
+            idx = int(choice) - 1
+            if 0 <= idx < len(features):
+                feat_name = features[idx].name
+                selections[feat_name] = toggle(selections[feat_name])
+            else:
+                stderr_console.print(f"Invalid choice: {choice}")
+        except ValueError:
+            stderr_console.print(f"Invalid choice: {choice}")
+
+    return selections
+
+
+def _get_gated_tools(features: list[FeatureConfig], selections: dict[str, str]) -> set[str]:
+    """Return tool names that are gated by disabled features."""
+    gated: set[str] = set()
+    for feat in features:
+        if selections.get(feat.name, feat.default) != "y":
+            for tool in feat.gates_tools:
+                # Normalize: replace hyphens with underscores for matching cookiecutter vars
+                gated.add(tool.replace("-", "_"))
+    return gated
+
+
+def _select_versions_auto(
+    tool_mapping: dict,
+    service: VersionDiscoveryService,
+    preferred_sources: list,
+    template_uses_spack: bool,
+    spack_safe_versions: dict[str, set[str]],
+    tool_constraints: dict[str, str],
+    config_dict: dict,
+) -> dict:
+    """Auto-select versions for all tools using the discovery service.
+
+    Returns dict of var_name -> {version, source, path, use_system}.
+    """
+    results = {}
+
+    for var_name, tool_info in tool_mapping.items():
+        tool_name = tool_info["tool_name"]
+        default_version = tool_info["default_version"]
+        use_system = tool_info["use_system"]
+        meta_constraint = tool_info.get("meta_constraint")
+
+        use_system_marker = " [use_system]" if use_system else ""
+        constraint_marker = f" [constraint: {meta_constraint}]" if meta_constraint else ""
+        msg = f"[dim]Selecting {tool_name} version (default: {default_version})"
+        msg += f"{use_system_marker}{constraint_marker}...[/dim]"
+        stderr_console.print(msg)
+
+        # Use constraint from template-meta.toml if available, otherwise use default
+        if meta_constraint:
+            constraint = meta_constraint
+        else:
+            constraint = f">={default_version}"
+
+        requirement = ToolRequirement(
+            name=tool_name,
+            version_constraint=constraint,
+            use_system=use_system,
+        )
+
+        try:
+            versions, _errors = service.discover_versions(requirement)
+            versions = service.selector.filter_by_constraint(versions, constraint)
+
+            if versions:
+                selected = service.selector.auto_select(
+                    versions,
+                    requirement,
+                    tool_name,
+                    preferred_sources=preferred_sources or None,
+                )
+                if selected:
+                    formatted_version = format_version_for_output(
+                        selected.version, tool_name, selected.source.value
+                    )
+
+                    # SECURITY: If template uses Spack AND the tool has a Spack package,
+                    # validate the version has a checksum.
+                    already_installed_sources = {
+                        VersionSource.SPACK_INSTALLED,
+                        VersionSource.SYSTEM_PATH,
+                        VersionSource.MISE,
+                        VersionSource.PYENV,
+                        VersionSource.MAMBA,
+                        VersionSource.BREW,
+                    }
+                    needs_spack_install = selected.source not in already_installed_sources
+
+                    if (
+                        template_uses_spack
+                        and needs_spack_install
+                        and tool_name in spack_safe_versions
+                    ):
+                        safe_versions = spack_safe_versions[tool_name]
+                        if safe_versions:
+                            safe_version = _find_best_spack_safe_version(
+                                formatted_version, safe_versions, tool_name
+                            )
+                            if safe_version:
+                                if safe_version != formatted_version:
+                                    stderr_console.print(
+                                        f"  [yellow]![/yellow] {tool_name}: using Spack version "
+                                        f"{safe_version} (compatible with {formatted_version})"
+                                    )
+                                formatted_version = safe_version
+                                results[var_name] = {
+                                    "version": formatted_version,
+                                    "source": "spack_repository",
+                                    "path": None,
+                                    "use_system": use_system,
+                                }
+                                stderr_console.print(
+                                    f"  [green]✓[/green] {tool_name}: {formatted_version} "
+                                    "(spack_repository)"
+                                )
+                                continue
+                            else:
+                                stderr_console.print(
+                                    f"  [red]✗[/red] {tool_name}: {formatted_version} "
+                                    f"lacks Spack checksum - refusing to install unsigned package"
+                                )
+                                stderr_console.print(
+                                    f"      Using default {default_version} instead"
+                                )
+                                results[var_name] = {
+                                    "version": default_version,
+                                    "source": "default",
+                                    "path": None,
+                                    "use_system": use_system,
+                                }
+                                continue
+                        else:
+                            stderr_console.print(
+                                f"  [red]✗[/red] {tool_name}: no Spack package found "
+                                f"- cannot verify checksums"
+                            )
+                            stderr_console.print(f"      Using default {default_version} instead")
+                            results[var_name] = {
+                                "version": default_version,
+                                "source": "default",
+                                "path": None,
+                                "use_system": use_system,
+                            }
+                            continue
+
+                    results[var_name] = {
+                        "version": formatted_version,
+                        "source": selected.source.value,
+                        "path": str(selected.path) if selected.path else None,
+                        "use_system": use_system,
+                    }
+                    src = selected.source.value
+                    stderr_console.print(
+                        f"  [green]✓[/green] {tool_name}: {formatted_version} ({src})"
+                    )
+                else:
+                    results[var_name] = {
+                        "version": default_version,
+                        "source": "default",
+                        "path": None,
+                        "use_system": use_system,
+                    }
+                    stderr_console.print(
+                        f"  [yellow]![/yellow] {tool_name}: using default {default_version}"
+                    )
+            else:
+                results[var_name] = {
+                    "version": default_version,
+                    "source": "default",
+                    "path": None,
+                    "use_system": use_system,
+                }
+                msg = f"  [yellow]![/yellow] {tool_name}: no versions found, "
+                msg += f"using default {default_version}"
+                stderr_console.print(msg)
+        except Exception as e:
+            stderr_console.print(f"  [red]✗[/red] {tool_name}: error - {e}")
+            results[var_name] = {
+                "version": default_version,
+                "source": "default",
+                "path": None,
+                "use_system": use_system,
+            }
+
+    return results
+
+
+def _interactive_select_tool(
+    tool_name: str,
+    constraint: str | None,
+    version_discovery_dir: Path,
+) -> tuple[str, str, str] | None:
+    """Run interactive TUI selection for one tool via subprocess.
+
+    Returns (path, source, version) or None if cancelled.
+    """
+    import subprocess
+
+    cmd = ["poetry", "run", "spack-version-discovery", "select", tool_name]
+    if constraint:
+        cmd.extend(["-c", constraint])
+
+    stderr_console.print(f"\n[bold]=== {tool_name} Selection ===[/bold]")
+    if constraint:
+        stderr_console.print(f"[dim]Constraint: {constraint}[/dim]")
+
+    result = subprocess.run(
+        cmd,
+        stdout=subprocess.PIPE,
+        text=True,
+        cwd=str(version_discovery_dir),
+    )
+
+    if result.returncode != 0:
+        return None
+
+    line = result.stdout.strip().split("\n")[-1] if result.stdout.strip() else ""
+    if not line or "Cancelled" in line:
+        return None
+
+    # Parse path:source:version
+    path = line.split(":")[0] if ":" in line else ""
+    rest = line[len(path) + 1 :] if ":" in line else line
+    source = rest.split(":")[0] if ":" in rest else ""
+    version = rest.split(":")[-1] if ":" in rest else rest
+
+    return (path, source, version)
+
+
+def _select_versions_interactive(
+    tool_mapping: dict,
+    gated_tools: set[str],
+    tool_constraints: dict[str, str],
+    version_discovery_dir: Path,
+) -> dict:
+    """Interactive version selection for all tools.
+
+    Returns dict of var_name -> {version, source, path, use_system}.
+    """
+    results = {}
+
+    for var_name, tool_info in tool_mapping.items():
+        tool_name = tool_info["tool_name"]
+
+        # Skip tools gated by disabled features
+        if tool_name in gated_tools:
+            continue
+
+        constraint = tool_info.get("meta_constraint") or f">={tool_info['default_version']}"
+
+        selected = _interactive_select_tool(tool_name, constraint, version_discovery_dir)
+        if selected is None:
+            stderr_console.print(f"[red]{tool_name} selection cancelled.[/red]")
+            raise typer.Exit(6)
+
+        path, source, version = selected
+
+        # Format version
+        formatted_version = format_version_for_output(version, tool_name, source)
+
+        results[var_name] = {
+            "version": formatted_version,
+            "source": source,
+            "path": path if path else None,
+            "use_system": tool_info.get("use_system", False),
+        }
+
+        stderr_console.print(f"  [green]✓[/green] {tool_name}: {formatted_version} ({source})")
+
+    return results
+
+
+def _compute_manager_flags(results: dict) -> dict[str, bool]:
+    """Compute _use_spack, _use_brew, etc. from selected sources."""
+    spack_sources = {"spack_installed", "spack_buildcache", "spack_repository"}
+    brew_sources = {"brew", "brew_remote"}
+    mamba_sources = {"mamba", "mamba_remote"}
+    mise_sources = {"mise", "mise_remote"}
+    vcpkg_sources = {"vcpkg", "vcpkg_remote"}
+
+    return {
+        "use_spack": any(info["source"] in spack_sources for info in results.values()),
+        "use_brew": any(info["source"] in brew_sources for info in results.values()),
+        "use_mamba": any(info["source"] in mamba_sources for info in results.values()),
+        "use_mise": any(info["source"] in mise_sources for info in results.values()),
+        "use_vcpkg": any(info["source"] in vcpkg_sources for info in results.values()),
+    }
+
+
+def _format_output(
+    results: dict,
+    manager_flags: dict[str, bool],
+    feature_values: dict[str, str],
+    use_flag_style: str,
+    output_format: str,
+    config: dict,
+) -> None:
+    """Format and print the version selection output."""
+    import json as json_module
+
+    use_spack = manager_flags["use_spack"]
+    use_brew = manager_flags["use_brew"]
+    use_mamba = manager_flags["use_mamba"]
+    use_mise = manager_flags["use_mise"]
+    use_vcpkg = manager_flags["use_vcpkg"]
+
+    # Compute package manager preference order
+    spack_sources = {"spack_installed", "spack_buildcache", "spack_repository"}
+    source_counts: dict[str, int] = {}
+    for info in results.values():
+        src = info["source"]
+        if src in ("brew", "brew_remote"):
+            source_counts["brew"] = source_counts.get("brew", 0) + 1
+        elif src in spack_sources:
+            source_counts["spack"] = source_counts.get("spack", 0) + 1
+        elif src in ("mamba", "mamba_remote"):
+            source_counts["mamba"] = source_counts.get("mamba", 0) + 1
+        elif src in ("mise", "mise_remote"):
+            source_counts["mise"] = source_counts.get("mise", 0) + 1
+        elif src in ("vcpkg", "vcpkg_remote"):
+            source_counts["vcpkg"] = source_counts.get("vcpkg", 0) + 1
+    pkg_manager_preference = ",".join(
+        mgr for mgr, _ in sorted(source_counts.items(), key=lambda x: -x[1])
+    )
+    if not pkg_manager_preference:
+        pkg_manager_preference = "system"
+
+    if output_format == "json":
+        output = {k: v["version"] for k, v in results.items()}
+        if use_flag_style == "need":
+            output["_need_spack"] = "y" if use_spack else "n"
+            output["_need_mise"] = "y" if use_mise else "n"
+        else:
+            output["_use_spack"] = use_spack
+            output["_use_brew"] = use_brew
+            output["_use_mamba"] = use_mamba
+            output["_use_mise"] = use_mise
+            output["_use_vcpkg"] = use_vcpkg
+        for feat_name, feat_val in feature_values.items():
+            output[f"_{feat_name}"] = feat_val
+        print(json_module.dumps(output, indent=2))
+    elif output_format == "full":
+        full_output: dict = {
+            "tools": results,
+            "_package_manager_preference": pkg_manager_preference,
+        }
+        if use_flag_style == "need":
+            full_output["_need_spack"] = "y" if use_spack else "n"
+            full_output["_need_mise"] = "y" if use_mise else "n"
+        else:
+            full_output["_use_spack"] = use_spack
+            full_output["_use_brew"] = use_brew
+            full_output["_use_mamba"] = use_mamba
+            full_output["_use_mise"] = use_mise
+            full_output["_use_vcpkg"] = use_vcpkg
+        for feat_name, feat_val in feature_values.items():
+            full_output[f"_{feat_name}"] = feat_val
+        print(json_module.dumps(full_output, indent=2))
+    else:
+        # Shell format: space-separated key=value pairs
+        pairs = [f"{k}={v['version']}" for k, v in results.items()]
+        # Also output source variables and external prefix for non-Spack sources
+        for var_name, info in results.items():
+            source_var = var_name.replace("_version", "_source")
+            pairs.append(f"{source_var}={info['source']}")
+
+            external_sources = {"mise", "system_path", "spack_installed", "brew", "mamba", "vcpkg"}
+            if info["source"] in external_sources and info.get("path"):
+                path = Path(info["path"])
+                if path.is_dir():
+                    prefix = str(path)
+                elif path.parent.name == "bin":
+                    prefix = str(path.parent.parent)
+                else:
+                    prefix = str(path.parent)
+                prefix_var = var_name.replace("_version", "_external_prefix")
+                pairs.append(f"{prefix_var}={prefix}")
+        # Add manager flags
+        if use_flag_style == "need":
+            pairs.append(f"_need_spack={'y' if use_spack else 'n'}")
+            pairs.append(f"_need_mise={'y' if use_mise else 'n'}")
+        else:
+            pairs.append(f"_use_spack={'true' if use_spack else 'false'}")
+            pairs.append(f"_use_brew={'true' if use_brew else 'false'}")
+            pairs.append(f"_use_mamba={'true' if use_mamba else 'false'}")
+            pairs.append(f"_use_mise={'true' if use_mise else 'false'}")
+            pairs.append(f"_use_vcpkg={'true' if use_vcpkg else 'false'}")
+        # Add feature values
+        for feat_name, feat_val in feature_values.items():
+            pairs.append(f"_{feat_name}={feat_val}")
+        print(" ".join(pairs))
+
+
 @app.command(name="template-versions")
 def template_versions(
     template_path: Annotated[
@@ -1042,6 +1631,14 @@ def template_versions(
             "--include-source",
             "-s",
             help="Include source info in shell output (always true for shell format).",
+        ),
+    ] = False,
+    interactive: Annotated[
+        bool,
+        typer.Option(
+            "--interactive",
+            "-i",
+            help="Use interactive TUI for version selection instead of auto-select.",
         ),
     ] = False,
 ) -> None:
@@ -1078,421 +1675,101 @@ def template_versions(
         spack-version-discovery template-versions templates/slidev-presentation
         # Output: _node_version=25.2.1 _node_source=system_path _use_spack=false
     """
-    import json as json_module
+    config = _parse_template_config(template_path)
 
-    try:
-        import tomllib
-    except ImportError:
-        import tomli as tomllib  # type: ignore[import-not-found]
-
-    cookiecutter_json = template_path / "cookiecutter.json"
-    if not cookiecutter_json.exists():
-        stderr_console.print(f"[red]Error: {cookiecutter_json} not found[/red]")
-        raise typer.Exit(1)
-
-    # Read cookiecutter.json
-    with open(cookiecutter_json) as f:
-        config = json_module.load(f)
-
-    # Read template-meta.toml if it exists (for version constraints and environment info)
-    template_meta: dict = {}
-    template_meta_path = template_path / "template-meta.toml"
-    if template_meta_path.exists():
-        with open(template_meta_path, "rb") as f:
-            template_meta = tomllib.load(f)
-        stderr_console.print(
-            f"[dim]Reading version constraints from {template_meta_path.name}[/dim]"
-        )
-
-    # Check if template uses Spack/Brew for environment management
-    # This is critical for security - we must validate versions have checksums
-    env_tools = template_meta.get("environment", {}).get("tools", [])
-    template_uses_spack = "spack" in env_tools
-    template_uses_brew = "brew" in env_tools
-    template_uses_mamba = "mamba" in env_tools
-    template_uses_mise = "mise" in env_tools
-    template_uses_vcpkg = "vcpkg" in env_tools
-    if template_uses_spack:
-        stderr_console.print("[dim]Template uses Spack - validating versions have checksums[/dim]")
-    if template_uses_brew:
-        stderr_console.print("[dim]Template uses Brew - brew integration enabled[/dim]")
-    if template_uses_mamba:
-        stderr_console.print("[dim]Template uses Mamba - mamba integration enabled[/dim]")
-    if template_uses_mise:
-        stderr_console.print("[dim]Template uses Mise - mise integration enabled[/dim]")
-    if template_uses_vcpkg:
-        stderr_console.print("[dim]Template uses vcpkg - vcpkg integration enabled[/dim]")
-
-    # Build preferred_sources list for auto_select based on template's package managers.
-    # When a template supports brew, prefer brew/brew_remote over spack to avoid
-    # build failures (e.g., cairo with GCC 15+ fails in Spack but works via brew).
-    preferred_sources: list[VersionSource] = []
-    if template_uses_brew:
-        preferred_sources.extend([VersionSource.BREW, VersionSource.BREW_REMOTE])
-    if template_uses_mise:
-        preferred_sources.extend([VersionSource.MISE, VersionSource.MISE_REMOTE])
-    if template_uses_mamba:
-        preferred_sources.extend([VersionSource.MAMBA, VersionSource.MAMBA_REMOTE])
-    if template_uses_vcpkg:
-        preferred_sources.extend([VersionSource.VCPKG, VersionSource.VCPKG_REMOTE])
-
-    # Extract tool constraints from template-meta.toml [tools.<name>] sections
-    tool_constraints: dict[str, str] = {}
-    tools_section = template_meta.get("tools", {})
-    for tool_name, tool_config in tools_section.items():
-        if isinstance(tool_config, dict) and "version_constraint" in tool_config:
-            tool_constraints[tool_name] = tool_config["version_constraint"]
-
-    # Find all _*_version variables
-    version_vars = {k: v for k, v in config.items() if k.startswith("_") and k.endswith("_version")}
-
-    if not version_vars:
+    if not config.tool_mapping:
         stderr_console.print("[yellow]No version variables found in cookiecutter.json[/yellow]")
         raise typer.Exit(0)
 
-    # Find all _*_use_system variables (for endpoint tools)
-    use_system_vars = {
-        k: v for k, v in config.items() if k.startswith("_") and k.endswith("_use_system")
+    # Handle features
+    feature_values: dict[str, str] = {}
+    gated_tools: set[str] = set()
+    if config.features:
+        if interactive:
+            feature_values = _show_feature_menu(config.features)
+        else:
+            # Use defaults in non-interactive mode
+            feature_values = {f.name: f.default for f in config.features}
+        gated_tools = _get_gated_tools(config.features, feature_values)
+
+    # Filter tool_mapping by removing gated tools
+    active_tool_mapping = {
+        k: v for k, v in config.tool_mapping.items() if v["tool_name"] not in gated_tools
     }
 
-    # Map variable names to tool names and settings
-    # e.g., _gcc_version -> gcc, _python_version -> python
-    tool_mapping = {}
-    for var_name, default_version in version_vars.items():
-        # Extract tool name: _gcc_version -> gcc
-        tool_name = var_name[1:-8]  # Remove leading _ and trailing _version
+    if interactive:
+        # Find version-discovery directory (parent of this file)
+        version_discovery_dir = Path(__file__).parent.parent
+        results = _select_versions_interactive(
+            active_tool_mapping,
+            gated_tools,
+            config.tool_constraints,
+            version_discovery_dir,
+        )
+    else:
+        # Pre-fetch Spack safe versions if needed
+        spack_safe_versions: dict[str, set[str]] = {}
+        if config.template_uses_spack:
+            for var_name, tool_info in active_tool_mapping.items():
+                tool_name = tool_info["tool_name"]
+                stderr_console.print(f"[dim]  Fetching Spack checksums for {tool_name}...[/dim]")
+                spack_safe_versions[tool_name] = _get_spack_safe_versions(tool_name)
+                if spack_safe_versions[tool_name]:
+                    stderr_console.print(
+                        f"[dim]    Found {len(spack_safe_versions[tool_name])} safe versions[/dim]"
+                    )
+                else:
+                    stderr_console.print(f"[dim]    No Spack package found for {tool_name}[/dim]")
 
-        # Check if there's a corresponding _*_use_system variable
-        use_system_var = f"_{tool_name}_use_system"
-        use_system = use_system_vars.get(use_system_var, False)
-        if isinstance(use_system, str):
-            use_system = use_system.lower() in ("true", "yes", "1")
+        service = VersionDiscoveryService()
+        results = _select_versions_auto(
+            active_tool_mapping,
+            service,
+            config.preferred_sources,
+            config.template_uses_spack,
+            spack_safe_versions,
+            config.tool_constraints,
+            config.cookiecutter_config,
+        )
 
-        # Check for version constraint in template-meta.toml
-        meta_constraint = tool_constraints.get(tool_name)
+    manager_flags = _compute_manager_flags(results)
 
-        tool_mapping[var_name] = {
-            "tool_name": tool_name,
-            "default_version": default_version,
-            "use_system": use_system,
-            "meta_constraint": meta_constraint,
-        }
-
-    # Pre-fetch Spack safe versions for all tools if template uses Spack
-    spack_safe_versions: dict[str, set[str]] = {}
-    if template_uses_spack:
-        for var_name, tool_info in tool_mapping.items():
-            tool_name = tool_info["tool_name"]
-            stderr_console.print(f"[dim]  Fetching Spack checksums for {tool_name}...[/dim]")
-            spack_safe_versions[tool_name] = _get_spack_safe_versions(tool_name)
-            if spack_safe_versions[tool_name]:
+    # Log manager decisions
+    for mgr_name, flag_name in [
+        ("Spack", "use_spack"),
+        ("Brew", "use_brew"),
+        ("Mamba", "use_mamba"),
+        ("Mise", "use_mise"),
+        ("vcpkg", "use_vcpkg"),
+    ]:
+        if manager_flags[flag_name]:
+            if mgr_name == "Spack":
                 stderr_console.print(
-                    f"[dim]    Found {len(spack_safe_versions[tool_name])} safe versions[/dim]"
+                    f"\n[blue]{mgr_name} required:[/blue] Some tools need {mgr_name} installation"
                 )
             else:
-                stderr_console.print(f"[dim]    No Spack package found for {tool_name}[/dim]")
-
-    service = VersionDiscoveryService()
-    results = {}
-
-    for var_name, tool_info in tool_mapping.items():
-        tool_name = tool_info["tool_name"]
-        default_version = tool_info["default_version"]
-        use_system = tool_info["use_system"]
-        meta_constraint = tool_info.get("meta_constraint")
-
-        use_system_marker = " [use_system]" if use_system else ""
-        constraint_marker = f" [constraint: {meta_constraint}]" if meta_constraint else ""
-        msg = f"[dim]Selecting {tool_name} version (default: {default_version})"
-        msg += f"{use_system_marker}{constraint_marker}...[/dim]"
-        stderr_console.print(msg)
-
-        # Use constraint from template-meta.toml if available, otherwise use default
-        # The meta_constraint takes precedence as it's explicitly configured
-        if meta_constraint:
-            constraint = meta_constraint
+                stderr_console.print(
+                    f"[blue]{mgr_name} required:[/blue] Some tools need {mgr_name} installation"
+                )
         else:
-            # For partial versions like "3.12", use >= constraint
-            constraint = f">={default_version}"
-
-        requirement = ToolRequirement(
-            name=tool_name,
-            version_constraint=constraint,
-            use_system=use_system,
-        )
-
-        try:
-            versions, _errors = service.discover_versions(requirement)
-            versions = service.selector.filter_by_constraint(versions, constraint)
-
-            if versions:
-                # Use auto_select algorithm, passing preferred sources from template config
-                selected = service.selector.auto_select(
-                    versions,
-                    requirement,
-                    tool_name,
-                    preferred_sources=preferred_sources or None,
+            if mgr_name == "Spack":
+                stderr_console.print(
+                    f"\n[green]{mgr_name} not required:[/green] "
+                    "All tools available from system PATH"
                 )
-                if selected:
-                    # Format version based on tool's major version rules
-                    # e.g., protoc 33.1 -> 33, python 3.12.5 -> 3.12
-                    # For Spack sources, preserve full version for exact match installs
-                    formatted_version = format_version_for_output(
-                        selected.version, tool_name, selected.source.value
-                    )
-
-                    # SECURITY: If template uses Spack AND the tool has a Spack package,
-                    # validate the version has a checksum.
-                    #
-                    # We check this for ALL sources (including mise_remote) because:
-                    # 1. The template's spack.yaml will try to install the version via Spack
-                    # 2. Even if discovered from mise, the actual install happens via Spack
-                    # 3. Only spack_installed versions are already verified and installed
-                    #
-                    # Sources that need Spack checksum validation:
-                    # - spack_repository, spack_buildcache: obviously need Spack
-                    # - mise_remote, pyenv_remote, etc.: version discovered but will be
-                    #   installed via Spack when template uses Spack
-                    #
-                    # Sources that DON'T need validation (already installed):
-                    # - spack_installed: already installed with verified checksum
-                    # - system_path: system-installed, not managed by Spack
-                    # - mise (local): already installed via mise
-                    already_installed_sources = {
-                        VersionSource.SPACK_INSTALLED,
-                        VersionSource.SYSTEM_PATH,
-                        VersionSource.MISE,
-                        VersionSource.PYENV,
-                        VersionSource.MAMBA,
-                        VersionSource.BREW,
-                    }
-                    needs_spack_install = selected.source not in already_installed_sources
-
-                    if (
-                        template_uses_spack
-                        and needs_spack_install
-                        and tool_name in spack_safe_versions
-                    ):
-                        safe_versions = spack_safe_versions[tool_name]
-                        if safe_versions:
-                            # Find the best Spack safe version to ensure we use
-                            # the full version string (e.g., 21.0.3_9 instead of just 21)
-                            safe_version = _find_best_spack_safe_version(
-                                formatted_version, safe_versions, tool_name
-                            )
-                            if safe_version:
-                                if safe_version != formatted_version:
-                                    stderr_console.print(
-                                        f"  [yellow]![/yellow] {tool_name}: using Spack version "
-                                        f"{safe_version} (compatible with {formatted_version})"
-                                    )
-                                formatted_version = safe_version
-                                # Update source to indicate it will be installed via Spack
-                                results[var_name] = {
-                                    "version": formatted_version,
-                                    "source": "spack_repository",
-                                    "path": None,
-                                    "use_system": use_system,
-                                }
-                                stderr_console.print(
-                                    f"  [green]✓[/green] {tool_name}: {formatted_version} "
-                                    "(spack_repository)"
-                                )
-                                continue
-                            else:
-                                # No safe version found - this is a security issue
-                                # Refuse to install unsigned packages
-                                stderr_console.print(
-                                    f"  [red]✗[/red] {tool_name}: {formatted_version} "
-                                    f"lacks Spack checksum - refusing to install unsigned package"
-                                )
-                                stderr_console.print(
-                                    f"      Using default {default_version} instead"
-                                )
-                                results[var_name] = {
-                                    "version": default_version,
-                                    "source": "default",
-                                    "path": None,
-                                    "use_system": use_system,
-                                }
-                                continue
-                        else:
-                            # No Spack package found for this tool - refuse to install
-                            stderr_console.print(
-                                f"  [red]✗[/red] {tool_name}: no Spack package found "
-                                f"- cannot verify checksums"
-                            )
-                            stderr_console.print(f"      Using default {default_version} instead")
-                            results[var_name] = {
-                                "version": default_version,
-                                "source": "default",
-                                "path": None,
-                                "use_system": use_system,
-                            }
-                            continue
-
-                    results[var_name] = {
-                        "version": formatted_version,
-                        "source": selected.source.value,
-                        "path": str(selected.path) if selected.path else None,
-                        "use_system": use_system,
-                    }
-                    src = selected.source.value
-                    stderr_console.print(
-                        f"  [green]✓[/green] {tool_name}: {formatted_version} ({src})"
-                    )
-                else:
-                    # Fall back to default
-                    results[var_name] = {
-                        "version": default_version,
-                        "source": "default",
-                        "path": None,
-                        "use_system": use_system,
-                    }
-                    stderr_console.print(
-                        f"  [yellow]![/yellow] {tool_name}: using default {default_version}"
-                    )
             else:
-                # No versions found, use default
-                results[var_name] = {
-                    "version": default_version,
-                    "source": "default",
-                    "path": None,
-                    "use_system": use_system,
-                }
-                msg = f"  [yellow]![/yellow] {tool_name}: no versions found, "
-                msg += f"using default {default_version}"
-                stderr_console.print(msg)
-        except Exception as e:
-            stderr_console.print(f"  [red]✗[/red] {tool_name}: error - {e}")
-            results[var_name] = {
-                "version": default_version,
-                "source": "default",
-                "path": None,
-                "use_system": use_system,
-            }
+                stderr_console.print(
+                    f"[green]{mgr_name} not required:[/green] No tools require {mgr_name}"
+                )
 
-    # Determine if each package manager is needed based on ACTUAL tool sources.
-    # A manager is needed only if at least one tool was resolved from that manager.
-    # Note: template_uses_* indicates the template SUPPORTS a manager, but the
-    # USE_* flags should reflect what was actually selected, not what's supported.
-    spack_sources = {"spack_installed", "spack_buildcache", "spack_repository"}
-    use_spack = any(info["source"] in spack_sources for info in results.values())
-
-    brew_sources = {"brew", "brew_remote"}
-    use_brew = any(info["source"] in brew_sources for info in results.values())
-
-    mamba_sources = {"mamba", "mamba_remote"}
-    use_mamba = any(info["source"] in mamba_sources for info in results.values())
-
-    mise_sources = {"mise", "mise_remote"}
-    use_mise = any(info["source"] in mise_sources for info in results.values())
-
-    vcpkg_sources = {"vcpkg", "vcpkg_remote"}
-    use_vcpkg = any(info["source"] in vcpkg_sources for info in results.values())
-
-    # Log the decisions
-    if use_spack:
-        stderr_console.print("\n[blue]Spack required:[/blue] Some tools need Spack installation")
-    else:
-        stderr_console.print(
-            "\n[green]Spack not required:[/green] All tools available from system PATH"
-        )
-    if use_brew:
-        stderr_console.print("[blue]Brew required:[/blue] Some tools need Brew installation")
-    else:
-        stderr_console.print("[green]Brew not required:[/green] No tools require Brew")
-    if use_mamba:
-        stderr_console.print("[blue]Mamba required:[/blue] Some tools need Mamba installation")
-    else:
-        stderr_console.print("[green]Mamba not required:[/green] No tools require Mamba")
-    if use_mise:
-        stderr_console.print("[blue]Mise required:[/blue] Some tools need Mise installation")
-    else:
-        stderr_console.print("[green]Mise not required:[/green] No tools require Mise")
-    if use_vcpkg:
-        stderr_console.print("[blue]vcpkg required:[/blue] Some tools need vcpkg installation")
-    else:
-        stderr_console.print("[green]vcpkg not required:[/green] No tools require vcpkg")
-
-    # Determine package manager preference order based on what resolved the tools.
-    # Count how many tools each manager resolved to decide preference order.
-    source_counts: dict[str, int] = {}
-    for info in results.values():
-        src = info["source"]
-        # Map source names to manager names
-        if src in ("brew", "brew_remote"):
-            source_counts["brew"] = source_counts.get("brew", 0) + 1
-        elif src in spack_sources:
-            source_counts["spack"] = source_counts.get("spack", 0) + 1
-        elif src in ("mamba", "mamba_remote"):
-            source_counts["mamba"] = source_counts.get("mamba", 0) + 1
-        elif src in ("mise", "mise_remote"):
-            source_counts["mise"] = source_counts.get("mise", 0) + 1
-        elif src in ("vcpkg", "vcpkg_remote"):
-            source_counts["vcpkg"] = source_counts.get("vcpkg", 0) + 1
-    # Sort managers by count (descending) to determine preference
-    pkg_manager_preference = ",".join(
-        mgr for mgr, _ in sorted(source_counts.items(), key=lambda x: -x[1])
+    _format_output(
+        results,
+        manager_flags,
+        feature_values,
+        config.use_flag_style,
+        output_format,
+        config.cookiecutter_config,
     )
-    if not pkg_manager_preference:
-        pkg_manager_preference = "system"
-
-    # Output results
-    if output_format == "json":
-        output = {k: v["version"] for k, v in results.items()}
-        output["_use_spack"] = use_spack
-        output["_use_brew"] = use_brew
-        output["_use_mamba"] = use_mamba
-        output["_use_mise"] = use_mise
-        output["_use_vcpkg"] = use_vcpkg
-        print(json_module.dumps(output, indent=2))
-    elif output_format == "full":
-        full_output = {
-            "tools": results,
-            "_use_spack": use_spack,
-            "_use_brew": use_brew,
-            "_use_mamba": use_mamba,
-            "_use_mise": use_mise,
-            "_use_vcpkg": use_vcpkg,
-            "_package_manager_preference": pkg_manager_preference,
-        }
-        print(json_module.dumps(full_output, indent=2))
-    else:
-        # Shell format: space-separated key=value pairs
-        # Always include source info for shell format (needed for downstream decisions)
-        pairs = [f"{k}={v['version']}" for k, v in results.items()]
-        # Also output source variables and external prefix for non-Spack sources
-        for var_name, info in results.items():
-            # _gcc_version -> _gcc_source
-            source_var = var_name.replace("_version", "_source")
-            pairs.append(f"{source_var}={info['source']}")
-
-            # For mise/system_path/spack_installed/brew sources, output external prefix
-            # This tells the package manager to use the tool as an external package
-            external_sources = {"mise", "system_path", "spack_installed", "brew", "mamba", "vcpkg"}
-            if info["source"] in external_sources and info.get("path"):
-                # Extract prefix from path (e.g., /path/to/ruby/bin/ruby -> /path/to/ruby)
-                path = Path(info["path"])
-                if path.is_dir():
-                    # Path is a directory (e.g., Cellar path for library-only packages)
-                    # The directory itself is the prefix
-                    prefix = str(path)
-                elif path.parent.name == "bin":
-                    # Go up from bin/executable to the prefix directory
-                    prefix = str(path.parent.parent)
-                else:
-                    # Some tools might not be in bin/, use parent as prefix
-                    prefix = str(path.parent)
-                prefix_var = var_name.replace("_version", "_external_prefix")
-                pairs.append(f"{prefix_var}={prefix}")
-        # Add _use_spack and _use_brew flags
-        pairs.append(f"_use_spack={'true' if use_spack else 'false'}")
-        pairs.append(f"_use_brew={'true' if use_brew else 'false'}")
-        pairs.append(f"_use_mamba={'true' if use_mamba else 'false'}")
-        pairs.append(f"_use_mise={'true' if use_mise else 'false'}")
-        pairs.append(f"_use_vcpkg={'true' if use_vcpkg else 'false'}")
-        print(" ".join(pairs))
 
 
 if __name__ == "__main__":

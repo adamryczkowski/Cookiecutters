@@ -6,6 +6,11 @@
 # Used during: Template selection in add-project to filter out monorepo templates
 is_monorepo_template = false
 
+# How _use_spack/_use_mise flags are named in cookiecutter.json
+# "need" → outputs _need_spack=y/n (computed from sources)
+# "use" → outputs _use_spack=true/false (default for other templates)
+use_flag_style = "need"
+
 # How to add inter-project path dependencies
 # Used during: Adding dependencies between subprojects after generation
 # Values: "poetry" | "cmake" | "npm" | "cargo" | "none"
@@ -41,6 +46,31 @@ categories = ["java", "documentation-tools"]
 # Ruby is managed by mise because it has proper OpenSSL support
 categories = ["ruby"]
 
+# Feature toggles for conditional tool selection
+# Used by: spack-version-discovery template-versions --interactive
+[features]
+order = ["enable_diagrams", "enable_math", "enable_tikz", "enable_python_plots"]
+
+[features.enable_diagrams]
+default = "y"
+label = "Diagrams (PlantUML, Graphviz)"
+gates_tools = ["openjdk", "graphviz", "plantuml"]
+
+[features.enable_math]
+default = "y"
+label = "Math (LaTeX/AsciiMath)"
+gates_tools = ["bison", "flex", "libffi", "libxml2", "gdk-pixbuf", "cairo", "pango", "cmake", "fontconfig", "libjpeg-turbo"]
+
+[features.enable_tikz]
+default = "y"
+label = "TikZ diagrams (requires TeX Live)"
+gates_tools = ["texlive", "pdf2svg"]
+
+[features.enable_python_plots]
+default = "n"
+label = "Python plots (matplotlib/Pixi)"
+gates_tools = ["python"]
+
 # Tool version constraints for version discovery
 [tools.ruby]
 version_constraint = ">=3.3"
@@ -48,3 +78,29 @@ version_constraint = ">=3.3"
 [tools.python]
 # Python is used for plot generation when _enable_python_plots is enabled
 version_constraint = ">=3.12,<3.14"
+
+[tools.openjdk]
+version_constraint = ">=11"
+
+[tools.graphviz]
+version_constraint = ">=2.0"
+
+[tools.plantuml]
+version_constraint = ">=1.0"
+
+[tools.texlive]
+version_constraint = ">=2020"
+
+[tools.pdf2svg]
+version_constraint = ">=0.2"
+
+# Math build dependencies (no version constraint = any version)
+[tools.bison]
+[tools.flex]
+[tools.libffi]
+[tools.libxml2]
+[tools.gdk-pixbuf]
+[tools.cairo]
+[tools.pango]
+[tools.fontconfig]
+[tools.libjpeg-turbo]
