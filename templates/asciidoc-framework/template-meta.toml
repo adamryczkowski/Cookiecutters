@@ -14,17 +14,19 @@ dependency_format = "none"
 
 [environment]
 # List of environment management tools this template uses
-# Values: "spack" | "mise" | "mamba" | "none"
+# Values: "spack" | "mise" | "mamba" | "brew" | "none"
 # NOTE: We use mise for Ruby because Spack's Ruby package doesn't compile
 # with OpenSSL support (missing --with-openssl-dir in configure).
-# Spack is still used for Java, Graphviz, PlantUML, and math dependencies.
+# Brew is listed because many math dependencies (cairo, pango, etc.) are
+# available from brew and should be preferred over Spack when present
+# (Spack cairo fails to build with GCC 15+).
 #
 # NAMING CONVENTION: This template uses `_need_spack` / `_need_mise` instead
 # of the `_use_spack` / `_use_mise` naming used by other templates. This is
 # intentional: the justfile's version-discovery recipe computes these values
 # dynamically from individual `_*_source` variables (e.g., _ruby_source=mise
 # sets _need_mise=y). Other templates use `_use_*` as direct user toggles.
-tools = ["spack", "mise"]
+tools = ["spack", "mise", "brew"]
 
 # Spack-specific configuration
 [environment.spack]

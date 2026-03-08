@@ -226,6 +226,7 @@ class VersionSelector:
         versions: list[VersionInfo],
         requirement: ToolRequirement,
         tool_name: str,
+        preferred_sources: list[VersionSource] | None = None,
     ) -> VersionInfo | None:
         """Auto-select the best version for non-interactive/CI purposes.
 
@@ -240,9 +241,10 @@ class VersionSelector:
 
         Algorithm:
         1. EXCLUDE system_path versions entirely (not reproducible)
-        2. Prefer already-installed package-manager versions (any source)
-        3. Fall back to remote/buildcache versions
-        4. Last resort: repository versions (prefer older stable versions)
+        2. If preferred_sources specified, try those first (installed, then remote)
+        3. Prefer already-installed package-manager versions (any source)
+        4. Fall back to remote/buildcache versions
+        5. Last resort: repository versions (prefer older stable versions)
 
         The `use_system` flag is ONLY for interactive mode where the user explicitly
         chooses to use a system version. In auto_select, we ignore this flag and
@@ -259,6 +261,12 @@ class VersionSelector:
             versions: List of discovered versions
             requirement: The tool requirement with constraints
             tool_name: Name of the tool (for tool-specific logic)
+            preferred_sources: Optional list of VersionSource values to prefer.
+                When a template supports a particular package manager (e.g., brew),
+                versions from those sources are tried first before falling through
+                to other sources. This avoids selecting sources that may fail to
+                build (e.g., Spack cairo with GCC 15+) when a working alternative
+                is available.
 
         Returns:
             The auto-selected version, or None if no match
@@ -313,6 +321,26 @@ class VersionSelector:
             v for v in non_system_versions if v.source == VersionSource.SPACK_BUILDCACHE
         ]
         repository_versions = [v for v in non_system_versions if v.source in remote_sources]
+
+        # 0. If preferred sources are specified, try those first
+        # This handles cases like "template uses brew" where we should prefer
+        # brew/brew_remote over spack to avoid build failures (e.g., cairo with GCC 15+)
+        if preferred_sources:
+            preferred_set = set(preferred_sources)
+
+            # Try preferred installed sources first
+            preferred_installed = [v for v in installed_versions if v.source in preferred_set]
+            if preferred_installed:
+                target_version = self._find_target_stable_version(preferred_installed, tool_name)
+                if target_version:
+                    return target_version
+
+            # Try preferred remote sources next
+            preferred_remote = [v for v in repository_versions if v.source in preferred_set]
+            if preferred_remote:
+                target_version = self._find_target_stable_version(preferred_remote, tool_name)
+                if target_version:
+                    return target_version
 
         # 1. Prefer already-installed package-manager versions
         if installed_versions:

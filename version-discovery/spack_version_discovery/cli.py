@@ -1123,6 +1123,19 @@ def template_versions(
     if template_uses_vcpkg:
         stderr_console.print("[dim]Template uses vcpkg - vcpkg integration enabled[/dim]")
 
+    # Build preferred_sources list for auto_select based on template's package managers.
+    # When a template supports brew, prefer brew/brew_remote over spack to avoid
+    # build failures (e.g., cairo with GCC 15+ fails in Spack but works via brew).
+    preferred_sources: list[VersionSource] = []
+    if template_uses_brew:
+        preferred_sources.extend([VersionSource.BREW, VersionSource.BREW_REMOTE])
+    if template_uses_mise:
+        preferred_sources.extend([VersionSource.MISE, VersionSource.MISE_REMOTE])
+    if template_uses_mamba:
+        preferred_sources.extend([VersionSource.MAMBA, VersionSource.MAMBA_REMOTE])
+    if template_uses_vcpkg:
+        preferred_sources.extend([VersionSource.VCPKG, VersionSource.VCPKG_REMOTE])
+
     # Extract tool constraints from template-meta.toml [tools.<name>] sections
     tool_constraints: dict[str, str] = {}
     tools_section = template_meta.get("tools", {})
@@ -1213,8 +1226,13 @@ def template_versions(
             versions = service.selector.filter_by_constraint(versions, constraint)
 
             if versions:
-                # Use auto_select algorithm
-                selected = service.selector.auto_select(versions, requirement, tool_name)
+                # Use auto_select algorithm, passing preferred sources from template config
+                selected = service.selector.auto_select(
+                    versions,
+                    requirement,
+                    tool_name,
+                    preferred_sources=preferred_sources or None,
+                )
                 if selected:
                     # Format version based on tool's major version rules
                     # e.g., protoc 33.1 -> 33, python 3.12.5 -> 3.12

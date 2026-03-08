@@ -16,9 +16,12 @@ dependency_format = "none"
 
 [environment]
 # List of environment management tools this template uses
-# Values: "spack" | "mise" | "mamba" | "none"
-# This template uses both mise (for Flutter, Java, Android SDK) and Spack (for C++ toolchain)
-tools = ["mise", "spack"]
+# Values: "spack" | "mise" | "mamba" | "brew" | "none"
+# This template uses mise (for Flutter, Java, Android SDK), Spack (for C++ toolchain),
+# and brew as a fallback for C++ tools (LLVM/cmake/ninja) when available.
+# Brew is preferred over Spack for tools like LLVM to avoid transient permission
+# issues with clang-format discovery.
+tools = ["mise", "spack", "brew"]
 
 # Spack-specific configuration
 [environment.spack]

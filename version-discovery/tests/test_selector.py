@@ -882,3 +882,191 @@ class TestUseSystemFlag:
         assert selected is not None
         assert selected.version == "15.2.0"
         assert selected.source == VersionSource.SPACK_INSTALLED
+
+
+class TestAutoSelectPreferredSources:
+    """Tests for auto_select with preferred_sources parameter.
+
+    When a template declares it uses a particular package manager (e.g., brew),
+    the preferred_sources parameter tells auto_select to try those sources first.
+    This prevents selecting a source that may fail to build (e.g., Spack cairo
+    with GCC 15+) when a working alternative (brew) is available.
+    """
+
+    @pytest.fixture()
+    def selector(self) -> VersionSelector:
+        return VersionSelector()
+
+    def test_preferred_brew_installed_over_spack_installed(self, selector: VersionSelector) -> None:
+        """When brew is preferred, brew installed wins over spack installed."""
+        versions = [
+            VersionInfo(
+                version="1.18.4",
+                source=VersionSource.SPACK_INSTALLED,
+                priority=90,
+                is_installed=True,
+            ),
+            VersionInfo(
+                version="1.18.2",
+                source=VersionSource.BREW,
+                priority=82,
+                is_installed=True,
+            ),
+        ]
+        requirement = ToolRequirement(name="cairo", version_constraint=">=1.16")
+
+        # Without preferred_sources: spack wins (higher version)
+        selected = selector.auto_select(versions, requirement, "cairo")
+        assert selected is not None
+        assert selected.source == VersionSource.SPACK_INSTALLED
+
+        # With preferred_sources=[BREW]: brew wins
+        selected = selector.auto_select(
+            versions,
+            requirement,
+            "cairo",
+            preferred_sources=[VersionSource.BREW, VersionSource.BREW_REMOTE],
+        )
+        assert selected is not None
+        assert selected.source == VersionSource.BREW
+        assert selected.version == "1.18.2"
+
+    def test_preferred_brew_remote_over_spack_repository(self, selector: VersionSelector) -> None:
+        """Brew preferred, nothing installed: brew_remote wins over spack_repository."""
+        versions = [
+            VersionInfo(
+                version="1.18.4",
+                source=VersionSource.SPACK_REPOSITORY,
+                priority=50,
+                is_installed=False,
+            ),
+            VersionInfo(
+                version="1.18.0",
+                source=VersionSource.SPACK_REPOSITORY,
+                priority=50,
+                is_installed=False,
+            ),
+            VersionInfo(
+                version="1.18.2",
+                source=VersionSource.BREW_REMOTE,
+                priority=72,
+                is_installed=False,
+            ),
+        ]
+        requirement = ToolRequirement(name="cairo", version_constraint=">=1.16")
+
+        # With preferred_sources=[BREW, BREW_REMOTE]: brew_remote wins
+        selected = selector.auto_select(
+            versions,
+            requirement,
+            "cairo",
+            preferred_sources=[VersionSource.BREW, VersionSource.BREW_REMOTE],
+        )
+        assert selected is not None
+        assert selected.source == VersionSource.BREW_REMOTE
+        assert selected.version == "1.18.2"
+
+    def test_preferred_sources_falls_through_when_no_match(self, selector: VersionSelector) -> None:
+        """When preferred sources have no versions, falls through to normal algorithm."""
+        versions = [
+            VersionInfo(
+                version="1.18.4",
+                source=VersionSource.SPACK_INSTALLED,
+                priority=90,
+                is_installed=True,
+            ),
+        ]
+        requirement = ToolRequirement(name="cairo", version_constraint=">=1.16")
+
+        # Prefer brew, but only spack is available - should fall through to spack
+        selected = selector.auto_select(
+            versions,
+            requirement,
+            "cairo",
+            preferred_sources=[VersionSource.BREW, VersionSource.BREW_REMOTE],
+        )
+        assert selected is not None
+        assert selected.source == VersionSource.SPACK_INSTALLED
+        assert selected.version == "1.18.4"
+
+    def test_no_preferred_sources_backward_compatible(self, selector: VersionSelector) -> None:
+        """Without preferred_sources, behavior is identical to before."""
+        versions = [
+            VersionInfo(
+                version="1.18.4",
+                source=VersionSource.SPACK_INSTALLED,
+                priority=90,
+                is_installed=True,
+            ),
+            VersionInfo(
+                version="1.18.2",
+                source=VersionSource.BREW,
+                priority=82,
+                is_installed=True,
+            ),
+        ]
+        requirement = ToolRequirement(name="cairo", version_constraint=">=1.16")
+
+        # No preferred_sources: highest version wins (spack 1.18.4)
+        selected = selector.auto_select(versions, requirement, "cairo")
+        assert selected is not None
+        assert selected.source == VersionSource.SPACK_INSTALLED
+        assert selected.version == "1.18.4"
+
+    def test_preferred_sources_none_is_same_as_omitted(self, selector: VersionSelector) -> None:
+        """Passing preferred_sources=None is same as not passing it."""
+        versions = [
+            VersionInfo(
+                version="1.18.4",
+                source=VersionSource.SPACK_INSTALLED,
+                priority=90,
+                is_installed=True,
+            ),
+        ]
+        requirement = ToolRequirement(name="cairo", version_constraint=">=1.16")
+
+        selected = selector.auto_select(versions, requirement, "cairo", preferred_sources=None)
+        assert selected is not None
+        assert selected.source == VersionSource.SPACK_INSTALLED
+
+    def test_cairo_scenario_brew_over_spack_repository(self, selector: VersionSelector) -> None:
+        """Reproduce the real cairo scenario: spack_repository fails, brew should win.
+
+        This is the exact scenario from the bug report: cairo is available from
+        both spack_repository and brew_remote, but spack can't build it with GCC 15+.
+        When the template supports brew, brew_remote should be preferred.
+        """
+        versions = [
+            # Spack has multiple versions but can't build with GCC 15+
+            VersionInfo(
+                version="1.18.4",
+                source=VersionSource.SPACK_REPOSITORY,
+                priority=50,
+                is_installed=False,
+            ),
+            VersionInfo(
+                version="1.16.0",
+                source=VersionSource.SPACK_REPOSITORY,
+                priority=50,
+                is_installed=False,
+            ),
+            # Brew has it and it works
+            VersionInfo(
+                version="1.18.2",
+                source=VersionSource.BREW_REMOTE,
+                priority=72,
+                is_installed=False,
+            ),
+        ]
+        requirement = ToolRequirement(name="cairo", version_constraint=">=1.16")
+
+        # With brew preferred: brew_remote wins, avoiding the spack build failure
+        selected = selector.auto_select(
+            versions,
+            requirement,
+            "cairo",
+            preferred_sources=[VersionSource.BREW, VersionSource.BREW_REMOTE],
+        )
+        assert selected is not None
+        assert selected.source == VersionSource.BREW_REMOTE
+        assert selected.version == "1.18.2"
