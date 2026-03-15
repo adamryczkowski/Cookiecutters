@@ -18,6 +18,49 @@ from spack_version_discovery.models import ToolRequirement, VersionInfo, Version
 from spack_version_discovery.service import VersionDiscoveryService
 from spack_version_discovery.sorter import SortingConfig
 
+# ---------------------------------------------------------------------------
+# Manager-family constants
+# ---------------------------------------------------------------------------
+
+_MANAGER_FAMILIES: dict[str, list[VersionSource]] = {
+    "brew": [VersionSource.BREW, VersionSource.BREW_REMOTE],
+    "mise": [VersionSource.MISE, VersionSource.MISE_REMOTE],
+    "mamba": [VersionSource.MAMBA, VersionSource.MAMBA_REMOTE],
+    "spack": [
+        VersionSource.SPACK_INSTALLED,
+        VersionSource.SPACK_BUILDCACHE,
+        VersionSource.SPACK_REPOSITORY,
+    ],
+    "vcpkg": [VersionSource.VCPKG, VersionSource.VCPKG_REMOTE],
+    "pyenv": [VersionSource.PYENV, VersionSource.PYENV_REMOTE],
+}
+
+_SOURCE_TO_FAMILY: dict[str, str] = {
+    source.value: family for family, sources in _MANAGER_FAMILIES.items() for source in sources
+}
+# Note: system_path is intentionally absent — not propagated as a "manager"
+
+
+def _managers_to_version_sources(managers: list[str] | None) -> list[VersionSource]:
+    """Convert manager family names to a flat list of VersionSource values."""
+    if not managers:
+        return []
+    result = []
+    for mgr in managers:
+        result.extend(_MANAGER_FAMILIES.get(mgr, []))
+    return result
+
+
+def _managers_to_prefer_args(managers: list[str] | None) -> list[str]:
+    """Convert manager family names to --prefer CLI args for subprocess calls."""
+    if not managers:
+        return []
+    args = []
+    for mgr in managers:
+        for source in _MANAGER_FAMILIES.get(mgr, []):
+            args.extend(["--prefer", source.value])
+    return args
+
 
 def is_interactive() -> bool:
     """Check if running in an interactive environment.
@@ -464,6 +507,13 @@ def select(
             help="Fail on any source errors (for CI). Default: warn and continue.",
         ),
     ] = False,
+    favor_managers: Annotated[
+        list[str],
+        typer.Option(
+            "--favor-managers",
+            help="Favor package manager family (repeatable).",
+        ),
+    ] = [],
 ) -> None:
     """Interactively select a tool version.
 
@@ -473,6 +523,7 @@ def select(
 
     Use --blacklist to exclude sources (e.g., --blacklist spack_repository).
     Use --prefer to prioritize sources (e.g., --prefer mise --prefer pyenv).
+    Use --favor-managers to elevate a manager family (e.g., --favor-managers brew).
     Use --auto to automatically select the highest matching version without prompting.
     Use --strict to fail on any source errors (useful for CI).
     """
@@ -487,6 +538,7 @@ def select(
         blacklist=set(blacklist),
         preferred_sources=list(prefer),
         only_major_versions=not all_versions,
+        favored_managers=list(favor_managers),
     )
 
     with stderr_console.status(f"[bold green]Discovering {tool} versions..."):
@@ -1044,6 +1096,7 @@ class TemplateConfig:
     template_uses_mise: bool
     template_uses_vcpkg: bool
     features: list[FeatureConfig] = field(default_factory=list)
+    favored_managers: list[str] = field(default_factory=list)
 
 
 def _parse_features(template_meta: dict) -> list[FeatureConfig]:
@@ -1117,6 +1170,14 @@ def _parse_template_config(template_path: Path) -> TemplateConfig:
 
     # Build preferred_sources list based on template's package managers
     preferred_sources: list[VersionSource] = []
+    if template_uses_spack:
+        preferred_sources.extend(
+            [
+                VersionSource.SPACK_INSTALLED,
+                VersionSource.SPACK_BUILDCACHE,
+                VersionSource.SPACK_REPOSITORY,
+            ]
+        )
     if template_uses_brew:
         preferred_sources.extend([VersionSource.BREW, VersionSource.BREW_REMOTE])
     if template_uses_mise:
@@ -1125,6 +1186,9 @@ def _parse_template_config(template_path: Path) -> TemplateConfig:
         preferred_sources.extend([VersionSource.MAMBA, VersionSource.MAMBA_REMOTE])
     if template_uses_vcpkg:
         preferred_sources.extend([VersionSource.VCPKG, VersionSource.VCPKG_REMOTE])
+
+    # Build favored_managers from env_tools (only known manager families)
+    favored_managers = [tool for tool in env_tools if tool in _MANAGER_FAMILIES]
 
     # Extract tool constraints from template-meta.toml [tools.<name>] sections
     tool_constraints: dict[str, str] = {}
@@ -1180,6 +1244,7 @@ def _parse_template_config(template_path: Path) -> TemplateConfig:
         template_uses_mise=template_uses_mise,
         template_uses_vcpkg=template_uses_vcpkg,
         features=features,
+        favored_managers=favored_managers,
     )
 
 
@@ -1204,7 +1269,9 @@ def _show_feature_menu(features: list[FeatureConfig]) -> dict[str, str]:
     while True:
         show_menu()
         try:
-            choice = input("Toggle [1-{}], or Enter to accept: ".format(len(features)))
+            sys.stderr.write("Toggle [1-{}], or Enter to accept: ".format(len(features)))
+            sys.stderr.flush()
+            choice = sys.stdin.readline().strip()
         except EOFError:
             break
         if not choice:
@@ -1403,6 +1470,8 @@ def _interactive_select_tool(
     tool_name: str,
     constraint: str | None,
     version_discovery_dir: Path,
+    prefer: list[str] | None = None,
+    favor_managers: list[str] | None = None,
 ) -> tuple[str, str, str] | None:
     """Run interactive TUI selection for one tool via subprocess.
 
@@ -1413,6 +1482,12 @@ def _interactive_select_tool(
     cmd = ["poetry", "run", "spack-version-discovery", "select", tool_name]
     if constraint:
         cmd.extend(["-c", constraint])
+    if prefer:
+        for src in prefer:
+            cmd.extend(["--prefer", src])
+    if favor_managers:
+        for mgr in favor_managers:
+            cmd.extend(["--favor-managers", mgr])
 
     stderr_console.print(f"\n[bold]=== {tool_name} Selection ===[/bold]")
     if constraint:
@@ -1446,12 +1521,17 @@ def _select_versions_interactive(
     gated_tools: set[str],
     tool_constraints: dict[str, str],
     version_discovery_dir: Path,
+    initial_managers: list[str] | None = None,
 ) -> dict:
     """Interactive version selection for all tools.
+
+    Accumulates selected manager families across tool selections so that
+    later tools are biased toward already-used managers.
 
     Returns dict of var_name -> {version, source, path, use_system}.
     """
     results = {}
+    accumulated_managers: list[str] = list(initial_managers or [])
 
     for var_name, tool_info in tool_mapping.items():
         tool_name = tool_info["tool_name"]
@@ -1462,12 +1542,32 @@ def _select_versions_interactive(
 
         constraint = tool_info.get("meta_constraint") or f">={tool_info['default_version']}"
 
-        selected = _interactive_select_tool(tool_name, constraint, version_discovery_dir)
+        # Build --prefer args from accumulated managers
+        prefer_args = (
+            _managers_to_prefer_args(accumulated_managers) if accumulated_managers else None
+        )
+        # Extract just the source values for --prefer (every other element after "--prefer")
+        prefer_sources = (
+            [prefer_args[i] for i in range(1, len(prefer_args), 2)] if prefer_args else None
+        )
+
+        selected = _interactive_select_tool(
+            tool_name,
+            constraint,
+            version_discovery_dir,
+            prefer=prefer_sources,
+            favor_managers=accumulated_managers if accumulated_managers else None,
+        )
         if selected is None:
             stderr_console.print(f"[red]{tool_name} selection cancelled.[/red]")
             raise typer.Exit(6)
 
         path, source, version = selected
+
+        # Accumulate the selected manager family for subsequent tools
+        family = _SOURCE_TO_FAMILY.get(source)
+        if family and family not in accumulated_managers:
+            accumulated_managers.append(family)
 
         # Format version
         formatted_version = format_version_for_output(version, tool_name, source)
@@ -1641,6 +1741,13 @@ def template_versions(
             help="Use interactive TUI for version selection instead of auto-select.",
         ),
     ] = False,
+    favor_managers: Annotated[
+        list[str],
+        typer.Option(
+            "--favor-managers",
+            help="Favor package manager family (repeatable). Merges with template-meta.toml tools.",
+        ),
+    ] = [],
 ) -> None:
     """Auto-select versions for all tools in a cookiecutter template.
 
@@ -1681,6 +1788,12 @@ def template_versions(
         stderr_console.print("[yellow]No version variables found in cookiecutter.json[/yellow]")
         raise typer.Exit(0)
 
+    # Merge favored_managers: CLI flag extends template-meta.toml managers
+    merged_favored = list(config.favored_managers)
+    for mgr in favor_managers:
+        if mgr not in merged_favored:
+            merged_favored.append(mgr)
+
     # Handle features
     feature_values: dict[str, str] = {}
     gated_tools: set[str] = set()
@@ -1705,6 +1818,7 @@ def template_versions(
             gated_tools,
             config.tool_constraints,
             version_discovery_dir,
+            initial_managers=merged_favored if merged_favored else None,
         )
     else:
         # Pre-fetch Spack safe versions if needed
@@ -1721,11 +1835,18 @@ def template_versions(
                 else:
                     stderr_console.print(f"[dim]    No Spack package found for {tool_name}[/dim]")
 
+        # Extend preferred_sources with favored manager sources for auto path
+        auto_preferred = list(config.preferred_sources)
+        if merged_favored:
+            for src in _managers_to_version_sources(merged_favored):
+                if src not in auto_preferred:
+                    auto_preferred.append(src)
+
         service = VersionDiscoveryService()
         results = _select_versions_auto(
             active_tool_mapping,
             service,
-            config.preferred_sources,
+            auto_preferred,
             config.template_uses_spack,
             spack_safe_versions,
             config.tool_constraints,

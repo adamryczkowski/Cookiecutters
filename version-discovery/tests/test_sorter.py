@@ -311,3 +311,97 @@ class TestVersionSorterFullSort:
         result = sorter.filter_and_sort(versions, requirement)
         # Mise should be first (tier 2 vs tier 3)
         assert result[0].source == VersionSource.MISE
+
+
+class TestFavoredManagers:
+    """Tests for SortingConfig.favored_managers and _get_source_tier demotion."""
+
+    def test_sorting_config_favored_managers_default_empty(self):
+        config = SortingConfig()
+        assert config.favored_managers == []
+
+    def test_sorting_config_favored_managers_set(self):
+        config = SortingConfig(favored_managers=["brew"])
+        assert config.favored_managers == ["brew"]
+
+    def test_get_source_tier_system_path_demoted_when_brew_favored(self):
+        sorter = VersionSorter(SortingConfig(favored_managers=["brew"]))
+        requirement = ToolRequirement(name="python")
+        version = make_version("3.12.0", VersionSource.SYSTEM_PATH, is_installed=True)
+        tier = sorter._get_source_tier(version, requirement)
+        assert tier == 2
+
+    def test_get_source_tier_brew_elevated_when_brew_favored(self):
+        sorter = VersionSorter(SortingConfig(favored_managers=["brew"]))
+        requirement = ToolRequirement(name="python")
+        version = make_version("3.12.0", VersionSource.BREW, is_installed=True)
+        tier = sorter._get_source_tier(version, requirement)
+        assert tier == 1
+
+    def test_get_source_tier_brew_remote_elevated_when_brew_favored(self):
+        sorter = VersionSorter(SortingConfig(favored_managers=["brew"]))
+        requirement = ToolRequirement(name="python")
+        version = make_version("3.12.0", VersionSource.BREW_REMOTE, is_installed=False)
+        tier = sorter._get_source_tier(version, requirement)
+        assert tier == 1
+
+    def test_get_source_tier_spack_installed_elevated_when_spack_favored(self):
+        sorter = VersionSorter(SortingConfig(favored_managers=["spack"]))
+        requirement = ToolRequirement(name="python")
+        version = make_version("3.12.0", VersionSource.SPACK_INSTALLED, is_installed=True)
+        tier = sorter._get_source_tier(version, requirement)
+        assert tier == 1
+
+    def test_get_source_tier_spack_buildcache_elevated_when_spack_favored(self):
+        sorter = VersionSorter(SortingConfig(favored_managers=["spack"]))
+        requirement = ToolRequirement(name="python")
+        version = make_version("3.12.0", VersionSource.SPACK_BUILDCACHE, is_installed=False)
+        tier = sorter._get_source_tier(version, requirement)
+        assert tier == 1
+
+    def test_get_source_tier_spack_repository_elevated_when_spack_favored(self):
+        sorter = VersionSorter(SortingConfig(favored_managers=["spack"]))
+        requirement = ToolRequirement(name="python")
+        version = make_version("3.12.0", VersionSource.SPACK_REPOSITORY, is_installed=False)
+        tier = sorter._get_source_tier(version, requirement)
+        assert tier == 1
+
+    def test_get_source_tier_system_path_unchanged_when_no_favored(self):
+        sorter = VersionSorter(SortingConfig(favored_managers=[]))
+        requirement = ToolRequirement(name="python")
+        version = make_version("3.12.0", VersionSource.SYSTEM_PATH, is_installed=True)
+        tier = sorter._get_source_tier(version, requirement)
+        assert tier == 1
+
+    def test_get_source_tier_unfavored_family_unchanged(self):
+        """MISE stays its normal tier when brew is favored."""
+        sorter = VersionSorter(SortingConfig(favored_managers=["brew"]))
+        requirement = ToolRequirement(name="python")
+        # MISE installed → should be tier 3 (not favored, not system, is installed)
+        version = make_version("3.12.0", VersionSource.MISE, is_installed=True)
+        tier = sorter._get_source_tier(version, requirement)
+        assert tier == 3
+
+    def test_get_source_tier_multiple_favored_managers(self):
+        """Both brew and spack are elevated when both are favored."""
+        sorter = VersionSorter(SortingConfig(favored_managers=["brew", "spack"]))
+        requirement = ToolRequirement(name="python")
+        brew_version = make_version("3.12.0", VersionSource.BREW, is_installed=True)
+        spack_version = make_version("3.12.0", VersionSource.SPACK_INSTALLED, is_installed=True)
+        assert sorter._get_source_tier(brew_version, requirement) == 1
+        assert sorter._get_source_tier(spack_version, requirement) == 1
+
+    def test_get_source_tier_brew_remote_not_elevated_when_brew_not_favored(self):
+        """BREW_REMOTE is not elevated when brew is not in favored_managers."""
+        sorter = VersionSorter(SortingConfig(favored_managers=["spack"]))
+        requirement = ToolRequirement(name="python")
+        version = make_version("3.12.0", VersionSource.BREW_REMOTE, is_installed=False)
+        tier = sorter._get_source_tier(version, requirement)
+        assert tier == 4  # Not installed, not favored
+
+    def test_sorting_config_field_default_factory(self):
+        """Mutating one instance's favored_managers doesn't affect another."""
+        config1 = SortingConfig()
+        config2 = SortingConfig()
+        config1.favored_managers.append("brew")
+        assert config2.favored_managers == []

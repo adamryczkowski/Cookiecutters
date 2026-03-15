@@ -20,6 +20,9 @@ class SortingConfig:
     only_major_versions: bool = True
     """Show only latest minor version per major version per source."""
 
+    favored_managers: list[str] = field(default_factory=list)
+    """Package manager families to elevate to tier 1 (e.g., ['brew', 'spack'])."""
+
 
 # Sources that provide pre-built binaries (ready to download)
 _DOWNLOAD_SOURCES = frozenset(
@@ -182,8 +185,15 @@ class VersionSorter:
     ) -> int:
         """Get source preference tier (1-4).
 
+        Without favored_managers:
         1 = system-provided (always first, regardless of use_system flag)
-        2 = preferred source (from USER_PREFERENCE list)
+        2 = preferred source (from preferred_sources list)
+        3 = other installed source
+        4 = not installed source
+
+        With favored_managers:
+        1 = favored manager family sources (elevated)
+        2 = system path (demoted) or preferred sources
         3 = other installed source
         4 = not installed source
 
@@ -192,7 +202,26 @@ class VersionSorter:
         tier 1 because they represent the most immediately available option.
         """
         source_name = version.source.value
+        family = _SOURCE_FAMILIES.get(version.source)
 
+        # When favored_managers is set, re-tier based on manager preference
+        if self.config.favored_managers:
+            # Tier 1: Favored manager sources (elevated)
+            if family and family in self.config.favored_managers:
+                return 1
+            # Tier 2: System path (demoted when managers are favored)
+            if version.source == VersionSource.SYSTEM_PATH:
+                return 2
+            # Tier 2: Preferred sources (same as before)
+            if source_name in self.config.preferred_sources:
+                return 2
+            # Tier 3: Other installed
+            if version.is_installed:
+                return 3
+            # Tier 4: Not installed
+            return 4
+
+        # Original logic when no favored_managers
         # Tier 1: System-provided (always first, regardless of use_system)
         if version.source == VersionSource.SYSTEM_PATH:
             return 1

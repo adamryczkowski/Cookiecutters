@@ -3,7 +3,14 @@
 from pathlib import Path
 from unittest.mock import Mock, patch
 
-from spack_version_discovery.cli import app, is_interactive
+from spack_version_discovery.cli import (
+    _MANAGER_FAMILIES,
+    _SOURCE_TO_FAMILY,
+    _managers_to_prefer_args,
+    _managers_to_version_sources,
+    app,
+    is_interactive,
+)
 from spack_version_discovery.models import (
     DiscoveryReport,
     DiscoveryResult,
@@ -736,3 +743,87 @@ class TestSelectAutoFlag:
             # Should output the first version in parseable format
             assert "3.12.0" in result.stdout
             assert "spack_installed" in result.stdout
+
+
+class TestManagerFamiliesConstants:
+    """Tests for _MANAGER_FAMILIES, _SOURCE_TO_FAMILY, and helper functions."""
+
+    def test_manager_families_brew_contains_brew_and_brew_remote(self) -> None:
+        """Test that brew family contains BREW and BREW_REMOTE."""
+        assert VersionSource.BREW in _MANAGER_FAMILIES["brew"]
+        assert VersionSource.BREW_REMOTE in _MANAGER_FAMILIES["brew"]
+
+    def test_manager_families_spack_contains_all_three(self) -> None:
+        """Test that spack family contains all three spack sources."""
+        assert VersionSource.SPACK_INSTALLED in _MANAGER_FAMILIES["spack"]
+        assert VersionSource.SPACK_BUILDCACHE in _MANAGER_FAMILIES["spack"]
+        assert VersionSource.SPACK_REPOSITORY in _MANAGER_FAMILIES["spack"]
+
+    def test_manager_families_pyenv_contains_pyenv_and_remote(self) -> None:
+        """Test that pyenv family contains PYENV and PYENV_REMOTE."""
+        assert VersionSource.PYENV in _MANAGER_FAMILIES["pyenv"]
+        assert VersionSource.PYENV_REMOTE in _MANAGER_FAMILIES["pyenv"]
+
+    def test_source_to_family_system_path_absent(self) -> None:
+        """Test that system_path is not in _SOURCE_TO_FAMILY."""
+        assert "system_path" not in _SOURCE_TO_FAMILY
+
+    def test_source_to_family_spack_installed_maps_to_spack(self) -> None:
+        """Test that spack_installed maps to the spack family."""
+        assert _SOURCE_TO_FAMILY["spack_installed"] == "spack"
+
+    def test_source_to_family_brew_maps_to_brew(self) -> None:
+        """Test that brew maps to the brew family."""
+        assert _SOURCE_TO_FAMILY["brew"] == "brew"
+
+    def test_managers_to_version_sources_brew(self) -> None:
+        """Test that brew manager returns [BREW, BREW_REMOTE]."""
+        result = _managers_to_version_sources(["brew"])
+        assert result == [VersionSource.BREW, VersionSource.BREW_REMOTE]
+
+    def test_managers_to_version_sources_spack(self) -> None:
+        """Test that spack manager returns all three spack sources."""
+        result = _managers_to_version_sources(["spack"])
+        assert VersionSource.SPACK_INSTALLED in result
+        assert VersionSource.SPACK_BUILDCACHE in result
+        assert VersionSource.SPACK_REPOSITORY in result
+        assert len(result) == 3
+
+    def test_managers_to_version_sources_unknown_skipped(self) -> None:
+        """Test that unknown manager names return an empty list."""
+        result = _managers_to_version_sources(["unknown_manager"])
+        assert result == []
+
+    def test_managers_to_version_sources_none(self) -> None:
+        """Test that None input returns an empty list."""
+        result = _managers_to_version_sources(None)
+        assert result == []
+
+    def test_managers_to_version_sources_multi(self) -> None:
+        """Test that multiple managers return combined sources."""
+        result = _managers_to_version_sources(["brew", "spack"])
+        assert VersionSource.BREW in result
+        assert VersionSource.BREW_REMOTE in result
+        assert VersionSource.SPACK_INSTALLED in result
+        assert VersionSource.SPACK_BUILDCACHE in result
+        assert VersionSource.SPACK_REPOSITORY in result
+
+    def test_managers_to_version_sources_pyenv(self) -> None:
+        """Test that pyenv manager returns [PYENV, PYENV_REMOTE]."""
+        result = _managers_to_version_sources(["pyenv"])
+        assert result == [VersionSource.PYENV, VersionSource.PYENV_REMOTE]
+
+    def test_managers_to_prefer_args_brew(self) -> None:
+        """Test that brew manager produces correct --prefer CLI args."""
+        result = _managers_to_prefer_args(["brew"])
+        assert result == ["--prefer", "brew", "--prefer", "brew_remote"]
+
+    def test_managers_to_prefer_args_none(self) -> None:
+        """Test that None input returns an empty list."""
+        result = _managers_to_prefer_args(None)
+        assert result == []
+
+    def test_managers_to_prefer_args_empty(self) -> None:
+        """Test that empty list input returns an empty list."""
+        result = _managers_to_prefer_args([])
+        assert result == []
