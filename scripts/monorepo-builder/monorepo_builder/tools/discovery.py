@@ -161,7 +161,7 @@ class ToolDiscovery:
         self,
         tool_name: str,
         requested_version: str,
-        preferred_source: str | None = None,
+        _preferred_source: str | None = None,
     ) -> ToolVersion | None:
         """Resolve a version specification to a concrete version.
 

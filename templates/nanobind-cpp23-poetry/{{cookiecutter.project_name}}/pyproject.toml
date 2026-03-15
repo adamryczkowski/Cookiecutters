@@ -90,6 +90,11 @@ minversion = "8.0"
 addopts = "-q"
 testpaths = ["tests/python"]
 
+[tool.vulture]
+min_confidence = 80
+paths = ["src/{{ cookiecutter.package_name }}", "tests"]
+sort_by_size = true
+
 # Notes:
 # - Do NOT list cmake/ninja in [build-system]. scikit-build-core resolves them as needed.
 # - Poetry manages the virtual environment & dev tools; scikit-build-core builds the extension.

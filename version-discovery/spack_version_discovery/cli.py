@@ -1625,7 +1625,7 @@ def template_versions(
             help="Output format: 'shell' (default), 'json', or 'full'.",
         ),
     ] = "shell",
-    include_source: Annotated[
+    _include_source: Annotated[
         bool,
         typer.Option(
             "--include-source",

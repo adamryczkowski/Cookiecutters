@@ -61,3 +61,11 @@ branch = true
 show_missing = true
 skip_empty = true
 fail_under = 0
+
+[tool.vulture]
+min_confidence = 80
+paths = ["{{ cookiecutter.package_name }}", "tests"]
+sort_by_size = true
+# FastMCP decorates top-level functions called by the MCP protocol externally.
+# Vulture simplifies decorator args (e.g. @mcp.resource('info://server') → '@mcp.resource').
+ignore_decorators = ["@mcp.resource", "@mcp.prompt", "@mcp.tool"]

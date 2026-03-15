@@ -52,6 +52,12 @@ repos:
       - id: ruff-format
         name: Ruff formatter
 
+  # Vulture - dead code detection
+  - repo: https://github.com/jendrikseipp/vulture
+    rev: v2.15
+    hooks:
+      - id: vulture
+
   # Pyright - Static type checker
   - repo: https://github.com/RobertCraigie/pyright-python
     rev: v1.1.407

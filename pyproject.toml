@@ -38,3 +38,16 @@ target-version = "py312"
 
 [tool.ruff.lint]
 select = ["E", "F", "I", "W"]
+
+[tool.vulture]
+min_confidence = 80
+paths = [
+  "scripts/ensure_template_just.py",
+  "scripts/ensure_template_files.py",
+  "scripts/cookiecutter-hooks/cookiecutter_hooks",
+  "scripts/monorepo-builder/monorepo_builder",
+  "version-discovery/spack_version_discovery",
+  "tests/lxd",
+]
+ignore_decorators = ["@abstractmethod", "@property"]
+sort_by_size = true

@@ -7,7 +7,10 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Self
 
-import tomli
+try:
+    import tomllib
+except ModuleNotFoundError:
+    import tomli as tomllib
 
 
 @dataclass
@@ -50,7 +53,7 @@ class Toolchain:
             raise FileNotFoundError(f"Template meta file not found: {meta_path}")
 
         with meta_path.open("rb") as f:
-            data = tomli.load(f)
+            data = tomllib.load(f)
 
         env = data.get("environment", {})
 

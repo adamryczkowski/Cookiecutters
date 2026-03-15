@@ -43,3 +43,8 @@ branch = true
 show_missing = true
 skip_empty = true
 fail_under = 0
+
+[tool.vulture]
+min_confidence = 80
+paths = ["{{cookiecutter.package_name}}", "tests"]
+sort_by_size = true
