@@ -128,6 +128,17 @@ if [ -n "$_brew_prefix" ] && [ -d "$_brew_prefix/lib" ]; then
   export LD_LIBRARY_PATH="${_brew_prefix}/lib${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
 fi
 
+# Re-add Ruby external prefix to PATH AFTER brew prefix.
+# This ensures that the mise-installed Ruby takes priority over Homebrew's ruby,
+# matching the behaviour of bundle-install which also adds RUBY_EXTERNAL_PREFIX
+# last (i.e. first in PATH).  Both scripts must use the SAME Ruby because native
+# extensions are compiled into a version-specific directory
+# (e.g. extensions/x86_64-linux/4.0.0-static/ for mise vs 4.0.0/ for brew) and
+# a mismatch causes "missing extensions" errors from Bundler.
+if [ -n "$RUBY_EXTERNAL_PREFIX" ] && [ -d "$RUBY_EXTERNAL_PREFIX/bin" ]; then
+  export PATH="$RUBY_EXTERNAL_PREFIX/bin:$PATH"
+fi
+
 # Debug: Show which Ruby is being used
 echo "Using Ruby: $(command -v ruby) ($(ruby --version))"
 

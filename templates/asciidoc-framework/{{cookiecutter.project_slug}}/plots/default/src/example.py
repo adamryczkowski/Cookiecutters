@@ -16,6 +16,8 @@ from pathlib import Path
 import matplotlib.pyplot as plt
 import numpy as np
 
+from . import save_svg
+
 # =============================================================================
 # Configuration
 # =============================================================================
@@ -85,10 +87,9 @@ def generate_and_save() -> Path:
     output_path = get_output_path()
     output_path.parent.mkdir(parents=True, exist_ok=True)
 
-    # Create and save figure
+    # Create and save figure (prawn-svg-compatible for asciidoctor-pdf)
     fig = create_figure()
-    fig.savefig(output_path, format="svg", bbox_inches="tight")
-    plt.close(fig)
+    save_svg(fig, output_path)
 
     print(f"Generated: {output_path}")
     return output_path
