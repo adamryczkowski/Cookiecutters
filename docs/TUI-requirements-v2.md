@@ -309,17 +309,38 @@ The TUI must be fully operable via keyboard. Mouse support is a bonus but not re
 
 A keyboard shortcut reference should be accessible from within the TUI (e.g. `?` key).
 
-## 9. Dependency upgrades
+## 9. Planning vs. upgrading mode
 
-After initial scaffolding, the generated project records its selections in a version-discovery state file (base PM, installable PM, per-dep versions, enabled features). Over the project's lifetime, dependencies may need upgrading. The TUI supports this by accepting an existing state file as input:
+The TUI operates in two modes that share the same screen, layout, and pop-ups. The difference is what is mutable.
 
-- On launch, the TUI pre-populates all fields from the saved state instead of starting from "Detect" defaults. The base PM selector shows the previously chosen base. The installable PM selector shows the previously chosen installable PM.
-- The user adjusts versions, changes installable PM, toggles features, or even changes the base PM (e.g. switching to a newer Docker profile) as needed.
-- On confirmation, the TUI produces updated output that the scaffolding pipeline uses to regenerate setup scripts and configuration files.
+### 9.1 Planning mode (no state file)
 
-This is the same TUI, the same screen, the same pop-ups — just with a different starting state. There is no separate "upgrade mode".
+When launched without a state file, the TUI starts in **planning mode**. Everything is open: the user can choose any base PM, any installable PM, toggle features, and pin any version. This is the initial scaffolding workflow.
 
-The version-discovery engine's upgrade API (which reports available upgrade/downgrade candidates for each pinned dep) feeds into the installable PM tabs: the version lists show what's available, including newer versions not yet installed. The TUI does not need special upgrade UI beyond what the pop-up tabs already provide.
+### 9.2 Upgrading mode (state file provided)
+
+When launched with an existing state file, the TUI starts in **upgrading mode**. It pre-populates all fields from the saved state and applies the following constraints:
+
+**What is locked:**
+
+- **Installable PM selection is locked.** The engine does not load installable PM backends other than the one already recorded in the state file. The installable PM selector (B-install) shows only the pinned PM and is non-interactive. If the state file records no installable PM, none are loaded and B-install shows "None". This eliminates the possibility of changing installable PMs during an upgrade — the user must re-scaffold to switch PMs.
+- **System as base PM is locked.** If the state file records System as the base PM, the base PM selector (B-base) is non-interactive. System cannot be changed to Docker or vice versa during an upgrade.
+
+**What is mutable:**
+
+- **Docker profile switching is allowed.** If the state file records a Docker profile as the base PM, the user may switch to a different Docker profile (e.g. upgrading from `ubuntu2404-gcc` to `ubuntu2604-gcc`). The base PM selector shows all available Docker profiles and allows selection among them. Switching to System is not allowed.
+- **Dependency versions can be changed** within the pinned installable PM. The pop-up tabs show available versions (including newer ones not yet installed) from the locked installable PM. The base tab reflects the current base PM's detected versions.
+- **Feature toggles cannot be changed**.
+
+**Visual treatment:**
+
+- Dependencies that have **no opportunity for change** (only one version available, no alternative source, no newer/older versions) are **disabled** in the dependency list — visually dimmed and not selectable. Pressing Enter on them does nothing.
+- Dependencies that **do have options** (upgrades, downgrades, or source changes within the locked PM) are **highlighted** to draw the user's attention to actionable items. However, dependencies that allow upgrades are highlighted more prominently.
+- The status bar indicates upgrading mode (e.g. "Upgrading · Spack · 2 of 7 deps have newer versions available").
+
+### 9.3 Shared behavior
+
+On confirmation in either mode, the TUI produces the same output format (§6.3). The scaffolding pipeline uses it to regenerate setup scripts and configuration files. The version-discovery engine's upgrade API feeds into the installable PM tabs, showing available upgrade/downgrade candidates for each pinned dep.
 
 ## 10. Requested additions to version-discovery
 
@@ -329,7 +350,7 @@ The TUI requires the following capabilities from the version-discovery library. 
 
 2. **Per-dependency base PM detection result** — the engine should expose not just whether a dependency is satisfied by the base PM, but what version was found (if any), so the TUI can display it in the Base tab.
 
-3. **Conflict details** — when a dependency is in conflict, the engine should provide a structured explanation (which PM was tried, what constraint failed, what versions were available). The TUI needs this to give the user actionable guidance.
+3. **Conflict details** — when a dependency is in conflict, the engine should provide **structured data** (which PM was tried, what constraint failed, what versions were available) — not human-readable messages. Formulating English-language explanations is the TUI's responsibility; the engine supplies the facts.
 
 4. **Installable PM viability with reasons** — when an installable PM is non-viable, the engine should say why (which deps it can't satisfy, given the current base PM). The TUI can then show this as a tooltip or inline diagnostic in B-install.
 

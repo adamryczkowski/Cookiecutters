@@ -168,6 +168,9 @@ The prober does the following for each Dockerfile:
 2. Starts a container.
 3. Runs the version-detection logic from the Dependency Registry inside the container — the same probe commands and parse patterns used on the host. This is the key integration point that makes the registry valuable: one definition of "how to detect python's version" works everywhere.
 4. Produces the probe manifest listing which deps were found, their versions and paths, and which deps are missing.
+5. Computes and records a **checksum of the Dockerfile** in the probe manifest. At runtime, the engine compares the stored checksum against the current Dockerfile. If they differ, the engine refuses to use the stale probe manifest and reports that re-probing is required. This prevents silently using dependency data from a Dockerfile that has been modified since the last probe.
+
+Providing versions of dependencies installed inside Docker profiles is part of version-discovery's responsibility — the same as providing versions of System-installed dependencies. The probe manifest is the mechanism; the engine must be able to answer "what version of python does docker:ubuntu2404-gcc provide?" just as it answers "what version of python does System provide?".
 
 ### 6.3 Standalone mode
 
@@ -258,9 +261,10 @@ The CLI is a thin wrapper around the engine. Key subcommands:
 ## 10. Error handling
 
 - If a PM backend fails to query, warn and continue with others.
-- If no PM can satisfy all deps, report a detailed breakdown of what each PM can and cannot provide.
-- Conflicts (deps unsatisfiable under the current pinning) are recorded for the caller to present — the engine doesn't decide how to display them.
-- Auto-select returns a clear error listing every unsatisfied dep.
+- If no PM can satisfy all deps, report a **structured breakdown** of what each PM can and cannot provide — which PM was tried, what constraint failed, what versions were available. The engine supplies machine-readable facts; formulating human-readable messages is the caller's (TUI or CLI) responsibility.
+- Conflicts (deps unsatisfiable under the current pinning) are recorded as structured data for the caller to present — the engine does not produce English-language explanations beyond error codes and factual fields.
+- Auto-select returns a structured error listing every unsatisfied dep with the same factual detail.
+- If a Docker probe manifest's Dockerfile checksum does not match the current Dockerfile, the engine refuses to use it and reports a "stale probe manifest" error with the affected profile name.
 
 ## 11. Caching
 
