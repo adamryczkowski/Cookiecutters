@@ -1,0 +1,505 @@
+Version Discovery Subproject — Requirements
+============================================
+
+Status: DRAFT
+Date:   2026-04-07
+Parent: REQUIREMENTS-v1.md (Project Template Framework)
+
+This document specifies the version-discovery engine — a library and CLI
+responsible for detecting installed package managers, querying their
+catalogs, enforcing the single-PM constraint, and exposing a public API
+that frontends (TUI, headless CLI, programmatic callers) consume.
+
+The engine has NO user interface of its own. The TUI is a separate
+subproject that imports the engine as a dependency (see REQUIREMENTS-v1.md
+§7 for the TUI specification).
+
+
+1. Scope
+--------
+
+Version-discovery is a library with a thin CLI wrapper, distributed as a
+single binary or installable package. It:
+
+  • Reads a template metadata file (TOML) describing dependencies.
+  • Reads a template variables file (JSON) to learn which variables to inject.
+  • Detects which PMs are installed on the host.
+  • Queries each installed PM for available versions of each dependency.
+  • Maintains a SessionState that tracks user choices, enforces single-PM
+    pinning, and recomputes viability after every mutation.
+  • Emits the final selection as shell key=value pairs or JSON.
+
+2. Supported Package Managers
+-----------------------------
+
+Each PM is represented by a backend that implements a common interface.
+
+| PM     | Pinnable | Installed-detection       | V1 status |
+|--------|:--------:|---------------------------|-----------|
+| System | No       | Always available          | Full      |
+| Spack  | Yes      | ~/.local/share/spack      | Full      |
+| Mamba  | Yes      | micromamba/mamba/conda     | Full      |
+| Brew   | No       | brew command              | Full      |
+| Nix    | Yes      | nix command               | Full      |
+| Docker | Yes      | docker/podman command     | Stub      |
+
+"System" means tools found on $PATH provided by the OS. It is passive —
+the tool never runs sudo.
+
+"Docker" means tool invocations are proxied into a container that has the
+required packages pre-installed. The container distro and image selection
+is outside the scope of version-discovery; it only needs to know the
+Docker/Podman binary exists and what versions a given base image provides.
+
+
+3. Data Model
+-------------
+
+3.1 Dependency (from template metadata)
+
+    name:               str       # canonical tool name, e.g. "python", "cmake"
+    version_constraint: str       # semver-ish constraint, e.g. ">=3.12,<3.14"
+    required:           bool      # if false, may be skipped entirely
+    variants:           dict      # PM-specific build options (e.g. Spack variants)
+
+3.2 VersionInfo (discovered from a PM)
+
+    version:      str             # version string, e.g. "3.12.5"
+    source:       SourceID        # which PM provided this
+    is_installed: bool            # already present locally (no download/build)
+    path:         Path | None     # filesystem path to the tool binary/prefix
+    priority:     int             # sorting weight (higher = preferred)
+
+3.3 DependencySelection (a choice for one dependency)
+
+    dependency:         Dependency
+    mode:               "auto" | "system" | PM-name
+    selected_version:   VersionInfo | None
+    fallback_behavior:  "install" | "error"   # only when mode="system"
+
+3.4 SessionState (the aggregate of all choices)
+
+    pinned_pm:          PM-name | None
+    selections:         dict[dep-name → DependencySelection]
+    feature_values:     dict[feature-name → value]
+    viable_pms:         list[PM-name]          # recomputed after every change
+    conflicts:          list[dep-name]         # deps unsatisfiable by pinned PM
+
+
+4. Backend Interface
+--------------------
+
+Every PM backend must implement:
+
+    class PMBackend(ABC):
+
+        name: str                     # e.g. "spack", "brew", "system"
+        is_version_pinnable: bool     # False for System and Brew
+
+        def detect() → bool
+            """Return True if this PM is installed on the host."""
+
+        def query(dep: str, constraint: str) → list[VersionInfo]
+            """Return all versions of `dep` satisfying `constraint`.
+            For installed PMs only — never called if detect() is False."""
+
+        def is_locally_available(dep: str, version: str) → bool
+            """Return True if this specific version is cached/built locally."""
+
+        def install_path(dep: str, version: str) → Path | None
+            """Return the filesystem prefix for an installed version,
+            or None if not installed."""
+
+        def package_name(dep: str) → str | None
+            """Return PM-specific package name for canonical dep name,
+            or None if this PM cannot provide the dep at all."""
+
+        def install(dep: str, version: str) → Path
+            """Install the dep at the requested version. Return prefix path.
+            May raise if install fails."""
+
+4.1 Source pairs
+
+Each PM logically has two tiers:
+  • Installed tier — versions already present locally (fast, no network).
+  • Remote tier — versions available for download/build (requires network).
+
+The backend interface covers both tiers via the query() method (which returns
+all available versions) and is_locally_available() (which distinguishes which
+are already present).
+
+
+5. Version Name Mapping
+-----------------------
+
+A static registry maps (canonical-dep-name, PM) → PM-specific-package-name.
+
+    PACKAGE_MAP = {
+        ("python",  "spack"):  "python",
+        ("python",  "brew"):   "python@3",
+        ("python",  "mamba"):  "python",
+        ("python",  "nix"):    "python3",
+        ("gcc",     "spack"):  "gcc",
+        ("gcc",     "brew"):   "gcc",
+        ("cmake",   "spack"):  "cmake",
+        ("cmake",   "brew"):   "cmake",
+        ("cmake",   "mamba"):  "cmake",
+        ...
+    }
+
+Additionally, a version-normalization layer handles PM-specific version
+conventions. For example:
+  • Protobuf 3.x → renamed to 29.x in upstream semver.
+  • OpenJDK 21.0.3_9 → normalized to 21.0.3.9.
+  • Tools where only major version matters (gcc, llvm, node) are truncated
+    to major for display; tools where major.minor matters (python, cmake)
+    are truncated to major.minor.
+
+
+6. Version Constraint Language
+------------------------------
+
+Constraints use pip/semver-style operators:
+
+    >=3.12          greater than or equal
+    <3.14           less than
+    >=3.12,<3.14    compound (AND)
+    ==3.12.5        exact match
+    ~=3.12.0        compatible release (same major.minor, patch >= target)
+    ^3.12           caret (same major, any minor/patch >= target)
+
+Constraints are evaluated against normalized version tuples.
+
+
+7. Selection Algorithm (Core Logic)
+------------------------------------
+
+7.1 Viability computation
+
+    Given: set of dependencies D, set of installed PMs P
+
+    For each PM p in P:
+        viable_deps[p] = { d ∈ D : p.query(d, d.constraint) is non-empty }
+
+    viable_pms = { p ∈ P : viable_deps[p] ∪ system_deps == D }
+
+    where system_deps = { d ∈ D : system.query(d, d.constraint) is non-empty }
+
+    A PM is viable if it can provide all deps that the system cannot.
+
+7.2 PM pinning
+
+    When the caller pins dep X to PM q:
+        pinned_pm = q
+        For every dep d ≠ X:
+            if d.mode == "auto" and q cannot provide d:
+                mark d as conflict
+            if d.mode is some other PM r ≠ q:
+                mark d as conflict
+
+    Conflicts must be resolved by switching those deps to "system" or
+    un-pinning the PM.
+
+7.3 Auto-select (headless mode)
+
+    1. Exclude system-PATH versions (not reproducible across machines).
+    2. If a PM is pre-favored by the template metadata, try it first.
+    3. Among viable PMs, prefer the one that has the most deps already
+       installed locally.
+    4. For each dep, select the highest stable version from the chosen PM.
+    5. Fall back to remote/downloadable versions, then build-from-source.
+    6. Fail with clear error if no single PM can satisfy all deps.
+
+
+8. Public Engine API
+--------------------
+
+The engine exposes this API for any frontend (TUI, CLI, test harness,
+programmatic caller) to use. The engine is a stateful object: it holds a
+SessionState and recomputes viability after every mutation.
+
+8.1 Initialization
+
+    Engine(template_dir: Path, backends: list[PMBackend] | None = None)
+        Load template metadata + variables file.
+        Detect installed PMs.
+        Initialize SessionState with "detect" preset (system-available deps
+        set to "system", rest to "auto").
+
+8.2 Read-only queries
+
+    get_feature_toggles()
+        → list of {name, label, default, gates_tools}
+
+    get_dependencies(enabled_features: set[str] | None = None)
+        → list of Dependency (filtered by enabled features)
+
+    get_viable_pms()
+        → list of PM-name
+
+    get_dep_status(dep: str)
+        → {mode, selected_version, available_pms: list[PM-name]}
+
+    get_versions_for_dep(dep: str, pm: str | None = None)
+        → list of VersionInfo
+        If pm is None, returns versions from all installed PMs.
+        If pm is given, returns versions from that PM only.
+        Results are sorted by priority (installed first, then by version
+        descending).
+
+    get_system_version(dep: str)
+        → VersionInfo | None
+
+    get_conflicts()
+        → list of dep-names unsatisfied under current pinning
+
+    get_session_state()
+        → SessionState (read-only snapshot)
+
+8.3 Mutations (each triggers viability recomputation)
+
+    set_feature(name: str, value: str)
+        Enable/disable a feature toggle.
+        May add or remove dependencies from the active set.
+
+    set_dep_mode(dep: str, mode: str)
+        Set a dep's mode to "auto", "system", or a PM-name.
+        If mode is a PM-name, triggers PM pinning.
+
+    set_dep_version(dep: str, version_info: VersionInfo)
+        Pin a dep to a specific version from a specific PM.
+        Triggers PM pinning if PM differs from current pin.
+
+    set_dep_fallback(dep: str, behavior: str)
+        Set fallback behavior ("install" or "error") for system-mode deps.
+
+    pin_pm(pm_name: str)
+        Globally pin a PM. Triggers conflict detection for all deps.
+
+    unpin_pm()
+        Reset to unpinned state.
+        Clear all PM-specific selections (sets all deps to "auto"/"system").
+
+    apply_preset(preset: str)
+        Apply one of: "detect", "all_system", "all_auto".
+        Reset all deps according to the preset.
+
+    auto_select()
+        Run the headless auto-selection algorithm (§7.3).
+        Populate all selections and pin the chosen PM.
+        Return the finalized SessionState.
+
+8.4 Output
+
+    format_output(format: str) → str
+        Serialize the current SessionState into the requested format.
+        Formats: "shell", "json", "full".
+        See §9 for format specifications.
+
+
+9. Output Formats
+-----------------
+
+9.1 Shell format (default)
+
+Space-separated key=value pairs. Consumed by the scaffolding pipeline via
+command substitution.
+
+    _python_version=3.12
+    _gcc_version=15
+    _cmake_version=3.28
+    _pm=spack
+    _python_source=spack
+    _gcc_source=spack
+    _cmake_source=system
+    _cmake_external_prefix=/usr
+    _python_external_prefix=/home/user/.local/share/spack/opt/...
+
+Keys:
+    _<dep>_version           selected version string
+    _<dep>_source            "system" or PM-name
+    _<dep>_external_prefix   filesystem prefix (for PM-managed deps)
+    _pm                      the single chosen PM ("system", "spack", etc.)
+
+9.2 JSON format
+
+Structured output for programmatic consumption.
+
+    {
+      "pm": "spack",
+      "dependencies": {
+        "python": {
+          "version": "3.12",
+          "source": "spack",
+          "external_prefix": "/path/to/prefix",
+          "is_from_system": false
+        },
+        "cmake": {
+          "version": "3.28",
+          "source": "system",
+          "external_prefix": null,
+          "is_from_system": true
+        }
+      },
+      "features": {
+        "enable_docs": "n"
+      }
+    }
+
+9.3 Full JSON format
+
+Same as JSON but includes the full list of discovered versions per
+dependency (for debugging/logging).
+
+
+10. Template Metadata Parsing
+-----------------------------
+
+The engine reads template-meta.toml:
+
+    [template]
+    name = "..."
+
+    [dependencies.python]
+    version_constraint = ">=3.12,<3.14"
+    required = true
+
+    [dependencies.gcc]
+    version_constraint = ">=14"
+    required = true
+
+    [features]
+    order = ["enable_docs"]
+
+    [features.enable_docs]
+    default = "n"
+    label = "Generate documentation scaffolding"
+    gates_tools = ["plantuml", "texlive"]
+
+And cookiecutter.json (to discover _*_version variables and their defaults).
+
+
+11. Tool-Specific Compatibility Rules
+--------------------------------------
+
+Different tools have different granularity for "compatible version":
+
+| Tool             | Compatibility grain | Example                        |
+|------------------|--------------------:|--------------------------------|
+| gcc, llvm, clang | major               | 15.x ≈ 15.y                   |
+| node, openjdk    | major               | 22.x ≈ 22.y                   |
+| python, ruby     | major.minor         | 3.12.x ≈ 3.12.y               |
+| cmake, ninja     | major.minor         | 3.28.x ≈ 3.28.y               |
+| protoc           | major               | 29.x ≈ 29.y                   |
+| (default)        | major.minor         |                                |
+
+These rules are used:
+  • In auto-select, to find a compatible installed version.
+  • In version display, to truncate version strings to the significant part.
+  • When translating a version choice into a PM install command.
+
+
+12. Caching
+-----------
+
+PM queries (especially remote catalogs) can be slow. The engine must cache:
+
+  • PM detection results — once per session.
+  • Version query results — per (dep, PM), invalidated on session restart.
+  • System-PATH detection — once per session.
+
+Cache lifetime is a single Engine instance (no disk persistence between
+runs). Backends may implement their own disk caching internally (e.g.,
+Spack's package database).
+
+
+13. Error Handling
+------------------
+
+  • If a PM backend fails to query, log a warning and continue with other
+    backends. Callers can inspect which backends succeeded/failed.
+  • If no PM can satisfy all deps, the engine reports a detailed breakdown
+    showing which deps each PM can and cannot provide.
+  • If the pinned PM cannot satisfy a dep, the conflict is recorded in
+    SessionState.conflicts. Callers (e.g., TUI) decide how to present this.
+  • auto_select() returns an error result with a clear message listing
+    which deps are unsatisfied.
+
+
+14. CLI Interface
+-----------------
+
+A thin CLI wrapper around the engine. It does NOT provide interactive UI —
+it runs headless auto-select and prints results.
+
+    version-discovery select <template-dir>
+        Auto-select versions for a template. Print result to stdout.
+
+        --format shell|json|full    Output format (default: shell)
+
+    version-discovery query <tool-name>
+        Show all available versions for a single tool across all PMs.
+
+        --constraint <spec>        Filter by version constraint
+        --pm <name>                Query only one PM
+        --installed-only           Show only locally available versions
+
+    version-discovery check <tool-name>
+        Check if a tool requirement can be satisfied. Exit 0/1.
+
+        --constraint <spec>        Version constraint
+
+    version-discovery backends
+        List installed PMs and their status.
+
+    version-discovery --version
+        Print version and exit.
+
+
+15. Technology
+--------------
+
+  • Language: open. Candidates: Python, Rust, Go.
+  • Must expose a clean in-process API (library, not just CLI) so that
+    frontends (TUI, test harnesses) can import it directly without
+    subprocess calls.
+  • Distributable as a single binary or pip-installable package.
+  • No sudo required.
+  • Must run on Linux (primary) and macOS (secondary).
+
+
+16. Testing Requirements
+------------------------
+
+  • Unit tests for every backend (with mocked subprocess calls).
+  • Unit tests for the version constraint parser.
+  • Unit tests for the selection algorithm (viability, pinning, conflicts).
+  • Unit tests for output formatting (shell, JSON).
+  • Unit tests for SessionState mutation logic (pinning, un-pinning,
+    presets, conflict detection).
+  • Integration tests that invoke the CLI with a sample template metadata
+    file and verify the output.
+  • A mock PM backend for testing engine logic without real PMs installed.
+
+
+17. Non-Functional Requirements
+-------------------------------
+
+  • Backend queries should complete within 3 seconds on a typical machine.
+  • query() calls should be non-blocking where possible, so frontends can
+    show partial results while slower backends are still loading.
+  • Memory usage should not exceed 100 MB under normal operation.
+
+
+18. V1 Delivery Milestones
+--------------------------
+
+  M1: Data model, backend interface, System + Spack backends, constraint
+      parser, auto_select(), shell output format.
+      (Minimum viable: can auto-select versions for a C++ template.)
+
+  M2: Mamba + Brew backends, JSON output, viability computation,
+      PM pinning logic, full SessionState mutation API.
+      (Engine can serve any template; ready for frontend integration.)
+
+  M3: Nix + Docker backend stubs. Integration tests. Polish and release.

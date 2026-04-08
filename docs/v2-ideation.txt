@@ -1,0 +1,84 @@
+/delegate Spawn research orchestrator. Make sure that the research orchestrator will be open for further questions and iterations from me, and that it always routes the discussion to the panelists and never tries to be "helpful" and answer the questions on its own. The main goal is to have a panel of experts discussing the problem and providing their insights, and the orchestrator's role is to facilitate this discussion and make sure all the relevant points are covered. This is the initial problem on which I want the research orchestrator to do research:
+
+I have a ~/tmp/Cookiecutters project. Its aim is to provide best-in-class project templates, with outstanding testing, linting and formatting harness, and overall great developer experience. One of the features is to minimize dependency on system tools. To this end I want to support provisioning with the following package managers (PM): Mamba, Spack, Brew and Nix.
+
+ The current implementation has a design flaw: it implicitly allows an instantiated project to depend on any number of PMs at once, which causes a lot of unexpected interplay and interference between the PMs. To be honest, I never did a proper research on how the PMs can ever work together in one project (i.e. one project depend on CMake provisioned from Spack, gcc from Brew and Python with nanobind from Mamba). I am willing to accept a constraint that each project can have utmost one PM (or zero, if system already comes with all the necessary tools). Research problems:
+
+ - Is there any combination of 2 PMs that can reliably work together in one project? If so, which ones and how to do it?
+ - Is it true, that Brew is special, as it does not allow version-pinning, and thus should be considered as a last-resort PM?
+ - How viable is to have a Docker as a special PM that essentially works by running all the tools in a Docker container where the dependencies are installed as system packages, thus completely isolating the PM from the host system? If you look at all the current `just` actions inside each existing template, would there be any problem in running any of them if all the tools are installed in a Docker container?
+
+
+-----------------
+
+
+/delegate Spawn feature orchestrator to design (*not* implement yet!) a new version-discovery system for the Cookiecutter templates, that would help user to choose the optimal compatible PM. The language of choice is open at this stage. It does not need to be Python. It must be modern language with good support for TUI development, and well-suited for the task. It is also viable to implement the TUI in a separate language and have it interact with the main logic via some sort of IPC, if that would be more efficient. Another constraint is to write project requirement (essentially re-phrased version of this message) into claude.md file, so it would be easily accessible for future reference and for any future agents that would work on this project. Besides the high-level goals described in the research problem, the claude.md file is a natural place to keep track of all the design decisions and new requirements for the new version-discovery system, so it should be updated with every design decision made by the feature orchestrator. The ideal content of the claude.md file is the highest level description of the project that would be enough to re-create the whole project, assuming agents have also access to the Internet knowledge. Feature Orchestrator is responsible to maintain this file.  and ensuring that requirement compliance panelist is notified about every change that user requested.
+
+The main difference from the existing one is:
+- Constraint that each project can have utmost one PM (or zero, if system already comes with all the necessary tools).
+- Support for special "Docker" PM that essentially works by running all the tools in a Docker container where the dependencies are installed as system packages, thus completely isolating the PM from the host system.
+- Support for "Nix" PM, and disabled supprot for "vcpkg" PM.
+- Some PMs (right now "System" and "Brew") will have a bool property that says "can version be pinned" set to False, meaning that the if template depends on it, it will not be able to control the version. It will come into play later.
+- Rich TUI that would allow user to easily understand which PMs are viable for the template, and to select the optimal one based on the dependencies, version contraints and declared (or inferred) availability of dependencies in the system via the system's package manager. The TUI is described in detail later in this message.
+
+Similarities with the existing version-discovery system:
+
+- Only PMs that are already installed on the system will be taken into consideration; "System" and "Docker" are special cases: "System" is always installed (it is a passive PM, as we will never do sudo commands) and "Docker" is more complex, because it will require some clever distro that would allow version-pinning; probably not Ubuntu with its narrow choice of software versions.
+- For each dependency maintain a mapping between the version convention used by every supported PM and some form of canonical version convention (e.g. semver) supported by the dependency maintainer. This mapping would be used to translate the version constraints between different PMs.
+
+## TUI plan:
+
+### Main window:
+
+A window split horizontally into two parts (or with two tabls):
+Part A: "Template options": list of options supported by the template (some templates may support some extra functionality in an on/off basis, or a functionality to choose from a list).
+Part B: "Dependencies": A view comprising from 3 parts:
+Top of part B: At the top of the "Dependencies" part there are also three buttons (or key shortcuts): a) As in the current system, b) All, c) None. Option a) selects all the dependencies that are currently installed in the system as "provided by system", and the rest as "auto". Option b) selects all dependencies as "provided by system", and option c) selects all dependencies as "auto". The default state would be as if user clicked button "a"
+Middle of part B: A flat list of all the template's dependencies, given the selected options, and the string describing the version and what PM is going to provide this dependency. There will be an icon (or emoji) indicating which PM is capable to provide the dependency; if there are multiple options then multiple icons will be shown.
+Bottom of part B: a list of viable PMs that the template can rely on. If all dependencies can be satisfied with the system, then "System" option will be added (selecting this option would make the resulting template rely on the system to provide all the dependencies. This will effectively disable the dependency management in the template). If PM has not been pinned or there is more than one PM that can satisfy all the dependencies, then all of them will be listed plus the default option "I don't know yet" will be added. If there is only one PM that can satisfy all the dependencies (or the PM was pinned), this PM will be pre-selected by default and the list will be effectively disabled from interaction.
+
+In the middle of part B user will be able to select every option. When double-clicks (or presses Enter), the option will show a version pop-up:
+
+### Dependency version pop-up:
+
+A tabbed window. Two obligatory tabs "auto" and "system" plus one tab for each PM that is installed locally, and also provides at least one version of the dependency. This will not be the typical tabbed window, because user will have to "select" exactly one tab. Selecting the tab must be independent from viewing it. In the worst case it can be implemented as an obligatory exclusive checkbox at the beginning of each tab with style-coding the tab title so it will be obvious to the user which one is selected. Maybe there is a better way to do it, but the main point is that user must select make up their mind and select exactly one tab. "auto" will be pre-selected by default to dependencies not-installed locally (with no version constraints), and "system" will be pre-selected for dependencies that are already installed in the system.
+
+Auto tab:
+
+This tab allows user to select an optionally minimal and optionally maximal version of the dependency without specifying PM. The system will then try to find the best PM that can satisfy this version constraint, and if there are multiple options, it will ask user to choose one. If there is only one option, it will be selected automatically.
+
+System tab:
+
+This tab allows user to select the dependency to be provided by the system. There will be additional list to chose one option from 2 available: a) "If system dependency is missing, install from <PM name> automatically", b) "If system dependency is missing, raise an error". This tab will be pre-selected by default for dependencies that are already installed in the system.
+
+PM tab (one for each installed PM that supports the dependency):
+
+This tab lists all available versions of the dependency from the given PM, with clear indication of which version is currently downloaded/built. Selecting a version from this list will pin the PM to be used for this dependency, and consequently for all other dependencies that can be satisfied with this PM. If there are other dependencies that cannot be satisfied with the pinned PM, they will be marked as "requiring attention" and user would have to either change them to "system" or un-pin the PM.
+
+Important notes:
+
+1. Once user pins the first dependency to a specific PM, the list of the available PMs at the bottom of the screen will be refreshed to reflect the choice. Also, any other dependencies will no longer allow an option to choose different PM than the one user selected (but the versions would still be available to view in the version pop-up, just will remain non-selectable for those PMs that are different than the one that is pinned.). Dependencies that cannot be satisfied with the pinned PM will be marked in red or otherwise shown as "requiring attention". User would have to either change them to "system" or un-pin the PM.
+2. Un-pinning the PM means: making sure that all dependencies' PM is selected to be "auto" or "system" _and_ selecting "I don't know yet" in the list of viable PMs that the template can rely on.
+
+
+# TODO: Add support for "REQUIREMENTS.md".
+# TODO: Add support for "Cookiecutters" built-in to the hierarchy system, both as stand-alone project as well as in a monorepo mode.
+
+
+running mod (pressing shift makes you run faster at the expense of food)
+working body heat (doing some physical activity heats you up, and consumes more food)
+Glimmer and family
+Follower badges together
+mineable gems
+follower badges together
+moving box
+damage indicators
+plant info
+queue flingomatic fuel
+insight
+friendly flingomatics
+retrieve items from ocean
+dst freezer (a fridge that allows unlimited storage of food)
+magical pouch (a pouch that allows extra storage)
+chester for everyone
+take your time (so a day takes much slower)

@@ -1,0 +1,12 @@
+I have some remarks about /home/adam/tmp/Cookiecutters/docs/TUI-requirements-v2.md and /home/adam/tmp/Cookiecutters/docs/version-discovery-requirements-v4.md.
+
+1. I think the plan should better merge dependency "planning" and "upgrading" modes.
+
+Planning modes allow to select any installable PM. For simplicity let's disallow changing installable PMs in "upgrading" mode. However, it should be possible to change between Docker images in "upgrading" mode, if Docker was used as Base PM. The inflexibility to change PM should probably be solved in the earliest stage, by simply not loading any installable PMs in "upgrading" mode other than the one already being used.
+
+System PM should not be changeable in "upgrading" mode. Also, the upgrading mode should highlight dependencies that contain any opportunity for change and disable dependencies in the list view for which there is no option to change (not even an option to downgrade).
+
+2. About the responsibilities of version-discovery-requirements-v4.md mentioned in section "## 10. Requested additions to version-discovery":
+- I think that providing versions of each dependency installed in Docker profiles is also a job of the version-discovery, not only providing versions of dependencies installed in System.
+- I am not sure if the version-discovery should be responsible to write a message about conflicts details. Formulating English sentences other than error messages is a job for (T)UI, not an engine.
+- version-discovery should probably checksum each Dockerfile and marry it with the discovered dependency manifests (with version). This way it can detect if the Dockerfile was changed and refuse to use it unless the user explicitly runs docker-probing again. This is a safety measure to prevent using a Dockerfile that was changed without the user noticing, which could lead to unexpected results.
