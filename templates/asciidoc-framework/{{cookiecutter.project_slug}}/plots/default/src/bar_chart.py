@@ -16,7 +16,7 @@ from typing import TYPE_CHECKING
 import matplotlib.pyplot as plt
 import numpy as np
 
-from . import save_svg
+from _save_svg import save_svg
 
 if TYPE_CHECKING:
     from matplotlib.figure import Figure

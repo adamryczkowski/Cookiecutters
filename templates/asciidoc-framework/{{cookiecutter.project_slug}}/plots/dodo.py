@@ -101,12 +101,26 @@ def discover_plot_modules(env_name: str) -> Generator[Path, None, None]:
 
 
 def load_plot_module(module_path: Path) -> object | None:
-    """Dynamically load a plot module."""
+    """Dynamically load a plot module.
+
+    The module's containing ``src/`` directory is prepended to ``sys.path`` so
+    that sibling helpers (e.g. ``_save_svg``) can be imported by plain
+    absolute imports. Without this, modules loaded via
+    ``spec_from_file_location`` have no package context and ``from _foo
+    import bar`` fails with ImportError.
+    """
+    src_dir = str(module_path.parent)
+    added = False
+    if src_dir not in sys.path:
+        sys.path.insert(0, src_dir)
+        added = True
     spec = importlib.util.spec_from_file_location(
         module_path.stem,
         module_path,
     )
     if spec is None or spec.loader is None:
+        if added:
+            sys.path.remove(src_dir)
         return None
     try:
         module = importlib.util.module_from_spec(spec)
@@ -291,11 +305,17 @@ def task_typecheck() -> Generator[dict, None, None]:
             continue
 
         def run_mypy(env: str = env_name, src: Path = src_dir) -> bool:
-            """Run mypy for an environment."""
+            """Run mypy for an environment.
+
+            Run from the environment directory (e.g. ``plots/default``) so that
+            ``[tool.mypy]`` in that environment's ``pyproject.toml`` — including
+            ``mypy_path = "src"`` — is picked up and resolved correctly.
+            """
+            env_dir = src.parent
             try:
                 result = subprocess.run(
-                    ["mypy", str(src)],
-                    cwd=str(PLOTS_ROOT),
+                    ["mypy", "src"],
+                    cwd=str(env_dir),
                     capture_output=False,
                     check=False,
                 )

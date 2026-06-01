@@ -12,11 +12,15 @@ AsciiDoc Reference:
 from __future__ import annotations
 
 from pathlib import Path
+from typing import TYPE_CHECKING
 
 import matplotlib.pyplot as plt
 import numpy as np
 
-from . import save_svg
+from _save_svg import save_svg
+
+if TYPE_CHECKING:
+    from matplotlib.figure import Figure
 
 # =============================================================================
 # Configuration
@@ -31,7 +35,7 @@ OUTPUT_DIR = Path(__file__).parents[3] / "docs" / "images" / "plots" / "default"
 # =============================================================================
 
 
-def create_figure() -> plt.Figure:
+def create_figure() -> Figure:
     """Create the example figure.
 
     Returns:

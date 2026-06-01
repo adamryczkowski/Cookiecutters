@@ -98,8 +98,25 @@ spack:
 {% endif %}
 {% endif %}
 
-  # Create a unified view with symlinks for easy PATH integration
-  view: true
+  # Merged view with symlinks for easy PATH/PKG_CONFIG_PATH integration.
+  # Exclude packages that may be concretized twice (different build-time
+  # variants) and then collide on the same view prefix — notably readline,
+  # ncurses, and python, which are pulled transitively by several root
+  # specs. Runtime code still finds them via each package's own RPATH, so
+  # dropping them from the merged view is safe.
+  view:
+    default:
+      root: .spack-env/view
+      link: all
+      exclude:
+        # Excluded because they're often concretized with two differing
+        # build-only variants and then collide on the same view prefix.
+        # Their libs and tooling are reached at runtime via each
+        # dependent's own RPATH / private bin dir.
+        - readline
+        - ncurses
+        - python
+        - python-venv
 
   # Concretizer settings for faster resolution
   concretizer:
@@ -130,11 +147,27 @@ spack:
       require:
         - '%gcc@:14'
     ncurses:
-      # Require exactly stable 6.5 release (avoid broken "current" snapshots with future dates)
-      # Also require GCC 14.x due to C23 bool/unsigned char type conflict
+      # Any 6.5.x accepted (both the 6.5 release and the 6.5-YYYYMMDD
+      # snapshot satisfy this) — we used to pin ``@=6.5`` to dodge
+      # broken "current" snapshots, but that caused unify:true to split
+      # when transitive deps (python, meson) had already reused the
+      # snapshot version in other contexts.
       require:
-        - '@=6.5'
+        - '@6.5'
         - '%gcc@:14'
+
+    # Override any user-level llvm external (~/.spack/packages.yaml) that a
+    # previous ``spack external find`` may have auto-registered pointing at
+    # ``/usr`` or ``/home/linuxbrew/.linuxbrew``. Those prefixes do not ship
+    # an unversioned ``bin/llvm-config``, which is what mesa's package
+    # invokes via ``spec["libllvm"].prefix.bin.join("llvm-config")`` —
+    # yielding the familiar "/usr/bin/llvm-config: No such file or
+    # directory" build failure if mesa ever gets pulled transitively.
+    # The ``::`` suffix tells Spack to *replace*, not merge, the list
+    # inherited from lower-precedence scopes.
+    llvm:
+      externals:: []
+      buildable: true
 {% endif %}
 {% if cookiecutter._openssl_external_prefix %}
     # Use system OpenSSL to avoid building it (speeds up concretization significantly)

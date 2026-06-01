@@ -1,37 +1,25 @@
-"""Default environment plot modules.
+"""Helper for saving prawn-svg-compatible SVGs from matplotlib figures.
 
-This package contains plot modules for the default Python environment.
-Each module should define a generate_and_save() function that creates
-and saves a plot to the output directory.
-
-Plot Output Convention:
-    plots/default/src/{name}.py -> docs/images/plots/default/{name}.svg
-
-AsciiDoc Reference:
-    image::plots/default/{name}.svg[Alt text]
-
-Example module structure:
-    def generate_and_save() -> Path:
-        '''Generate and save the plot.'''
-        fig = create_figure()
-        output_path = get_output_path()
-        save_svg(fig, output_path)
-        return output_path
-
-    def get_output_path() -> Path:
-        '''Return the output path for this plot.'''
-        return Path(__file__).parents[3] / "docs" / "images" / "plots" / "default" / "example.svg"
+Kept in its own module (rather than in ``__init__.py``) so that plot modules
+can import it uniformly whether they are loaded as package members
+(``import src.bar_chart``) or flat by ``sys.path.insert(0, src_dir)`` — which
+is how ``plots/dodo.py`` (``importlib.util.spec_from_file_location`` with the
+file's stem as the module name) and ``pytest`` both load them.
 """
 
 from __future__ import annotations
 
 import re
 from pathlib import Path
+from typing import TYPE_CHECKING
 
 import matplotlib.pyplot as plt
 
+if TYPE_CHECKING:
+    from matplotlib.figure import Figure
 
-def save_svg(fig: plt.Figure, output_path: Path) -> None:
+
+def save_svg(fig: Figure, output_path: Path) -> None:
     """Save a matplotlib figure as a prawn-svg-compatible SVG.
 
     asciidoctor-pdf uses prawn-svg to render SVGs inline. prawn-svg cannot
@@ -53,7 +41,6 @@ def save_svg(fig: plt.Figure, output_path: Path) -> None:
         fig.savefig(output_path, format="svg", bbox_inches="tight")
     plt.close(fig)
 
-    # Strip clip-path attributes that prawn-svg cannot resolve.
     svg_text = output_path.read_text()
     svg_text = re.sub(r'\s*clip-path="url\(#[^"]*\)"', "", svg_text)
     output_path.write_text(svg_text)

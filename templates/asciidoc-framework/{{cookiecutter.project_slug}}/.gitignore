@@ -3,10 +3,12 @@
 /dist/
 /.asciidoctor/
 /.cache/
+/docs/build/
 
 # Bundler (isolated gems)
 /vendor/bundle/
 /.bundle/
+Gemfile.lock
 {% if cookiecutter._need_spack == 'y' %}
 # Spack environment (generated)
 /.spack-env/
@@ -14,6 +16,18 @@
 /.spack-activate.sh
 {% endif %}
 /.project-config
+{% if cookiecutter._enable_python_plots == 'y' %}
+# Python plots (Pixi-managed environments, caches, generated SVGs)
+/plots/.doit.db
+/plots/*/.pixi/
+/plots/*/.pytest_cache/
+/plots/*/.mypy_cache/
+/plots/*/.ruff_cache/
+/docs/images/plots/*/
+!/docs/images/plots/.gitkeep
+__pycache__/
+*.py[cod]
+{% endif %}
 
 # Editors/OS
 .DS_Store

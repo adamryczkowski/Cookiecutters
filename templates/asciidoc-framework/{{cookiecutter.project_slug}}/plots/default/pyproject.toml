@@ -44,6 +44,10 @@ packages = ["src"]
 [tool.mypy]
 python_version = "{{ cookiecutter._python_version }}"
 strict = true
+# Plot modules are loaded flat (dodo.py uses spec_from_file_location, pytest
+# prepends src/ to sys.path), so absolute imports like ``from _save_svg
+# import save_svg`` resolve at runtime. Teach mypy to look in src/ too.
+mypy_path = "src"
 warn_return_any = true
 warn_unused_configs = true
 disallow_untyped_defs = true

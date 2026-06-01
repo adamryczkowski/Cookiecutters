@@ -265,10 +265,38 @@ bundle-install:
       export LIBRARY_PATH="$(pwd)/.spack-env/view/lib64${LIBRARY_PATH:+:$LIBRARY_PATH}"
       export PKG_CONFIG_PATH="$(pwd)/.spack-env/view/lib64/pkgconfig${PKG_CONFIG_PATH:+:$PKG_CONFIG_PATH}"
     fi
+    # Data-only packages (e.g. shared-mime-info) install their .pc into
+    # share/pkgconfig, not lib/pkgconfig. gdk-pixbuf-2.0.pc lists
+    # ``Requires.private: ... shared-mime-info``, so without share/pkgconfig
+    # on PKG_CONFIG_PATH the mathematical gem's CMake pkg_check_modules call
+    # for gdk-pixbuf-2.0 fails with "Package 'shared-mime-info' ... not found".
+    if [ -d ".spack-env/view/share/pkgconfig" ]; then
+      export PKG_CONFIG_PATH="$(pwd)/.spack-env/view/share/pkgconfig${PKG_CONFIG_PATH:+:$PKG_CONFIG_PATH}"
+    fi
     if [ -d ".spack-env/view/include" ]; then
       export CPATH="$(pwd)/.spack-env/view/include${CPATH:+:$CPATH}"
+      # The ``mathematical`` Ruby gem hard-codes ``-I/include/libxml2`` in
+      # its extconf.rb (expecting a prefix variable that isn't set). The
+      # Spack view lays libxml2 out as ``include/libxml2/libxml/tree.h``,
+      # so add that subdir to CPATH explicitly — otherwise the gem's mkmf
+      # probe for ``<libxml/tree.h>`` fails with "No such file".
+      if [ -d ".spack-env/view/include/libxml2" ]; then
+        export CPATH="$(pwd)/.spack-env/view/include/libxml2:$CPATH"
+      fi
     fi
     # __SPACK_END__
+
+    # When Spack uses system externals for graphics libs (pango, gdk-pixbuf,
+    # libxml2, fontconfig, ...), the mathematical gem's CMake needs to find
+    # their .pc files through Debian/Ubuntu multiarch directories. Spack does
+    # not merge these into its view, so add them explicitly. /usr/share/pkgconfig
+    # is the canonical location for data-only .pc files like shared-mime-info.pc
+    # (see the Spack view share/pkgconfig block above for the same rationale).
+    for _pcdir in /usr/lib/x86_64-linux-gnu/pkgconfig /usr/lib/aarch64-linux-gnu/pkgconfig /usr/share/pkgconfig; do
+      if [ -d "$_pcdir" ]; then
+        export PKG_CONFIG_PATH="$_pcdir${PKG_CONFIG_PATH:+:$PKG_CONFIG_PATH}"
+      fi
+    done
 
     # Load external tool paths from .project-config (for brew/system prefixes)
     RUBY_EXTERNAL_PREFIX=""
@@ -307,6 +335,8 @@ bundle-install:
     if [ -n "$_brew_prefix" ]; then
       [ -d "$_brew_prefix/bin" ] && export PATH="$_brew_prefix/bin:$PATH"
       [ -d "$_brew_prefix/lib/pkgconfig" ] && export PKG_CONFIG_PATH="$_brew_prefix/lib/pkgconfig${PKG_CONFIG_PATH:+:$PKG_CONFIG_PATH}"
+      # Brew also puts data-only .pc files (shared-mime-info, etc.) in share/pkgconfig.
+      [ -d "$_brew_prefix/share/pkgconfig" ] && export PKG_CONFIG_PATH="$_brew_prefix/share/pkgconfig${PKG_CONFIG_PATH:+:$PKG_CONFIG_PATH}"
       [ -d "$_brew_prefix/lib" ] && export LIBRARY_PATH="$_brew_prefix/lib${LIBRARY_PATH:+:$LIBRARY_PATH}"
       [ -d "$_brew_prefix/lib" ] && export LD_LIBRARY_PATH="$_brew_prefix/lib${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
       [ -d "$_brew_prefix/include" ] && export CPATH="$_brew_prefix/include${CPATH:+:$CPATH}"
