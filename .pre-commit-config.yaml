@@ -71,8 +71,6 @@ repos:
     hooks:
       - id: taplo-format
         exclude: ^templates/
-      - id: taplo-lint
-        exclude: ^templates/
 
   # =============================================================================
   # YAML

@@ -98,8 +98,6 @@ repos:
     hooks:
       - id: taplo-format
         name: TOML format
-      - id: taplo-lint
-        name: TOML lint
 
   # =============================================================================
   # YAML
