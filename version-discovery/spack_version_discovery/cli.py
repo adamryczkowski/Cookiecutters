@@ -110,7 +110,19 @@ def format_version_for_output(version_str: str, tool_name: str, source: str = ""
     """
     # For Spack sources, always preserve the full version
     # Spack requires exact version matches for installation
-    spack_sources = {"spack_installed", "spack_repository", "spack_buildcache"}
+    # NOTE: include both underscore (canonical enum values) and hyphenated
+    # aliases ("spack-install" / "brew-install") that the interactive `select`
+    # command emits for shell-parseable output. Without these, versions like
+    # 25.0.1_8 (openjdk) or 3.0.4 (libjpeg-turbo) get truncated to 25 / 3.0,
+    # which Spack cannot fetch because it has no checksum for the bare
+    # major.minor form. See also spack versions --safe for the authoritative
+    # list of checksummed versions.
+    spack_sources = {
+        "spack_installed",
+        "spack_repository",
+        "spack_buildcache",
+        "spack-install",
+    }
     if source in spack_sources:
         return version_str
 
@@ -1522,16 +1534,26 @@ def _select_versions_interactive(
     tool_constraints: dict[str, str],
     version_discovery_dir: Path,
     initial_managers: list[str] | None = None,
+    template_uses_spack: bool = False,
 ) -> dict:
     """Interactive version selection for all tools.
 
     Accumulates selected manager families across tool selections so that
     later tools are biased toward already-used managers.
 
+    When template_uses_spack is True, any selection that would route to Spack
+    installation (source starts with "spack-" or "spack_") is validated against
+    `spack versions --safe <pkg>`. Selections without a checksum are rejected
+    (typer.Exit(7)) to prevent the template from producing a spack.yaml that
+    Spack refuses to fetch.
+
     Returns dict of var_name -> {version, source, path, use_system}.
     """
     results = {}
     accumulated_managers: list[str] = list(initial_managers or [])
+    # Source values that trigger a Spack build; align with spack.yaml template's
+    # spack_sources = ['', 'spack_installed', 'spack-install', 'spack_repository'].
+    spack_install_sources = {"spack_repository", "spack-install", "spack_buildcache"}
 
     for var_name, tool_info in tool_mapping.items():
         tool_name = tool_info["tool_name"]
@@ -1571,6 +1593,30 @@ def _select_versions_interactive(
 
         # Format version
         formatted_version = format_version_for_output(version, tool_name, source)
+
+        # Defense-in-depth: if the template routes this tool through Spack,
+        # refuse versions that lack a Spack checksum. The spack_repository
+        # source already filters with --safe, but this catches regressions
+        # (e.g. upstream name/source remapping) before they hit `spack install`.
+        if template_uses_spack and source in spack_install_sources:
+            safe = _get_spack_safe_versions(tool_name)
+            if safe and formatted_version not in safe:
+                best = _find_best_spack_safe_version(formatted_version, safe, tool_name)
+                if best is None:
+                    stderr_console.print(
+                        f"[red]✗ {tool_name}@{formatted_version} has no Spack checksum; "
+                        f"refusing to select.[/red]"
+                    )
+                    stderr_console.print(
+                        "[dim]  Re-run and pick an installed source (brew/mise/system) "
+                        "or a checksummed Spack version.[/dim]"
+                    )
+                    raise typer.Exit(7)
+                stderr_console.print(
+                    f"  [yellow]![/yellow] {tool_name}: substituting checksummed "
+                    f"{best} for {formatted_version}"
+                )
+                formatted_version = best
 
         results[var_name] = {
             "version": formatted_version,
@@ -1819,6 +1865,7 @@ def template_versions(
             config.tool_constraints,
             version_discovery_dir,
             initial_managers=merged_favored if merged_favored else None,
+            template_uses_spack=config.template_uses_spack,
         )
     else:
         # Pre-fetch Spack safe versions if needed
