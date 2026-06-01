@@ -1,0 +1,43 @@
+# Test fixture: asciidoc-framework packages.toml (rendered, no Jinja2)
+
+[meta]
+template = "asciidoc-framework"
+
+[tools.ruby]
+version = "3.3.0"
+backends = ["mise"]
+mise_plugin = "ruby"
+
+[tools.openjdk]
+version = "21.0.2"
+backends = ["brew", "spack"]
+brew_formula = "openjdk"
+spack_spec = "openjdk"
+
+[tools.graphviz]
+version = "12.2.1"
+backends = ["brew", "spack"]
+brew_formula = "graphviz"
+spack_spec = "graphviz"
+
+[tools.plantuml]
+version = "1.2024.8"
+backends = ["brew", "spack"]
+brew_formula = "plantuml"
+spack_spec = "plantuml"
+
+[tools.texlive]
+version = "20240312"
+backends = ["brew", "spack"]
+brew_formula = "texlive"
+spack_spec = "texlive"
+optional = true
+optional_when = "enable_tikz"
+
+[tools.pdf2svg]
+version = "0.2.3"
+backends = ["brew", "spack"]
+brew_formula = "pdf2svg"
+spack_spec = "pdf2svg"
+optional = true
+optional_when = "enable_tikz"

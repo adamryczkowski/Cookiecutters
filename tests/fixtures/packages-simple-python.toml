@@ -1,0 +1,12 @@
+# Test fixture: simple-python-1 packages.toml (rendered, no Jinja2)
+
+[meta]
+template = "simple-python-1"
+
+[tools.python]
+version = "3.12.5"
+backends = ["brew", "spack", "mamba"]
+brew_formula = "python@3"
+spack_spec = "python"
+mamba_package = "python"
+versioned = true
