@@ -90,3 +90,15 @@ htmlcov/
 *~
 *.tmp
 ref/
+
+# AI-generated intermediary docs (plans, critiques, panel state, MR reviews)
+/AI-docs/
+
+# AI tooling state (Claude Code, claude-flow CLI, swarm runtime) — repo root only,
+# so template fixtures under templates/ that legitimately ship .claude/ etc. are unaffected.
+/.claude/
+/.claude-flow/
+/.swarm/
+/.mcp.json
+/CLAUDE.md
+/state/
