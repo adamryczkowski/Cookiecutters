@@ -11,6 +11,7 @@ from typing import Any
 
 import pytest
 from fastmcp import Client
+from fastmcp.exceptions import ToolError
 
 from {{ cookiecutter.package_name }}.server import mcp
 
@@ -291,7 +292,7 @@ class TestErrorHandlingWorkflow:
     async def test_call_nonexistent_tool(self, client: Client) -> None:
         """Test calling a tool that doesn't exist."""
         async with client:
-            with pytest.raises(Exception):
+            with pytest.raises(ToolError):
                 await client.call_tool("nonexistent_tool", {})
 
     @pytest.mark.asyncio
@@ -299,7 +300,7 @@ class TestErrorHandlingWorkflow:
         """Test calling a tool with invalid parameters."""
         async with client:
             # add_numbers requires 'a' and 'b' parameters
-            with pytest.raises(Exception):
+            with pytest.raises(ToolError):
                 await client.call_tool("add_numbers", {"invalid": "params"})
 
 

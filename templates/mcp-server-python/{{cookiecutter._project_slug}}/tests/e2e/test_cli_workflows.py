@@ -45,6 +45,7 @@ class TestVersionCommandWorkflow:
             capture_output=True,
             text=True,
             cwd=Path(__file__).parent.parent.parent,
+            check=False,
         )
         assert result.returncode == 0
 
