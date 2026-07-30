@@ -675,6 +675,16 @@ build-pdf:
     export BUILD_DIR="{{build_dir}}"
     bash ./scripts/build-pdf.sh
 
+# Build EPUB3 documentation for all .adoc files in docs_dir
+# Outputs to build_dir with .epub extension
+# Block illustrations are post-processed to span the full page width
+build-epub:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    export DOCS_DIR="{{docs_dir}}"
+    export BUILD_DIR="{{build_dir}}"
+    bash ./scripts/build-epub.sh
+
 # Build both HTML and PDF for all .adoc files
 {% endraw %}
 {% if cookiecutter._enable_python_plots == 'y' %}

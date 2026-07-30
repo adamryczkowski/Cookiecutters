@@ -9,6 +9,8 @@ source "https://rubygems.org"
 
 gem "asciidoctor", "~> 2.0"
 gem "asciidoctor-pdf", "~> 2.3"
+# EPUB3 output via asciidoctor-epub3 (see scripts/build-epub.sh / `just build-epub`)
+gem "asciidoctor-epub3", "~> 2.1"
 gem "asciidoctor-diagram", "~> 2.2"
 # Pin asciidoctor-diagram-plantuml to avoid bug in 1.2025.3 that causes:
 # "PlantUML.SET_LOCAL_IMAGE_LIMIT is null" error
